@@ -1,10 +1,13 @@
 //! Prism-IR v0.4 command-line interface (LEL libraries and catalog).
 
 use std::fs;
+use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::exit;
 
 use prism::diagnostics::{build_ok_json, check_ok_json, error_json, Diagnostic};
+
+mod interactive;
 
 const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] | prism build <file.prism> -o <out.rs> [--lib-dir <dir>] | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf";
 
@@ -210,6 +213,13 @@ fn cmd_emit_gbnf(args: &[String]) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let terminal = std::io::stdin().is_terminal();
+    if args.is_empty() && terminal {
+        interactive::run();
+    }
+    if args.len() == 1 && terminal && args[0].ends_with(".prism") {
+        interactive::run_check_file(&args[0]);
+    }
     if args.is_empty() {
         usage_error("Missing command", "cli");
     }

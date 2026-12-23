@@ -23,6 +23,11 @@ acyclic cross-module call graphs, cross-module capability and loop-purity checks
 Prebuilt Windows x64 binaries and checksums are attached to
 [GitHub Releases](https://github.com/CamoDyr/Prism-IR/releases).
 
+On Windows you can simply double-click `prism.exe`: it opens an interactive menu
+to check a `.prism` file, build it into Rust, try a built-in example, or show the
+GBNF grammar. You can also drag a `.prism` file onto `prism.exe` to check it. The
+interactive mode waits for Enter before closing, so the window stays open.
+
 ## Quick Start
 
 ```powershell
