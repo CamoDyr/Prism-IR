@@ -1,0 +1,5 @@
+(fn bad ((x u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  x)

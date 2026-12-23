@@ -1,0 +1,61 @@
+; Prism-IR stdlib: safe numeric helpers (math)
+(lib math (export clamp_i64 min_i64 max_i64 abs_i64 ratio_scale percent_i64))
+
+(fn clamp_i64 ((x i64) (lo i64) (hi i64)) -> i64
+  (cap none)
+  (pre (<= lo hi))
+  (post (and (>= result lo) (<= result hi)))
+  (example (x 5) (lo 0) (hi 10) => 5)
+  (example (x -2) (lo 0) (hi 10) => 0)
+  (example (x 20) (lo 0) (hi 10) => 10)
+  (if (< x lo) lo (if (> x hi) hi x)))
+
+(fn min_i64 ((a i64) (b i64)) -> i64
+  (cap none)
+  (pre true)
+  (post (and (<= result a) (<= result b)))
+  (example (a 3) (b 7) => 3)
+  (example (a 9) (b 4) => 4)
+  (example (a -2) (b -5) => -5)
+  (if (< a b) a b))
+
+(fn max_i64 ((a i64) (b i64)) -> i64
+  (cap none)
+  (pre true)
+  (post (and (>= result a) (>= result b)))
+  (example (a 3) (b 7) => 7)
+  (example (a 9) (b 4) => 9)
+  (example (a -2) (b -5) => -2)
+  (if (> a b) a b))
+
+(fn abs_i64 ((x i64)) -> i64
+  (cap none)
+  (pre (> x -9223372036854775807))
+  (post (>= result 0))
+  (example (x 7) => 7)
+  (example (x -7) => 7)
+  (example (x 0) => 0)
+  (if (< x 0) (- 0 x) x))
+
+(fn ratio_scale ((value i64) (num i64) (den i64)) -> i64
+  (cap none)
+  (pre (and (> den 0)
+            (and (>= value 0)
+                 (and (>= num 0)
+                      (and (<= value 1000000) (<= num 1000000))))))
+  (post (>= result 0))
+  (example (value 1000) (num 25) (den 100) => 250)
+  (example (value 7) (num 1) (den 2) => 3)
+  (example (value 0) (num 5) (den 3) => 0)
+  (/ (* value num) den))
+
+(fn percent_i64 ((part i64) (whole i64)) -> i64
+  (cap none)
+  (pre (and (>= part 0)
+            (and (> whole 0)
+                 (and (<= part 1000000000) (<= whole 1000000000)))))
+  (post (<= result 100))
+  (example (part 50) (whole 100) => 50)
+  (example (part 1) (whole 3) => 33)
+  (example (part 150) (whole 100) => 100)
+  (call clamp_i64 (/ (* part 100) whole) 0 100))

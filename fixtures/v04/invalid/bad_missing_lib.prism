@@ -1,0 +1,2 @@
+(use "missing_lib" (f))
+(fn f () -> u32 (cap none) (pre true) (post true) (example => 1) 1)

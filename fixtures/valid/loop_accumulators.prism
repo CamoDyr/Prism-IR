@@ -1,0 +1,26 @@
+(fn weighted_sum ((n u32)) -> f64
+  (cap none)
+  (pre (<= n 20))
+  (post (>= result 0.0))
+  (example (n 4) => 6.0)
+  (example (n 0) => 0.0)
+  (loop_bounded ((i u32) 0 n) ((acc f64) 0.0) (max_steps 50)
+    (+ acc (to-f64 i))))
+
+(fn sum_i64 ((lo i64) (hi i64)) -> i64
+  (cap none)
+  (pre (and (>= lo -100) (<= hi 100)))
+  (post true)
+  (example (lo -2) (hi 3) => 0)
+  (example (lo 5) (hi 2) => 0)
+  (loop_bounded ((i i64) lo hi) ((acc i64) 0) (max_steps 300)
+    (+ acc i)))
+
+(fn choose ((flag bool) (x u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (flag true) (x 7) => 3)
+  (example (flag false) (x 7) => 0)
+  (loop_bounded ((i u32) 0 3) ((acc u32) 0) (max_steps 5)
+    (if flag (+ acc i) (+ acc 0))))

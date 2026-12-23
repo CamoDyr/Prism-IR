@@ -1,0 +1,6 @@
+(fn bad ((result u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (result 1) => 1)
+  result)

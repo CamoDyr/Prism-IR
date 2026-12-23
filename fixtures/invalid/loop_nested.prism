@@ -1,0 +1,8 @@
+(fn f ((n u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (n 1) => 0)
+  (loop_bounded ((i u32) 0 n) ((acc u32) 0) (max_steps 10)
+    (loop_bounded ((j u32) 0 1) ((inner u32) 0) (max_steps 2)
+      (+ inner j))))

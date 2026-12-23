@@ -1,0 +1,10 @@
+{% for message in messages %}{% if loop.last and message['role'] == 'user' %}Write a valid Prism-IR v0.4 module that solves the task.
+Library catalog (prism catalog --lib-dir stdlib --compact):
+finance: add_bps(i64,i64)->i64[none], bps_of(i64,i64)->i64[none], round_bps(i64,i64)->i64[none], round_div(i64,i64)->i64[none], safe_rate_bps(i64)->i64[none], tax_total(i64,i64)->i64[none]
+math: abs_i64(i64)->i64[none], clamp_i64(i64,i64,i64)->i64[none], max_i64(i64,i64)->i64[none], min_i64(i64,i64)->i64[none], percent_i64(i64,i64)->i64[none], ratio_scale(i64,i64,i64)->i64[none]
+visual: bar_fill(u32,u32,u32)->u32[none], bar_level(u32,u32)->u32[none], bar_pattern(u32,u32)->str[none], bar_units(u32,u32)->u32[none], progress_pct(u32,u32)->u32[none], report_write(u32,u32,str)->bool[fs_write], status_label(u32,u32)->str[none]
+Task: {{ message['content'] }}
+Return only the Prism-IR module.
+
+### Prism-IR module:
+{% endif %}{% endfor %}

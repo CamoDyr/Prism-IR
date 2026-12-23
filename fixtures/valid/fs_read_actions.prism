@@ -1,0 +1,13 @@
+(fn note_exists ((path str)) -> bool
+  (cap fs_read)
+  (pre true)
+  (post true)
+  (example (path "verify_fixtures/note.txt") => true)
+  (file-exists path))
+
+(fn read_note ((path str)) -> str
+  (cap fs_read)
+  (pre true)
+  (post true)
+  (example (path "verify_fixtures/note.txt") => "hello prism")
+  (read-file path))

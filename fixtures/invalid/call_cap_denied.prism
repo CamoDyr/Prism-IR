@@ -1,0 +1,13 @@
+(fn reader ((p str)) -> bool
+  (cap fs_read)
+  (pre true)
+  (post true)
+  (example (p "a.txt") => true)
+  (file-exists p))
+
+(fn f ((p str)) -> bool
+  (cap none)
+  (pre true)
+  (post true)
+  (example (p "a.txt") => true)
+  (call reader p))

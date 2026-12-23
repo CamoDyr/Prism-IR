@@ -1,0 +1,27 @@
+(fn save_note ((text str)) -> bool
+  (cap fs_write)
+  (pre (!= text ""))
+  (post (== result true))
+  (example (text "hello prism") => true)
+  (write-file "notes/out.txt" text))
+
+(fn append_audit ((line str)) -> bool
+  (cap fs_write)
+  (pre (!= line ""))
+  (post true)
+  (example (line "audit entry") => true)
+  (append-file "logs/audit.log" line))
+
+(fn note_exists () -> bool
+  (cap fs_read)
+  (pre true)
+  (post true)
+  (example => true)
+  (file-exists "verify_fixtures/note.txt"))
+
+(fn read_note () -> str
+  (cap fs_read)
+  (pre true)
+  (post (!= result ""))
+  (example => "hello prism")
+  (read-file "verify_fixtures/note.txt"))

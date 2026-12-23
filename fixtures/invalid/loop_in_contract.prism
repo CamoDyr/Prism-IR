@@ -1,0 +1,6 @@
+(fn f ((x u32)) -> u32
+  (cap none)
+  (pre (== (loop_bounded ((i u32) 0 1) ((acc u32) 0) (max_steps 2) (+ acc i)) 0))
+  (post true)
+  (example (x 1) => 1)
+  x)

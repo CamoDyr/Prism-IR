@@ -1,0 +1,5 @@
+(fn bad ((x u32)) -> u32
+  (cap none)
+  (pre true)
+  (example (x 1) => 1)
+  x)

@@ -1,0 +1,8 @@
+(fn max_i64 ((a i64) (b i64)) -> i64
+  (cap none)
+  (pre true)
+  (post (>= result a))
+  (post (>= result b))
+  (example (a -3) (b 5) => 5)
+  (example (a 7) (b 2) => 7)
+  (if (>= a b) (ret a) (ret b)))

@@ -1,0 +1,5 @@
+(fn bad ((x u32)) -> u32
+  (pre true)
+  (post true)
+  (example (x 1) => 1)
+  x)

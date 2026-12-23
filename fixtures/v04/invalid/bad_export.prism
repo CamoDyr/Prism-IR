@@ -1,0 +1,2 @@
+(use "math" (nope))
+(fn f () -> u32 (cap none) (pre true) (post true) (example => 1) 1)

@@ -1,0 +1,92 @@
+; Prism-IR stdlib: ASCII progress bars and report formatting (visual)
+(lib visual (export progress_pct bar_units bar_fill bar_level status_label bar_pattern report_write))
+
+(fn progress_pct ((done u32) (total u32)) -> u32
+  (cap none)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post (<= result 100))
+  (example (done 50) (total 100) => 50)
+  (example (done 0) (total 10) => 0)
+  (example (done 10) (total 10) => 100)
+  (/ (* done 100) total))
+
+(fn bar_units ((percent u32) (width u32)) -> u32
+  (cap none)
+  (pre (and (<= percent 100) (and (> width 0) (<= width 100))))
+  (post (<= result width))
+  (example (percent 50) (width 20) => 10)
+  (example (percent 100) (width 10) => 10)
+  (example (percent 33) (width 10) => 3)
+  (/ (* percent width) 100))
+
+(fn bar_fill ((done u32) (total u32) (width u32)) -> u32
+  (cap none)
+  (pre (and (> total 0)
+            (and (<= done total)
+                 (and (<= total 1000000) (and (> width 0) (<= width 100))))))
+  (post (<= result width))
+  (example (done 50) (total 100) (width 20) => 10)
+  (example (done 25) (total 100) (width 10) => 2)
+  (example (done 10) (total 10) (width 20) => 20)
+  (call bar_units (call progress_pct done total) width))
+
+(fn bar_level ((done u32) (total u32)) -> u32
+  (cap none)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post (<= result 4))
+  (example (done 0) (total 10) => 0)
+  (example (done 3) (total 10) => 1)
+  (example (done 5) (total 10) => 2)
+  (example (done 8) (total 10) => 3)
+  (example (done 10) (total 10) => 4)
+  (let ((p u32 (call progress_pct done total)))
+    (if (== p 0) 0
+      (if (>= p 100) 4
+        (if (>= p 75) 3
+          (if (>= p 50) 2
+            (if (>= p 25) 1 0)))))))
+
+(fn status_label ((done u32) (total u32)) -> str
+  (cap none)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post true)
+  (example (done 0) (total 10) => "PENDING")
+  (example (done 3) (total 10) => "STARTED")
+  (example (done 5) (total 10) => "IN PROGRESS")
+  (example (done 8) (total 10) => "ON TRACK")
+  (example (done 10) (total 10) => "DONE")
+  (let ((lvl u32 (call bar_level done total)))
+    (if (== lvl 0) "PENDING"
+      (if (== lvl 1) "STARTED"
+        (if (== lvl 2) "IN PROGRESS"
+          (if (== lvl 3) "ON TRACK" "DONE"))))))
+
+(fn bar_pattern ((done u32) (total u32)) -> str
+  (cap none)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post true)
+  (example (done 0) (total 10) => "[----------]")
+  (example (done 3) (total 10) => "[##--------]")
+  (example (done 5) (total 10) => "[#####-----]")
+  (example (done 8) (total 10) => "[########--]")
+  (example (done 10) (total 10) => "[##########]")
+  (let ((lvl u32 (call bar_level done total)))
+    (if (== lvl 0) "[----------]"
+      (if (== lvl 1) "[##--------]"
+        (if (== lvl 2) "[#####-----]"
+          (if (== lvl 3) "[########--]" "[##########]"))))))
+
+(fn report_write ((done u32) (total u32) (path str)) -> bool
+  (cap fs_write)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post true)
+  (example (done 0) (total 10) (path "reports/visual_0.txt") => true)
+  (example (done 5) (total 10) (path "reports/visual_50.txt") => true)
+  (example (done 10) (total 10) (path "reports/visual_100.txt") => true)
+  (let ((p u32 (call progress_pct done total)))
+    (write-file path
+      (if (>= p 100) "Progress: [##########] 100% DONE - report complete"
+        (if (>= p 75) "Progress: [########--] 75%+ ON TRACK"
+          (if (>= p 50) "Progress: [#####-----] 50%+ IN PROGRESS"
+            (if (>= p 25) "Progress: [##--------] 25%+ STARTED"
+              "Progress: [----------] 0%+ PENDING")))))))

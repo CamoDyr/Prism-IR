@@ -1,0 +1,13 @@
+(lib privlib (export public_fn))
+(fn public_fn ((x u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (x 1) => 1)
+  (call secret x))
+(fn secret ((x u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (x 1) => 1)
+  x)

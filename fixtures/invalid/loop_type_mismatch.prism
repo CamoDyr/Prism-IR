@@ -1,0 +1,7 @@
+(fn f ((n f64)) -> f64
+  (cap none)
+  (pre true)
+  (post true)
+  (example (n 1.0) => 0.0)
+  (loop_bounded ((i f64) 0.0 n) ((acc f64) 0.0) (max_steps 10)
+    (+ acc i)))

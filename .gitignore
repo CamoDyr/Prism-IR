@@ -1,0 +1,10 @@
+# Build outputs
+/target/
+/dist/
+/sandbox/
+/demo/run/
+/demo/tmp/
+__pycache__/
+*.pyc
+*.exe
+*.pdb

@@ -1,0 +1,6 @@
+(fn ratio ((n i64) (d i64)) -> f64
+  (cap none)
+  (pre (> d 0))
+  (post (>= result 0.0))
+  (example (n 1) (d 2) => 0.5)
+  (/ (to-f64 n) (to-f64 d)))

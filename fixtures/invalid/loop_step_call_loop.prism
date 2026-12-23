@@ -1,0 +1,22 @@
+(fn has_loop ((n u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (n 1) => 0)
+  (loop_bounded ((k u32) 0 n) ((s u32) 0) (max_steps 10)
+    (+ s k)))
+
+(fn wrapper ((n u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (n 1) => 0)
+  (call has_loop n))
+
+(fn outer ((n u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (n 1) => 0)
+  (loop_bounded ((i u32) 0 n) ((acc u32) 0) (max_steps 10)
+    (+ acc (call wrapper i))))

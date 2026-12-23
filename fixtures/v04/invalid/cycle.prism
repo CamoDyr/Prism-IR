@@ -1,0 +1,2 @@
+(use "ca" (fa))
+(fn f ((x u32)) -> u32 (cap none) (pre true) (post true) (example (x 1) => 1) (call fa x))

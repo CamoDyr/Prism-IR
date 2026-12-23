@@ -1,0 +1,7 @@
+(fn accuracy ((hits u32) (total u32)) -> f64
+  (cap none)
+  (pre (> total 0))
+  (post (and (>= result 0.0) (<= result 100.0)))
+  (example (hits 50) (total 100) => 50.0)
+  (example (hits 0) (total 10) => 0.0)
+  (ret (* (/ (to-f64 hits) (to-f64 total)) 100.0)))

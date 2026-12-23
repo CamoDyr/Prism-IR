@@ -1,0 +1,6 @@
+(fn bad ((x u32)) -> bool
+  (cap fs_read)
+  (pre true)
+  (post true)
+  (example (x 1) => true)
+  (write-file "blocked.txt" "x"))

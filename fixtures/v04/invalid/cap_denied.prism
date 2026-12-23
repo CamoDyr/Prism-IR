@@ -1,0 +1,7 @@
+(use "visual" (report_write))
+(fn f ((p str)) -> bool
+  (cap none)
+  (pre true)
+  (post true)
+  (example (p "a.txt") => true)
+  (call report_write 0 10 p))

@@ -1,0 +1,14 @@
+(fn is_ok ((s str)) -> bool
+  (cap none)
+  (pre (!= s ""))
+  (post true)
+  (example (s "ok") => true)
+  (example (s "no") => false)
+  (== s "ok"))
+
+(fn has_quote ((s str)) -> bool
+  (cap none)
+  (pre true)
+  (post true)
+  (example (s "a\"b") => true)
+  (== s "a\"b"))

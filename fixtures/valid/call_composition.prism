@@ -1,0 +1,38 @@
+(fn total_square ((n u32)) -> u32
+  (cap none)
+  (pre (<= n 100))
+  (post (>= result 0))
+  (example (n 3) => 9)
+  (example (n 0) => 0)
+  (call square (call sum_to n)))
+
+(fn sum_to ((n u32)) -> u32
+  (cap none)
+  (pre (<= n 100))
+  (post (>= result 0))
+  (example (n 3) => 3)
+  (loop_bounded ((i u32) 0 n) ((acc u32) 0) (max_steps 100)
+    (+ acc i)))
+
+(fn sum_inc ((n u32)) -> u32
+  (cap none)
+  (pre (<= n 50))
+  (post (>= result 0))
+  (example (n 3) => 6)
+  (example (n 0) => 0)
+  (loop_bounded ((i u32) 0 n) ((acc u32) 0) (max_steps 100)
+    (+ acc (call inc i))))
+
+(fn inc ((x u32)) -> u32
+  (cap none)
+  (pre true)
+  (post true)
+  (example (x 5) => 6)
+  (+ x 1))
+
+(fn square ((x u32)) -> u32
+  (cap none)
+  (pre (<= x 100))
+  (post true)
+  (example (x 6) => 36)
+  (* x x))

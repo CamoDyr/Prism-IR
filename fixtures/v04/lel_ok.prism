@@ -1,0 +1,35 @@
+(use "math" (percent_i64) (clamp_i64))
+(use "finance" (tax_total) (round_bps as rounded_bps))
+(use "visual" (report_write))
+
+(fn weighted_tax ((n u32) (amount i64) (rate_bps i64)) -> i64
+  (cap none)
+  (pre (and (<= n 10) (and (>= amount 0) (and (<= amount 1000000000) (<= rate_bps 10000)))))
+  (post (>= result 0))
+  (example (n 3) (amount 1000) (rate_bps 825) => 3246)
+  (example (n 0) (amount 1000) (rate_bps 825) => 0)
+  (loop_bounded ((i u32) 0 n) ((acc i64) 0) (max_steps 20)
+    (let ((row i64 (call tax_total amount rate_bps)))
+      (+ acc row))))
+
+(fn rounded_rate ((amount i64) (rate_bps i64)) -> i64
+  (cap none)
+  (pre (and (>= amount 0) (and (<= amount 1000000000) (<= rate_bps 10000))))
+  (post (>= result 0))
+  (example (amount 1000) (rate_bps 825) => 83)
+  (call rounded_bps amount rate_bps))
+
+(fn rate_percent ((rate_bps i64)) -> i64
+  (cap none)
+  (pre (and (>= rate_bps 0) (<= rate_bps 10000)))
+  (post (and (>= result 0) (<= result 100)))
+  (example (rate_bps 825) => 8)
+  (example (rate_bps 10000) => 100)
+  (call percent_i64 rate_bps 10000))
+
+(fn write_report ((done u32) (total u32) (path str)) -> bool
+  (cap fs_write)
+  (pre (and (> total 0) (and (<= done total) (<= total 1000000))))
+  (post true)
+  (example (done 5) (total 10) (path "reports/lel_ok.txt") => true)
+  (call report_write done total path))
