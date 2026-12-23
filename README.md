@@ -18,6 +18,11 @@ acyclic cross-module call graphs, cross-module capability and loop-purity checks
 - Rust stable (edition 2021) with `cargo`, `rustc`, `rustfmt`, and `clippy`
 - PowerShell 5.1+ to run the verification harness
 
+## Downloads
+
+Prebuilt Windows x64 binaries and checksums are attached to
+[GitHub Releases](https://github.com/CamoDyr/Prism-IR/releases).
+
 ## Quick Start
 
 ```powershell
