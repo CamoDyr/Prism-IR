@@ -92,6 +92,18 @@ output-write error. Diagnostics are one JSON object sorted by `(line, col, code)
 `source_sha256`, `rust_sha256`, `libraries` (`name`, `file`, `sha256`), `functions`, and
 `test_count`. SHA-256 is implemented in-crate without external dependencies.
 
+## Models
+
+Public GGUF models for Prism-IR generation are available on Hugging Face:
+
+| Model | Main files | Status |
+|---|---|---|
+| [CamoDyr/Prism-Spectrum-Alpha-3B-GGUF](https://huggingface.co/CamoDyr/Prism-Spectrum-Alpha-3B-GGUF) | `prism-spectrum-alpha-3b-q8_0.gguf` (Q8_0, ~3.62 GB), `prism_v0.2.gbnf`, `prism-chat-template.jinja` | Qwen2.5-Coder-3B + Prism-IR v0.2 QLoRA adapter v12; narrow compiler-gated fallback for v0.2 |
+| [CamoDyr/Prism-Spectrum-Lambda-7B-GGUF](https://huggingface.co/CamoDyr/Prism-Spectrum-Lambda-7B-GGUF) | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` plus standalone F16 GGUF-LoRA adapters `prism-qwen7b-v3-lora-f16.gguf` (v0.2) and `prism-qwen7b-v6.1-lora-f16.gguf` (experimental v0.4-lel), GBNF grammars, chat templates, launchers | v3 works inside the compiler + tests + repair loop; v6.1 is experimental and not release-quality |
+
+The models are narrow generators for Prism-IR modules, not general chat models. See each
+model card for quantisation notes, benchmarks, limitations, and `llama.cpp` launch commands.
+
 ## Repository Layout
 
 - `src\` — compiler modules (each `.rs` file at most 300 lines, zero external crates)
