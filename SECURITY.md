@@ -1,7 +1,9 @@
-# Security & Threat Model (Prism-IR v0.8)
+# Security & Threat Model (Prism-IR v0.9.0)
 
 This document states honestly what Prism-IR guarantees at the compiler/sandbox level, what
 Poka-Yoke guards close by default, and what remains the responsibility of the administrator.
+The six independent audit rounds and residual findings are recorded in
+[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md).
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
@@ -67,7 +69,7 @@ Poka-Yoke guards close by default, and what remains the responsibility of the ad
   the test code you place in the sandbox — review it.
 - **Environment/PATH trust:** only `PATH`, `CARGO_HOME`, `RUSTUP_HOME` are forwarded; the
   administrator must keep `PATH` free of attacker-writable binaries. On Windows some Python
-  builds may also require `SystemRoot` for runtime startup; Prism v0.8 deliberately does not
+  builds may also require `SystemRoot` for runtime startup; Prism v0.8+/v0.9.0 deliberately does not
   pass it to preserve strict env minimization.
 - **Filesystem scope:** sandbox confinement is enforced by path resolution/working directory,
   not by OS namespaces/containers. A whitelisted tool launched with `allow_positional: true`

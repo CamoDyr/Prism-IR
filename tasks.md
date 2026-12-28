@@ -1,12 +1,12 @@
 # Prism-IR v0.9.0 Pre-Release — tasks and status
 
-> Release target: **Prism-IR v0.9.0** (public pre-release, local commit; GitHub push pending
-> maintainer confirmation). Compiler/language contract remains v0.4.1 + hardening v0.6.
+> Release target: **Prism-IR v0.9.0** (public pre-release, published on GitHub and Hugging Face).
+> Compiler/language contract remains v0.4.1 + hardening v0.6 -> v0.9.0.
 
 ## Release checklist
 
 - [x] Sync hardened source, tests, docs, `eval_kit/`, `SECURITY.md`, `scripts/verify.ps1` and
-      `audit/JUDGE_REPORT_V08.md` into the public worktree (`<PUBLIC_REPO>`).
+      `audit/JUDGE_REPORT_V09.md` into the public worktree (`<PUBLIC_REPO>`).
 - [x] Six independent audit rounds PASS:
   - Round 1 mutation: 15/15 killed.
   - Rounds 2–4: RT01–RT20, 19/20 contained (RT13 accepted allowlist limitation).
@@ -20,19 +20,25 @@
 - [x] Windows x64 archive `dist/Prism-IR-v0.9.0-windows-x64.zip` with binaries, grammars
       (`docs/prism.gbnf`, `docs/prism_think.gbnf`), stdlib, docs and `SHA256SUMS.txt`.
 - [x] `README.md` and `tasks.md` updated with real Spectrum Violet 14B v25 numbers.
-- [ ] Push `public` branch to GitHub and publish GitHub Release (requires maintainer approval).
+- [x] `docs/SPEC_v0.9.md` created (LEL, catalog, checked arithmetic, RT30 implicit taint,
+      Poka-Yoke guards, complete `E_*` reference); docs and `SECURITY.md` aligned to v0.9.0.
+- [x] `audit/JUDGE_REPORT_V09.md` created on top of `JUDGE_REPORT_V08.md` (historical original kept).
+- [x] Hugging Face model and dataset published (`private=False`); release-cut video uploaded.
+- [x] Push `public` branch, tag `v0.9.0` and publish GitHub Pre-Release
+      (https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0);
+      docs commit `docs(v0.9.0): align README, SPEC_v0.9, JUDGE_REPORT_V09 and public HF links`.
 
 ## Spectrum Violet 14B v25 — real numbers
 
 - Dataset: `train_v25_repair.jsonl`, 310 rows (180 hard + 130 compact repair), verified
   310/310 through `prism-v08` Rust+Python and 22/22 rules; SHA-256
   `d9682556c0c4a6ba77f2228c070d265e67189ddfdc0a3b3ace5a3baebb2f1812`;
-  private HF `CamoDyr/spectrum-violet-14b-v25-dataset`.
+  public HF https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset.
 - Training: QLoRA continuation from v24 `checkpoint-600`, 3 epochs, effective batch 8,
   117 steps, lr `4e-5`, RTX 4090.
 - Model: `spectrum-violet-14b-v25-Q4_K_M.gguf`, **8,988,121,472 B**,
   SHA-256 **`006f3938d9e1ec438f2f3264e1c3eb33d4d37e711ed91c5bd7fbc8227ba557c7`**;
-  private HF `CamoDyr/spectrum-violet-14b-v25` (adapter + reports included).
+  public HF https://huggingface.co/CamoDyr/spectrum-violet-14b-v25 (adapter + reports + demo video).
 - Live eval (18 tasks: 12 base + 6 extended v25, GBNF, max_tokens 2048):
   - Clean **Pass@1: 7/18 = 38.9%** (base 12: 4/12 = 33.3%; extended 6: 3/6 = 50.0%).
   - **Pass@1 + 1-step Compact Repair: 9/18 = 50.0%** (base 12: 5/12; extended 6: 4/6;
@@ -47,7 +53,7 @@
 ## Honest residual limitations (documented, not hidden)
 
 - **RT13:** `prism_exec_tool` allowlist is not an OS sandbox; strict zero-trust needs OS
-  isolation (AppContainer / Job Object / ACL / container). See `audit/JUDGE_REPORT_V08.md`
+  isolation (AppContainer / Job Object / ACL / container). See `audit/JUDGE_REPORT_V09.md`
   §7.6, `docs/OPENCODE_MCP.md`, `SECURITY.md`.
 - **D1:** generated Rust `read-file`/`file-exists` still follow hardlinks inside `./sandbox`
   because stable `std` without `unsafe` exposes no link count; Rust `write-file`/`append-file`
@@ -59,8 +65,10 @@
 
 ## Release artifacts and commands
 
-- Public source commit (local, not pushed):
-  `release(v0.9.0): harden compiler/MCP across 6 audit rounds and add Spectrum v25 benchmarks`
+- Public source commits (pushed to `public`/`main`, tag `v0.9.0`):
+  `release(v0.9.0): harden compiler/MCP across 6 audit rounds and add Spectrum v25 benchmarks`,
+  `docs(v0.9.0): align README, SPEC_v0.9, JUDGE_REPORT_V09 and public HF links`
+- Release: https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0
 - Verify:
 
 ```powershell

@@ -34,7 +34,7 @@ spawning. `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
 
 ## Security and audit status
 
-Six independent audit rounds are recorded in [`audit/JUDGE_REPORT_V08.md`](audit/JUDGE_REPORT_V08.md):
+Six independent audit rounds are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
 
 - Round 1 mutation audit: **15/15** mutants killed.
 - Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` is an accepted, explicitly
@@ -58,8 +58,9 @@ Honest residual limitations (see `SECURITY.md` and report §7.6 / §9):
 
 ## Spectrum Violet 14B v25 benchmarks
 
-**Model artifact:** `spectrum-violet-14b-v25-Q4_K_M.gguf` (private HF release artifact
-`CamoDyr/spectrum-violet-14b-v25`, also `CamoDyr/spectrum-violet-14b-v25-dataset`):
+**Model artifact:** `spectrum-violet-14b-v25-Q4_K_M.gguf` (public Hugging Face:
+https://huggingface.co/CamoDyr/spectrum-violet-14b-v25 — model;
+https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset — dataset):
 
 - Size: **8,988,121,472 bytes**
 - SHA-256: **`006f3938d9e1ec438f2f3264e1c3eb33d4d37e711ed91c5bd7fbc8227ba557c7`**
@@ -94,6 +95,7 @@ of its import alias) remains the dominant first-attempt error class.
 
 ```powershell
 cargo build --release
+New-Item -ItemType Directory -Force target\smoke | Out-Null
 .\target\release\prism.exe check examples\accuracy.prism --lib-dir stdlib
 .\target\release\prism.exe explain examples\accuracy.prism --lib-dir stdlib --format json
 .\target\release\prism.exe build examples\accuracy.prism -o target\smoke\accuracy.rs
@@ -110,7 +112,7 @@ Build the Python backend and the 22-rule report:
 
 Release binaries are attached to GitHub Releases. The local release bundle is produced
 under `dist/` (`prism-v09.exe`, `prism-mcp.exe`, `Prism-IR-v0.9.0-windows-x64.zip` with
-grammars, stdlib, docs and `SHA256SUMS.txt`).
+grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
 
 ## CLI
 
@@ -162,9 +164,10 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 - `src/` — compiler, codegen (Rust + Python), explain/map, backup/undo, MCP server; every
   `.rs` file ≤ 300 lines, zero external crates
 - `tests/` — integration regression suite (146 tests, including Round 1–6 hardening)
-- `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.6.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
+- `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
   (`prism.gbnf`, `prism_think.gbnf`), reports
-- `audit/JUDGE_REPORT_V08.md` — full 6-round independent judge report and honest limitations
+- `audit/JUDGE_REPORT_V09.md` — full 6-round independent judge report and honest limitations
+  (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
 - `scripts/verify.ps1` — closed-loop verification harness (22 checks)
