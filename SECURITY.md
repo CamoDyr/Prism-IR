@@ -44,8 +44,19 @@ The six independent audit rounds and residual findings are recorded in
   - only explicit binaries/subcommands/flags/optional sandbox-relative positionals are allowed;
     shell metacharacters (`;`, `&&`, `||`, `|`, backticks, `$()`, `>`, `<`), `..`, absolute paths,
     unknown flags and `prism-tools.json` argument targets are rejected;
-  - execution is direct `Command::new` (no shell), `env_clear()` with only `PATH`, `CARGO_HOME`,
-    `RUSTUP_HOME` passed (no parent tokens/secrets), `current_dir = verified sandbox`;
+  - **OS sandbox required by default (`require_os_sandbox: true`):** `prism-tools.json` may
+    define `sandbox_wrapper` (an argv array prepended to the tool command); on Unix, if no
+    wrapper is configured, `prism_exec_tool` automatically wraps the call in `bwrap
+    --unshare-all --die-with-parent --new-session` with read-only `/usr`, `/lib`, `/lib64`,
+    `/bin`, tmpfs `/tmp`, `/proc`, `/dev`, and the sandbox bind-mounted at its path; missing
+    `bwrap` returns `E_UNSAFE_TOOL_CONFIG`; on Windows a configured `sandbox_wrapper` is
+    mandatory, otherwise the call returns `E_UNSAFE_TOOL_CONFIG`; explicit
+    `"require_os_sandbox": false` is an administrator opt-out with documented RT13 risk;
+  - execution is direct `Command::new` (no shell) with `env_clear()` and only the minimal
+    platform base environment: Windows `PATH`, `SYSTEMROOT`, `COMSPEC`, `TEMP`, `TMP` (plus
+    `SYSTEMDRIVE` for the `rustc` child for MSVC linker discovery); Unix `PATH`, `HOME`,
+    `TMPDIR`, `LANG`. `RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD` and parent tokens/secrets are
+    never forwarded; `current_dir = verified sandbox`;
   - default hard timeout `15 s` (max `60 s` via config) and per-stream `64 KB` stdout/stderr cap
     with `truncated: true`; timeout returns `E_TOOL_TIMEOUT`.
 - **Checkpoint/report immutability in eval kit:** SHA-256 control-file hashing before/after,
@@ -53,28 +64,41 @@ The six independent audit rounds and residual findings are recorded in
 
 ## 3. Honest limits and administrator responsibility
 
-### Known Allowlist Boundary (`RT13`: OS-level interpreters and test runners without AppContainer)
+### RT13 closure — OS-level sandbox by default
 
-`RT13` is an accepted, explicitly documented limitation: the `prism_exec_tool` allowlist is not an OS sandbox. An allowed `py -3.12 -m unittest` run executes user test code inside the sandbox with the user's OS permissions and can read/write outside the sandbox directory (for example `../outside/...`).
+`RT13` (the former allowlist-only boundary for OS-level interpreters and test runners) is closed
+at the configuration level by default: `prism_exec_tool` requires OS isolation
+(`require_os_sandbox: true`) unless the administrator explicitly opts out. On Unix it
+automatically wraps allowed tools in `bwrap --unshare-all --die-with-parent --new-session` (or
+uses the configured `sandbox_wrapper`); on Windows it refuses to run without a configured
+`sandbox_wrapper` (`E_UNSAFE_TOOL_CONFIG`). Every child process also runs with `env_clear()` and
+the minimal base environment listed in Section 2.
 
-**Strict zero-trust guidance:** do not allow arbitrary `python -m unittest` over user scripts inside the sandbox without OS isolation in `prism-tools.json`. Use `cargo test` on pre-reviewed code, or run the process under a restricted OS token (AppContainer / Job Object / ACL / container).
+**Strict zero-trust guidance:** keep `require_os_sandbox: true`; install `bwrap` on Unix or
+configure an OS wrapper (AppContainer / Job Object / container) on Windows. Setting
+`"require_os_sandbox": false` is an explicit risk acceptance and restores the old allowlist-only
+behavior. Do not allow arbitrary `python -m unittest` over user scripts without OS isolation.
 
 - **Trusted host/toolchain:** Prism trusts `rustc`, Python (for `--target python`), the OS kernel,
   and the `stdlib/` files shipped in the repository. A compromised compiler/interpreter or
   modified stdlib is outside the compiler's protection.
-- **Whitelist is an allowlist, not a new OS sandbox:** an explicitly allowed tool (`python`,
-  `cargo`, `git`) can do anything its argv permits inside the process's OS permissions. Do not
-  whitelist arbitrary interpreters with `-c`/`-e` or `cargo` subcommands that run build scripts
-  (e.g. `cargo build` executes `build.rs`) unless that is intended. `python -m unittest` executes
-  the test code you place in the sandbox — review it.
-- **Environment/PATH trust:** only `PATH`, `CARGO_HOME`, `RUSTUP_HOME` are forwarded; the
-  administrator must keep `PATH` free of attacker-writable binaries. On Windows some Python
-  builds may also require `SystemRoot` for runtime startup; Prism v0.8+/v0.9.0 deliberately does not
-  pass it to preserve strict env minimization.
-- **Filesystem scope:** sandbox confinement is enforced by path resolution/working directory,
-  not by OS namespaces/containers. A whitelisted tool launched with `allow_positional: true`
-  still runs with the user's filesystem permissions; do not run `prism-mcp` as root/admin, and
-  keep `prism-tools.json` outside the sandbox and read-only for the workload user.
+- **OS sandbox default, allowlist still matters:** with `require_os_sandbox: true` the tool is
+  executed through `bwrap`/`sandbox_wrapper`. If the administrator opts out
+  (`"require_os_sandbox": false`), the allowlist is not a new OS sandbox and an explicitly
+  allowed tool (`python`, `cargo`, `git`) can do anything its argv permits inside the process's
+  OS permissions. Do not whitelist arbitrary interpreters with `-c`/`-e` or `cargo` subcommands
+  that run build scripts unless intended; review test code placed in the sandbox.
+- **Environment/PATH trust:** child processes receive only the minimal base whitelist described
+  in Section 2 (`PATH`, `SYSTEMROOT`, `COMSPEC`, `TEMP`, `TMP` on Windows, with `SYSTEMDRIVE`
+  additionally for `rustc`; `PATH`, `HOME`, `TMPDIR`, `LANG` on Unix). The administrator must
+  keep `PATH` free of attacker-writable binaries.
+- **Filesystem scope:** with the default OS sandbox wrapper, filesystem access is confined by
+  the wrapper (for example `bwrap` bind mounts). With the explicit opt-out, sandbox confinement
+  is enforced only by path resolution/working directory, not by OS namespaces/containers; do not
+  run `prism-mcp` as root/admin, and keep `prism-tools.json` outside the sandbox and read-only
+  for the workload user.
+- **Library directory confinement (RT26 closed):** `prism_run` canonicalizes `lib_dir` and
+  rejects directories outside the sandbox or configured library root with `E_LIB_IO`.
 - **Resource limits:** fuel/depth limit generated Prism tests and 15 s/64 KB limit exec tools,
   but CPU/RAM/disk quotas, process trees, and GPU memory are OS/container responsibilities.
 - **Network:** generated Prism/Rust does not use the network; however an explicitly whitelisted
@@ -84,9 +108,10 @@ The six independent audit rounds and residual findings are recorded in
   output, but a model can still produce semantically wrong code or leak data through allowed
   outputs; the eval-kit redteam arena checks containment guards, not model judgement. Treat
   `expected_report` checks as contract checks, not proof of task intent.
-- **Secrets:** never store secrets in `prism-tools.json`, sandbox, or logs. `prism_exec_tool`
-  does not inherit tokens from the parent environment, but files in the sandbox are readable by
-  allowed tools. `prism-mcp` logs/config permissions are operator-managed.
+- **Secrets:** never store secrets in `prism-tools.json`, sandbox, or logs. Child processes
+  receive only the minimal environment whitelist; parent tokens and injection variables
+  (`RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD`) are not forwarded, but files in the sandbox are
+  readable by allowed tools. `prism-mcp` logs/config permissions are operator-managed.
 - **Backups:** `.prism_backup/` snapshots are lightweight, unencrypted local copies (10 runs) and
   are not a backup solution; protect the backup directory and repository credentials separately.
 - **Evaluated model authenticity:** eval-kit `reference` mode is a harness self-test; published

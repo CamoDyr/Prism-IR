@@ -32,6 +32,20 @@ impl ExecResult {
     }
 }
 
+/// Clear the child environment and forward only minimal platform base variables.
+pub fn apply_safe_env(cmd: &mut Command) {
+    cmd.env_clear();
+    #[cfg(windows)]
+    let keys: &[&str] = &["PATH", "SYSTEMROOT", "COMSPEC", "TEMP", "TMP"];
+    #[cfg(not(windows))]
+    let keys: &[&str] = &["PATH", "HOME", "TMPDIR", "LANG"];
+    for key in keys {
+        if let Some(value) = env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
+}
+
 fn drain_pipe<R: std::io::Read>(pipe: Option<R>) -> Vec<u8> {
     let mut buf = Vec::new();
     if let Some(mut reader) = pipe {
@@ -99,15 +113,15 @@ pub fn find_python() -> (String, Vec<String>) {
         ("py", vec!["-3"]),
     ];
     for (exe, args) in candidates {
-        let ok = Command::new(exe)
+        let mut probe = Command::new(exe);
+        probe
             .args(&args)
             .arg("--version")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
+            .stderr(Stdio::null());
+        apply_safe_env(&mut probe);
+        let ok = probe.status().map(|s| s.success()).unwrap_or(false);
         if ok {
             return (
                 exe.to_string(),
@@ -167,4 +181,63 @@ pub fn resolve_lib_dir(input: &str, sandbox_root: &Path) -> Option<PathBuf> {
         }
     }
     candidates.into_iter().find(|c| c.is_dir())
+}
+
+fn lib_io(message: impl Into<String>, hint: impl Into<String>) -> crate::diagnostics::Diagnostic {
+    crate::diagnostics::Diagnostic::new("E_LIB_IO", "lib_dir", 1, 1, message, hint)
+}
+
+/// Canonicalize `lib_dir` for `prism_run` and reject paths outside the sandbox or the
+/// configured default library root (RT26).
+pub fn resolve_lib_dir_checked(
+    input: &str,
+    sandbox_root: &Path,
+    configured_default: &str,
+    explicit: bool,
+) -> Result<Option<PathBuf>, crate::diagnostics::Diagnostic> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let Some(found) = resolve_lib_dir(trimmed, sandbox_root) else {
+        if explicit {
+            return Err(lib_io(
+                format!("Library directory '{}' was not found", trimmed),
+                "Pass an existing library directory inside the sandbox.",
+            ));
+        }
+        return Ok(None);
+    };
+    let canon = fs::canonicalize(&found).map_err(|e| {
+        lib_io(
+            format!("Cannot canonicalize library directory '{}': {}", trimmed, e),
+            "Check sandbox/library directory permissions and symlinks.",
+        )
+    })?;
+    let sandbox_canon = fs::canonicalize(sandbox_root).map_err(|e| {
+        lib_io(
+            format!(
+                "Cannot canonicalize sandbox '{}': {}",
+                sandbox_root.display(),
+                e
+            ),
+            "Check sandbox directory permissions.",
+        )
+    })?;
+    let mut allowed = vec![sandbox_canon];
+    if let Some(default) = resolve_lib_dir(configured_default.trim(), sandbox_root) {
+        if let Ok(default_canon) = fs::canonicalize(&default) {
+            allowed.push(default_canon);
+        }
+    }
+    if !allowed.iter().any(|root| canon.starts_with(root)) {
+        return Err(lib_io(
+            format!(
+                "Library directory '{}' escapes the sandbox/library root",
+                trimmed
+            ),
+            "Use a library directory inside the sandbox or the configured --lib-dir.",
+        ));
+    }
+    Ok(Some(canon))
 }

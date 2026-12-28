@@ -35,6 +35,7 @@ pub mod mcp_json;
 mod mcp_json_ser;
 pub mod mcp_map_tool;
 pub mod mcp_run_exec;
+pub mod mcp_sandbox;
 pub mod mcp_schema;
 pub mod mcp_server;
 pub mod mcp_tools;

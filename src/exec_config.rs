@@ -227,6 +227,8 @@ pub(crate) fn parse_config(text: &str) -> Result<ToolConfig, Diagnostic> {
         .and_then(json_u64)
         .map(|v| v.clamp(16, DEFAULT_MAX_OUTPUT_BYTES as u64) as usize)
         .unwrap_or(DEFAULT_MAX_OUTPUT_BYTES);
+    let require_os_sandbox = crate::mcp_sandbox::parse_require_os_sandbox(&root)?;
+    let sandbox_wrapper = crate::mcp_sandbox::parse_sandbox_wrapper(&root)?;
     let mut tools = HashMap::new();
     if let Some(tools_value) = root.get("tools") {
         match tools_value {
@@ -250,5 +252,7 @@ pub(crate) fn parse_config(text: &str) -> Result<ToolConfig, Diagnostic> {
         tools,
         timeout_ms,
         max_output_bytes,
+        require_os_sandbox,
+        sandbox_wrapper,
     })
 }

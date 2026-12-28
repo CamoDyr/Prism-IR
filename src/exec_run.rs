@@ -9,8 +9,6 @@ use std::time::{Duration, Instant};
 use crate::diagnostics::Diagnostic;
 use crate::exec_guard::{ExecOutcome, ToolConfig, ToolSpec};
 
-const SAFE_ENV_VARS: &[&str] = &["PATH", "CARGO_HOME", "RUSTUP_HOME"];
-
 fn read_capped<R: Read + Send + 'static>(mut reader: R, cap: usize) -> (Vec<u8>, bool) {
     let mut out = Vec::new();
     let mut buf = [0u8; 4096];
@@ -41,26 +39,28 @@ pub(crate) fn run_tool(
     args: &[String],
 ) -> Result<ExecOutcome, Diagnostic> {
     let start = Instant::now();
-    let mut cmd = Command::new(&spec.binary);
-    cmd.args(args)
+    let (program, full_args) = crate::mcp_sandbox::apply_sandbox_command(
+        config.require_os_sandbox,
+        config.sandbox_wrapper.as_deref(),
+        sandbox_root,
+        spec,
+        args,
+    )?;
+    let mut cmd = Command::new(&program);
+    cmd.args(&full_args)
         .current_dir(sandbox_root)
-        .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for key in SAFE_ENV_VARS {
-        if let Some(value) = std::env::var_os(key) {
-            cmd.env(key, value);
-        }
-    }
+    crate::mcp_exec::apply_safe_env(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| {
         Diagnostic::new(
             "E_TOOL_DENIED",
             &spec.name,
             1,
             1,
-            format!("Failed to start tool '{}': {}", spec.binary, e),
-            "Ensure the tool is installed and available on the sanitized PATH.",
+            format!("Failed to start sandboxed tool '{}': {}", spec.binary, e),
+            "Ensure the tool (or sandbox wrapper) is installed and available on the sanitized PATH.",
         )
     })?;
     let stdout = child.stdout.take().expect("stdout pipe");

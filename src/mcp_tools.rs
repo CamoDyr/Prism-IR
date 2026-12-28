@@ -181,7 +181,18 @@ pub fn tool_run(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
         "rust" => Backend::Rust,
         _ => return Err("argument 'target' must be 'python' or 'rust'".into()),
     };
-    let lib = mcp_exec::resolve_lib_dir(&lib_input, &ctx.sandbox_root);
+    let explicit_lib = args
+        .get("lib_dir")
+        .is_some_and(|v| !matches!(v, Json::Null));
+    let lib = match mcp_exec::resolve_lib_dir_checked(
+        &lib_input,
+        &ctx.sandbox_root,
+        &ctx.default_lib,
+        explicit_lib,
+    ) {
+        Ok(dir) => dir,
+        Err(d) => return Ok(error_outcome("lib_dir", &[d])),
+    };
     if let Err(errors) = crate::check_source_with_mode(&code, lib.as_deref(), DiagMode::Compact) {
         return Ok(error_outcome("check", &errors));
     }

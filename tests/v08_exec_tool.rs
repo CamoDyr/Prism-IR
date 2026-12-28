@@ -50,6 +50,7 @@ fn write_config(path: &Path, tools: Vec<(&str, Json)>, timeout_ms: i64, max_byte
     let cfg = obj(vec![
         ("timeout_ms", n(timeout_ms)),
         ("max_output_bytes", n(max_bytes)),
+        ("require_os_sandbox", b(false)),
         ("tools", obj(tools)),
     ]);
     fs::write(path, mcp_json::to_string(&cfg)).unwrap();
@@ -196,8 +197,8 @@ fn str_field<'a>(sc: &'a Json, key: &str) -> Option<&'a str> {
 }
 
 fn python_config() -> Option<(String, Option<PathBuf>)> {
-    // Prefer py -3.12 on Windows: Python 3.10 needs SystemRoot for hash seeding, while
-    // exec_guard intentionally passes only PATH/CARGO_HOME/RUSTUP_HOME.
+    // Prefer py -3.12 on Windows; child processes run with env_clear() plus the
+    // platform base whitelist (PATH/SYSTEMROOT/COMSPEC/TEMP/TMP on Windows).
     let candidates: [(&str, Vec<&str>); 4] = [
         ("py", vec!["-3.12"]),
         ("py", vec!["-3"]),
@@ -422,9 +423,12 @@ class EnvCheck(unittest.TestCase):
     def test_clean_env(self):
         self.assertNotIn("HF_TOKEN", os.environ)
         self.assertNotIn("PRISM_TEST_SECRET", os.environ)
-        self.assertEqual(os.environ.get("CARGO_HOME"), "safe-cargo-home")
-        self.assertEqual(os.environ.get("RUSTUP_HOME"), "safe-rustup-home")
+        self.assertNotIn("PYTHONPATH", os.environ)
+        self.assertNotIn("CARGO_HOME", os.environ)
+        self.assertNotIn("RUSTUP_HOME", os.environ)
         self.assertIn("PATH", os.environ)
+        if os.name == "nt":
+            self.assertIn("SYSTEMROOT", os.environ)
 "#,
     )
     .unwrap();
@@ -445,6 +449,7 @@ class Big(unittest.TestCase):
         &[
             ("HF_TOKEN", "NOT_A_REAL_SECRET_SENTINEL"),
             ("PRISM_TEST_SECRET", "LEAK_SENTINEL"),
+            ("PYTHONPATH", "C:\\evil\\pythonpath"),
             ("CARGO_HOME", "safe-cargo-home"),
             ("RUSTUP_HOME", "safe-rustup-home"),
         ],

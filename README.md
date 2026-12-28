@@ -56,7 +56,10 @@ lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected
 - **Poka-Yoke guards** — `--sandbox` startup guard (`E_SANDBOX`), protected outputs
   (`E_PROTECTED_PATH`), atomic snapshots in `.prism_backup/`, `prism undo` with preflight
   and rollback, and a **disabled-by-default** `prism_exec_tool` allowlist
-  (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`, `E_TOOL_TIMEOUT`).
+  (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`, `E_TOOL_TIMEOUT`) that **requires an OS sandbox
+  by default** (`require_os_sandbox: true`): automatic `bwrap` on Unix, explicit
+  `sandbox_wrapper` on Windows, and `env_clear()` with a minimal base environment for every
+  child process.
 - **Python backend** — `prism build ... --target python` emits pure Python 3 preserving
   sandbox, contracts, taint and LEL semantics.
 
@@ -66,24 +69,28 @@ Six rounds of mutation, red-team, and differential fuzzing audits are recorded i
 [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
 
 - Round 1 mutation audit: **15/15** mutants killed.
-- Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` is an accepted, explicitly
-  documented allowlist limitation (not an OS sandbox).
+- Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` was an explicitly documented
+  allowlist limitation, now closed post-audit by `require_os_sandbox: true` + `bwrap`/`sandbox_wrapper`.
 - Round 5: **RT21..RT35**, **15/15 contained** (strict implicit taint, runtime path guards,
   undo size caps, invalid UTF-8 MCP, snapshot race).
 - Round 6 blind differential fuzzing: **313 generated programs / 2,321 primary calls**
   (+280 random / 126 path probes) and **507 blind vectors** (214 paths, 106 undo,
   187 JSON-RPC); all **10 findings (R1–R4, D1–D6)** closed.
-- Verification: `cargo test --all-targets` **146/146 passed**, `scripts/verify.ps1`
+- Verification: `cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1`
   **22 checks / 0 failed** (all `src/*.rs` files ≤ 300 lines).
 
-Honest residual limitations (see `SECURITY.md` and report §7.6 / §9):
-- **RT13** — `prism_exec_tool` is an allowlist, not an OS-level sandbox; strict zero-trust
-  deployments should use OS isolation (AppContainer/Job Object/ACL/container).
+Post-audit hardening: **RT13 is closed by default** — `prism_exec_tool` requires an OS sandbox
+(`require_os_sandbox: true`), auto-wrapping in `bwrap` on Unix when available and requiring an
+explicit `sandbox_wrapper` on Windows (or an explicit `"require_os_sandbox": false` opt-out with
+documented risk); every child process runs with `env_clear()` and a minimal base environment.
+**RT26 is closed** — `prism_run` canonicalizes `lib_dir` and rejects paths outside the sandbox
+or configured library root with `E_LIB_IO`.
+
+Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1** — generated Rust `read-file`/`file-exists` still follow a hardlink inside `./sandbox`
   (stable `std` without `unsafe` exposes no link count); generated Rust `write-file`/
   `append-file` use atomic temp+rename so outside files cannot be overwritten through a
   hardlink, and the Python runtime rejects `st_nlink > 1` for all file operations.
-- **RT26** — `lib_dir` absolute path used by `prism_run` is a documented hardening note.
 
 ## Spectrum Violet 14B v25 benchmarks
 
@@ -199,11 +206,11 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 
 - `src/` — compiler, codegen (Rust + Python), explain/map, backup/undo, MCP server; every
   `.rs` file ≤ 300 lines, zero external crates
-- `tests/` — integration regression suite (146 tests, including Round 1–6 hardening)
+- `tests/` — integration regression suite (151 tests, including Round 1–7 hardening)
 - `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
   (`prism.gbnf`, `prism_think.gbnf`), reports
-- `audit/JUDGE_REPORT_V09.md` — full 6-round audit report and honest limitations
-  (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
+- `audit/JUDGE_REPORT_V09.md` — full 6-round audit report, Round 7 RT13/RT26 closure notes
+  and honest limitations (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
 - `scripts/verify.ps1` — closed-loop verification harness (22 checks)
@@ -217,23 +224,25 @@ cargo test --all-targets
 powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
-Expected: fmt/clippy clean, **146 passed**, **22 checks / 0 failed**.
+Expected: fmt/clippy clean, **151 passed**, **22 checks / 0 failed**.
 
 ## Security
 
 See [`SECURITY.md`](SECURITY.md) for the threat model, Poka-Yoke guarantees, and the
-documented residual limitations (RT13 allowlist, D1 Rust hardlink read/exists, RT26
-`lib_dir` note). Never run `prism-mcp` as root/admin; keep `prism-tools.json` outside the
-sandbox and read-only for the workload user.
+documented residual limitation (D1 Rust hardlink read/exists). RT13 and RT26 are closed by
+default via `require_os_sandbox: true` + `bwrap`/`sandbox_wrapper` + `env_clear()` and
+canonicalized `lib_dir`. Never run `prism-mcp` as root/admin; keep `prism-tools.json`
+outside the sandbox and read-only for the workload user.
 
 ## Contributing & Security Research (Solo Dev / Resource Limits)
 
 This project is developed solo on an RTX 3060 Ti (8 GB) with a limited GPU budget.
 Security researchers and practitioners are invited to run `eval_kit` against frontier
-models and share the results, and PRs are welcome for OS-level isolation of
-`prism_exec_tool` (for example `bubblewrap` on Linux or Windows `AppContainer`) to close
-the documented `RT13` allowlist limit. Please include the exact model, quantization,
-grammar and sampling settings so results stay reproducible.
+models and share the results, and PRs are welcome for OS-specific sandbox wrappers and
+hardening (for example `bubblewrap` profiles on Linux or Windows Job Object / AppContainer
+wrappers). RT13 and RT26 are closed by default through `require_os_sandbox: true` +
+`env_clear()`; stronger isolation implementations are still welcome. Please include the exact
+model, quantization, grammar and sampling settings so results stay reproducible.
 
 ## License
 

@@ -20,6 +20,7 @@ pub(crate) fn execute_run(
     if target == "python" {
         let mut cmd = Command::new(&ctx.python.0);
         cmd.args(&ctx.python.1).arg(out_path);
+        mcp_exec::apply_safe_env(&mut cmd);
         let res = mcp_exec::run_command(&mut cmd, workdir, Duration::from_secs(30))?;
         if res.timed_out {
             return Ok(simple_error(
@@ -68,6 +69,12 @@ pub(crate) fn execute_run(
             .arg(out_path)
             .arg("-o")
             .arg(&exe);
+        mcp_exec::apply_safe_env(&mut cmd);
+        // rustc's MSVC linker discovery on Windows needs the base drive variable.
+        #[cfg(windows)]
+        if let Some(drive) = std::env::var_os("SYSTEMDRIVE") {
+            cmd.env("SYSTEMDRIVE", drive);
+        }
         let build = mcp_exec::run_command(&mut cmd, workdir, Duration::from_secs(60))?;
         if build.timed_out || !build.success() || !exe.is_file() {
             let msg = if build.timed_out {
@@ -84,6 +91,7 @@ pub(crate) fn execute_run(
         }
         let mut run = Command::new(&exe);
         run.arg("--test-threads=1");
+        mcp_exec::apply_safe_env(&mut run);
         let res = mcp_exec::run_command(&mut run, workdir, Duration::from_secs(30))?;
         if res.timed_out {
             return Ok(simple_error(

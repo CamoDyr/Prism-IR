@@ -27,6 +27,8 @@ pub struct ToolConfig {
     pub tools: HashMap<String, ToolSpec>,
     pub timeout_ms: u64,
     pub max_output_bytes: usize,
+    pub require_os_sandbox: bool,
+    pub sandbox_wrapper: Option<Vec<String>>,
 }
 
 pub struct ExecOutcome {

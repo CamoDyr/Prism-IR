@@ -4,22 +4,26 @@
 > `audit/JUDGE_REPORT_V08.md` (the historical original is preserved), extended with the
 > v0.9.0 header and appendix. The six independent audit rounds (mutation, red-team
 > RT01-RT35, blind differential fuzzing) were conducted on the v0.8 -> v0.9.0-rc codebase:
-> branch `feat/compiler-hardening-v06`, HEAD `7013cbe`. The same codebase, with no changes
-> to source or tests, became release v0.9.0:
-> `git diff 7013cbe 5954d7f -- src tests Cargo.toml Cargo.lock` is empty.
-> The release binaries were rebuilt from the same audited code and are covered by this report:
+> branch `feat/compiler-hardening-v06`, HEAD `7013cbe`. The initial v0.9.0 release commit
+> `5954d7f` used that codebase unchanged (`git diff 7013cbe 5954d7f -- src tests Cargo.toml
+> Cargo.lock` is empty); post-audit Round 7 hardening (Section 11) adds OS sandbox/env_clear
+> changes closing RT13 and RT26. Current v0.9.0 release binaries (rebuilt with Round 7):
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
-> | `dist\prism-v09.exe` | 1,318,912 B | `1096adfe778fdb2ccaf913f60db27fba001c3e58c7ca74f003bd8c89ba7f01db` |
-> | `dist\prism-mcp.exe` | 1,366,528 B | `4d9e3d7a07a10360f7917034c135e54cc9e605c6b9530e99d10b368e8bc8c2e2` |
+> | `dist\prism-v09.exe` | 1,317,376 B | `c9e6998b15a95f916f04950f3d11e9141bba1fbfeaa9d7098a34c3962b4ecb04` |
+> | `dist\prism-mcp.exe` | 1,375,744 B | `a26e28c98c452a4def8a3c9b89527c8cd88adca715c00873fd7ad5fa0dc4a834` |
 >
-> Public release: branches `public` / `main`, tag `v0.9.0`; release docs commit
-> `chore(v0.9.0): final hygiene check and english docs cleanup` (on top of `5954d7f`),
-> GitHub Pre-Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
+> Public release: branches `public` / `main`, tag `v0.9.0`; release commit
+> `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
+> GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-> PASS, `cargo test --all-targets` **146 passed**, `scripts\verify.ps1` **22 checks / 0 failed**.
-> Residual limitations RT13, D1 and RT26 remain documented (see §7.6, §9.4, `SECURITY.md`).
+> PASS, `cargo test --all-targets` **151 passed**, `scripts\verify.ps1` **22 checks / 0 failed**.
+> **Post-audit hardening (v0.9.0):** RT13 and RT26 are now closed by default —
+> `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
+> `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
+> canonicalizes `lib_dir` and rejects escapes with `E_LIB_IO`. D1 remains the only documented
+> residual limitation (§9.4, `SECURITY.md`); see §11 (Round 7 hardening).
 
 ---
 
@@ -605,15 +609,48 @@ Before Round 6: `prism-v08.exe` — `97EB163F835ADC4DFFFD61BB37B10BA31C06D4DAF76
 | Field | Value |
 |---|---|
 | Release | Prism-IR v0.9.0 Pre-Release |
-| Audited codebase | v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`), identical in `src/`, `tests/`, `Cargo.toml`, `Cargo.lock` to release v0.9.0 |
-| Public commit | docs commit `chore(v0.9.0): final hygiene check and english docs cleanup` (on top of `5954d7f`), tag `v0.9.0` |
-| `dist\prism-v09.exe` | 1,318,912 B, SHA-256 `1096adfe778fdb2ccaf913f60db27fba001c3e58c7ca74f003bd8c89ba7f01db` |
-| `dist\prism-mcp.exe` | 1,366,528 B, SHA-256 `4d9e3d7a07a10360f7917034c135e54cc9e605c6b9530e99d10b368e8bc8c2e2` |
-| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 146 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Status | **PASS** for the 6 audit rounds; residual limitations RT13, D1, RT26 documented |
+| Audited codebase | v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`), six audit rounds; post-audit Round 7 hardening adds `src/mcp_sandbox.rs`, env_clear and RT13/RT26 fixes |
+| Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
+| `dist\prism-v09.exe` | 1,317,376 B, SHA-256 `c9e6998b15a95f916f04950f3d11e9141bba1fbfeaa9d7098a34c3962b4ecb04` |
+| `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `a26e28c98c452a4def8a3c9b89527c8cd88adca715c00873fd7ad5fa0dc4a834` |
+| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 151 passed; `scripts\verify.ps1` 22 checks / 0 failed |
+| Status | **PASS** for the 6 audit rounds; RT13 and RT26 closed post-audit (Round 7); only D1 residual documented |
 
-No new defects were found after Round 6: release v0.9.0 uses the same audited hardening
-code (only renamed/rebuilt binaries and updated documentation). The Spectrum Violet 14B v25
-model and dataset are published on Hugging Face (`CamoDyr/spectrum-violet-14b-v25`,
-`CamoDyr/spectrum-violet-14b-v25-dataset`); metrics and limitations are reported in
-`README.md` and `docs/SPEC_v0.9.md`.
+No new defects were found after Round 6 in the audited codebase. Release v0.9.0 adds the
+Round 7 hardening described in Section 11 (OS sandbox enforcement, env_clear whitelist and
+RT26 lib_dir confinement). The Spectrum Violet 14B v25 model and dataset are published on
+Hugging Face (`CamoDyr/spectrum-violet-14b-v25`, `CamoDyr/spectrum-violet-14b-v25-dataset`);
+metrics and limitations are reported in `README.md` and `docs/SPEC_v0.9.md`.
+
+---
+
+## 11. Round 7 hardening — RT13 and RT26 closure (v0.9.0)
+
+Post-audit hardening closes the two remaining configuration/tooling observations without
+changing the compiler language or the six-round audit history:
+
+- **RT13 closed by default:** `prism-tools.json` now accepts `require_os_sandbox` (default
+  `true`) and `sandbox_wrapper` (argv array prepended to the tool command).
+  - On Unix/Linux, when `require_os_sandbox` is true and no wrapper is configured, the tool is
+    automatically wrapped in `bwrap --unshare-all --die-with-parent --new-session` with
+    read-only `/usr`, `/lib`, `/lib64`, `/bin`, tmpfs `/tmp`, `/proc`, `/dev` and the sandbox
+    bind-mounted at its path; if `bwrap` is missing the call returns `E_UNSAFE_TOOL_CONFIG`.
+  - On Windows, `require_os_sandbox: true` requires an explicit `sandbox_wrapper`; otherwise
+    the call returns `E_UNSAFE_TOOL_CONFIG` with a diagnostic requiring the wrapper or an
+    explicit `"require_os_sandbox": false` risk acceptance.
+  - Every child process (`prism_exec_tool`, `prism_run` Python, `rustc`) runs with
+    `env_clear()` and only minimal base variables: Windows `PATH`, `SYSTEMROOT`, `COMSPEC`,
+    `TEMP`, `TMP` (plus `SYSTEMDRIVE` for the `rustc` child for MSVC linker discovery); Unix
+    `PATH`, `HOME`, `TMPDIR`, `LANG`. `RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD` and parent
+    secrets are never forwarded.
+  - New compact module `src/mcp_sandbox.rs` holds config parsing and wrapper routing; all
+    `src/*.rs` files remain ≤ 300 lines with zero external crates and `#![forbid(unsafe_code)]`.
+- **RT26 closed:** `prism_run` canonicalizes `lib_dir` and rejects directories outside the
+  sandbox or the configured library root with `E_LIB_IO`.
+
+Verification after Round 7: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
+PASS, `cargo test --all-targets` **151 passed**, `scripts\verify.ps1` **22 checks / 0 failed**.
+New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
+leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
+escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`
+are updated accordingly; D1 remains the only documented residual limitation.

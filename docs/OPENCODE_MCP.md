@@ -1,4 +1,4 @@
-# Prism MCP for OpenCode (`prism-mcp`, v0.8)
+# Prism MCP for OpenCode (`prism-mcp`, v0.9.0)
 
 `prism-mcp.exe` — a standalone MCP server on pure Rust `std` (JSON-RPC 2.0,
 newline-delimited, stdio). There are no external dependencies in Cargo.toml; the server invokes
@@ -8,7 +8,8 @@ explicit permission — external utilities from the declarative allowlist.
 ## Capabilities
 
 - `prism_run(code, target="python"|"rust", lib_dir="stdlib")` — pipeline
-  `check → explain → compile → sandboxed run`:
+  `check → explain → compile → sandboxed run`: `lib_dir` is canonicalized and directories
+  outside the sandbox or configured library root are rejected with `E_LIB_IO`;
   - uses the fast `--target python` by default;
   - `target="rust"` compiles via `rustc --edition 2021 --test -D warnings`;
   - on error returns a compact diagnostic (`compact`) with `repair_rules` =
@@ -44,24 +45,34 @@ explicit permission — external utilities from the declarative allowlist.
   is passed as separate elements. In arguments, the following are prohibited: `;`, `&&`, `||`, `|`,
   `` ` ``, `$()`, `>`, `<`, `..`, absolute paths (`/...`, `\...`, `C:\...`,
   `~/...`, `~\...`), unspecified flags and positional arguments without `allow_positional: true`.
-- **Clean environment:** `env_clear()` + only `PATH`, `CARGO_HOME`, `RUSTUP_HOME`;
-  tokens/secrets/keys from the parent environment are not passed through.
+- **Clean environment:** `env_clear()` plus only minimal base variables — Windows `PATH`,
+  `SYSTEMROOT`, `COMSPEC`, `TEMP`, `TMP` (plus `SYSTEMDRIVE` for the `rustc` child); Unix
+  `PATH`, `HOME`, `TMPDIR`, `LANG`. `RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD`, tokens and secrets
+  from the parent environment are not passed through.
 - **Sandbox and limits:** `current_dir` is fixed to the verified `--sandbox`
   directory; the default timeout is `15000 ms` (`timeout_ms`, hard limit 60000 ms);
   `stdout` and `stderr` are limited to `64 KB` each (`max_output_bytes`, maximum 65536);
   when exceeded, `truncated: true` is set; on timeout — `E_TOOL_TIMEOUT`.
-- **Important: the allowlist is not OS isolation.** A permitted tool (for example,
-  `python -m unittest`, `cargo`, `git`) executes code/commands inside the sandbox without
-  OS isolation and can read and write outside the sandbox directory within the user's
-  permissions. `current_dir` is not a security boundary. For real isolation,
-  use a restricted token/account, a container, or ACLs; see the
-  "Honest limits" section in `SECURITY.md`.
+- **OS sandbox required by default (`require_os_sandbox: true`, RT13 closed):** `prism-tools.json`
+  accepts `sandbox_wrapper` (an argv array prepended to the tool command, for example
+  `["bwrap", "--unshare-all", "--die-with-parent", ...]`). On Unix/Linux, if no wrapper is
+  configured and `bwrap` is in `PATH`, the tool is automatically run inside `bwrap` with
+  `--unshare-all --die-with-parent --new-session`, read-only `--ro-bind` mounts for `/usr`,
+  `/lib`, `/lib64`, `/bin`, `--tmpfs /tmp`, `--proc /proc`, `--dev /dev`, and the sandbox
+  bind-mounted at its real path. If `bwrap` is missing, the call returns
+  `E_UNSAFE_TOOL_CONFIG`. On Windows a configured `sandbox_wrapper` (for example Windows Sandbox
+  / Job Object based) is mandatory; without it the call returns `E_UNSAFE_TOOL_CONFIG`.
+  Explicit `"require_os_sandbox": false` is an administrator opt-out and restores the old
+  allowlist-only risk. `current_dir` alone is not a security boundary.
 
-### Known allowlist boundary (`RT13`: launching OS-level interpreters/test runners without AppContainer)
+### RT13 closure (`require_os_sandbox: true` + `bwrap` / `sandbox_wrapper`)
 
-`RT13` is an accepted and documented limitation: the `prism_exec_tool` allowlist is not an OS sandbox, and `py -3.12 -m unittest` executes a user test script with the permissions of the user's process and can read/write outside the sandbox directory (for example, `../outside/...`). `current_dir` is not a security boundary.
-
-**For a strict zero-trust environment:** in `prism-tools.json`, do not allow an arbitrary `python -m unittest` over user scripts inside the sandbox without OS isolation. Use `cargo test` on pre-vetted code, or run the process under a restricted OS token (AppContainer / Job Object / ACL / container).
+RT13 is closed at the configuration level by default: the allowlist is combined with OS-level
+isolation (`bwrap` on Unix or the configured `sandbox_wrapper`), and child processes receive
+only the minimal base environment. Keep `require_os_sandbox: true` and install `bwrap` or
+provide a Windows wrapper (AppContainer / Job Object / container). Do not allow arbitrary
+`python -m unittest` over user scripts without OS isolation; opting out with
+`"require_os_sandbox": false` is an explicit risk acceptance.
 
 ## Sandbox Security (Poka-Yoke)
 
@@ -108,11 +119,12 @@ Example `opencode.json` / `opencode.jsonc`:
 `--tools-config` may be omitted — then `prism_exec_tool` is completely disabled.
 `--sandbox` must be a separate working folder (not a root/system folder, not a
 UNC/device path and not a symlink/junction, with no `.env`/`.ssh`/`*.pem`). Remember:
-`--sandbox` and `current_dir` are not an OS security boundary — a permitted
-allowlist tool (for example, `python -m unittest`) can read/write outside the
-directory; real isolation requires a restricted token/user, a container,
-or ACLs (see `SECURITY.md`). `--lib-dir` is optional: the server will find `stdlib` next to the
-binary/repository. For Python, you can set `PRISM_PYTHON`.
+`--sandbox` and `current_dir` remain path-resolution guards; with the default
+`require_os_sandbox: true`, `prism_exec_tool` additionally runs allowed tools through `bwrap`
+(Unix) or the configured `sandbox_wrapper` (Windows). On Windows, add `sandbox_wrapper` to
+`prism-tools.json` or the tool call returns `E_UNSAFE_TOOL_CONFIG`. `--lib-dir` is optional: the
+server will find `stdlib` next to the binary/repository. For Python, you can set
+`PRISM_PYTHON`.
 
 ### Example of a safe `prism-tools.json` for Terminal-Bench
 
@@ -123,6 +135,7 @@ root) and must not be overwritten from the sandbox.
 {
   "timeout_ms": 15000,
   "max_output_bytes": 65536,
+  "require_os_sandbox": true,
   "tools": {
     "cargo": {
       "binary": "cargo",
@@ -152,8 +165,10 @@ root) and must not be overwritten from the sandbox.
 `subcommands` can be an array of strings (a string with a space is treated as a
 sequence of argv tokens, for example `"-m unittest"`) or an array of arrays of
 tokens. `tools` can also be an array of objects with a `"name"` field.
-On Windows, if `python` is not on PATH, specify a safe wrapper/alias or
-use `py` with the subcommand `"-3.12 -m unittest"`.
+With `"require_os_sandbox": true` (the default), Linux auto-selects `bwrap` when it is on PATH;
+Windows requires an explicit `"sandbox_wrapper"` array in the config unless the administrator
+sets `"require_os_sandbox": false` with documented risk. On Windows, if `python` is not on PATH,
+specify a safe wrapper/alias or use `py` with the subcommand `"-3.12 -m unittest"`.
 
 ## Example JSON-RPC Session
 
