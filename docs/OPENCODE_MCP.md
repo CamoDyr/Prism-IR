@@ -93,7 +93,11 @@ the same state machine as a line-oriented JSON REPL (one `(step (...))` per stdi
 - Fuel defaults to `500_000` (`read-file`/`write-file`/`append-file` 100, `exec` 1,000,
   `run-ir` 2,000); exhaustion returns `E_FUEL_EXHAUSTED`. Writes are capped at 1 MiB/file
   and 5 MiB per session (`E_WRITE_QUOTA`), are atomic temp+rename, reject hardlinks on
-  Unix and are snapshotted for transactional `(step (undo-session))` rollback.
+  every platform via file-identity link count (`E_SANDBOX`), canonicalize existing paths
+  before the protected-path check (blocking Windows 8.3 aliases), and are snapshotted for
+  transactional `(step (undo-session))` rollback with preflight + mid-apply rollback
+  (`E_UNDO`). Invalid UTF-8 step lines return `E_STEP_SYNTAX` JSON and the session
+  continues; the GBNF string rule excludes raw control characters (`\x00-\x1f`).
 - Paths must be sandbox-relative (no `..`, absolute paths, backslashes, `:` or reparse
   components); protected files (`Cargo.toml`, `.env*`, `.pem`, `.ssh`, `.git`,
   `prism-tools.json`) return `E_PROTECTED_PATH`.

@@ -14,6 +14,10 @@ pub enum StepCmd {
 
 const MAX_INPUT: usize = 2_097_152;
 
+fn is_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
     Atom(String),
@@ -35,7 +39,7 @@ impl Parser {
     }
 
     fn skip_ws(&mut self) {
-        while self.pos < self.chars.len() && self.chars[self.pos].is_whitespace() {
+        while self.pos < self.chars.len() && is_ws(self.chars[self.pos]) {
             self.pos += 1;
         }
     }
@@ -82,7 +86,7 @@ impl Parser {
         let start = self.pos;
         while self.pos < self.chars.len() {
             let c = self.chars[self.pos];
-            if c.is_whitespace() || c == '(' || c == ')' || c == '"' {
+            if is_ws(c) || c == '(' || c == ')' || c == '"' {
                 break;
             }
             self.pos += 1;
@@ -142,7 +146,7 @@ fn as_str(value: &Value) -> Result<String, String> {
 }
 
 pub fn parse_step(input: &str) -> Result<StepCmd, String> {
-    let trimmed = input.trim();
+    let trimmed = input.trim_matches(is_ws);
     if trimmed.is_empty() {
         return Err("empty step".into());
     }

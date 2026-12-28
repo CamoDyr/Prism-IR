@@ -72,8 +72,8 @@ lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected
 
 ## Security and audit status
 
-Seven rounds of mutation, red-team, differential fuzzing, and OS-sandbox/environment
-hardening audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
+Eight rounds of mutation, red-team, differential fuzzing, OS-sandbox/environment
+hardening, and `prism shell` stress/red-team audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
 
 - Round 1 mutation audit: **15/15** mutants killed.
 - Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` was an explicitly documented
@@ -87,8 +87,13 @@ hardening audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPOR
   `require_os_sandbox: true` by default (`bwrap` auto-wrapper on Unix, explicit
   `sandbox_wrapper` on Windows), strict `env_clear()` base environment for every child
   process, **RT13 and RT26 closed** (`lib_dir` canonicalization + `E_LIB_IO` on escape).
-- Verification: `cargo test --all-targets` **163/163 passed**, `scripts/verify.ps1`
-  **22 checks / 0 failed** (all 98 `src/*.rs` files ≤ 300 lines).
+- Round 8 `prism shell` / `prism_shell_step` stress & red-team audit (`tests/v09_prism_shell.rs`):
+  **RS01–RS12** red-team attacks contained after fixes (8.3 alias/canonical protected paths,
+  cross-platform hardlink rejection, session taint, MCP TOCTOU), **RS13–RS20** 5,000-step
+  stress/DoS and atomic `undo-session` checks contained, and **500-vector** GBNF/parser fuzz
+  matched (**24/24** audit checks).
+- Verification: `cargo test --all-targets` **166/166 passed**, `scripts/verify.ps1`
+  **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and
@@ -239,7 +244,7 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 
 - `src/` — compiler, codegen (Rust + Python), explain/map, backup/undo, MCP server; every
   `.rs` file ≤ 300 lines, zero external crates
-- `tests/` — integration regression suite (163 tests, including Round 1–7 hardening and `v09_prism_shell.rs`)
+- `tests/` — integration regression suite (166 tests, including Round 1–8 hardening and `v09_prism_shell.rs`)
 - `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
   (`prism.gbnf`, `prism_think.gbnf`, `prism_shell.gbnf`), reports
 - `audit/JUDGE_REPORT_V09.md` — full 7-round audit report and honest limitations
@@ -257,7 +262,7 @@ cargo test --all-targets
 powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
-Expected: fmt/clippy clean, **163 passed**, **22 checks / 0 failed**.
+Expected: fmt/clippy clean, **166 passed**, **22 checks / 0 failed**.
 
 ## Security
 

@@ -89,14 +89,34 @@ pub fn run_shell(args: &[String]) -> ! {
     let mut session = ShellSession::new(root, sandbox_id, strict_taint, lib_dir, tools);
     let stdin = io::stdin();
     let stdout = io::stdout();
+    let mut reader = stdin.lock();
     let mut out = stdout.lock();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        buf.clear();
+        let read = match reader.read_until(b'\n', &mut buf) {
+            Ok(n) => n,
+            Err(_) => break,
+        };
+        if read == 0 {
+            break;
+        }
+        while matches!(buf.last(), Some(b'\n' | b'\r')) {
+            buf.pop();
+        }
+        if buf.is_empty() {
             continue;
         }
-        let response = session.step(trimmed);
+        let response = match std::str::from_utf8(&buf) {
+            Ok(line) => {
+                let trimmed = line.trim_matches(|c: char| c.is_ascii_whitespace());
+                if trimmed.is_empty() {
+                    continue;
+                }
+                session.step(trimmed)
+            }
+            Err(_) => session.reject("E_STEP_SYNTAX", "step line is not valid UTF-8"),
+        };
         if writeln!(out, "{}", response).is_err() {
             break;
         }

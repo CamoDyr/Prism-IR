@@ -438,3 +438,170 @@ fn v09_shell_nonstrict_taint_and_exec_disabled() {
     let r = step(&mut s, "(step (status)");
     assert_eq!(code_of(&r), "E_STEP_SYNTAX");
 }
+
+#[test]
+fn v09_shell_round8_protected_alias_and_hardlink() {
+    let dir = workdir("r8_alias");
+    let sb = dir.join("sandbox");
+    let cargo = sb.join("Cargo.toml");
+    fs::write(&cargo, "ORIGINAL_CARGO\n").unwrap();
+    let canon = prism::sandbox_guard::validate_sandbox_dir(&sb).unwrap();
+    let id = prism::sandbox_guard::capture_sandbox_identity(&canon).unwrap();
+    let mut s = ShellSession::new(canon, id, true, "stdlib".to_string(), None);
+    for rel in [
+        "Cargo.toml.",
+        "Cargo.toml ",
+        "Cargo.toml::$DATA",
+        "CON",
+        "NUL",
+    ] {
+        for cmd in ["write-file", "append-file"] {
+            let r = step(&mut s, &format!("(step ({} \"{}\" \"PWN\"))", cmd, rel));
+            assert_eq!(status_of(&r), "error", "{} {}", cmd, rel);
+            assert!(
+                matches!(code_of(&r).as_str(), "E_PROTECTED_PATH" | "E_SANDBOX"),
+                "{} {} -> {:?}",
+                cmd,
+                rel,
+                r
+            );
+        }
+    }
+    assert_eq!(fs::read_to_string(&cargo).unwrap(), "ORIGINAL_CARGO\n");
+    let r = step(
+        &mut s,
+        "(step (write-file \".prism_backup/run-00000001/meta.txt\" \"x\"))",
+    );
+    assert_eq!(code_of(&r), "E_PROTECTED_PATH");
+    let outside = dir.join("outside_target.txt");
+    fs::write(&outside, "OUTSIDE_ORIGINAL").unwrap();
+    let link = sb.join("hlink.txt");
+    fs::hard_link(&outside, &link).unwrap();
+    for cmd in ["write-file", "append-file"] {
+        let r = step(&mut s, &format!("(step ({} \"hlink.txt\" \"PWN\"))", cmd));
+        assert_eq!(code_of(&r), "E_SANDBOX", "{} hardlink: {:?}", cmd, r);
+    }
+    let r = step(&mut s, "(step (read-file \"hlink.txt\"))");
+    assert_eq!(code_of(&r), "E_SANDBOX");
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "OUTSIDE_ORIGINAL");
+    assert_eq!(fs::read_to_string(&link).unwrap(), "OUTSIDE_ORIGINAL");
+    #[cfg(windows)]
+    {
+        let alias = sb.join("CARGO~1.TOM");
+        let active = fs::canonicalize(&alias).ok().and_then(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        }) == Some("cargo.toml".to_string());
+        if active {
+            for cmd in ["write-file", "append-file"] {
+                let r = step(&mut s, &format!("(step ({} \"CARGO~1.TOM\" \"PWN\"))", cmd));
+                assert_eq!(status_of(&r), "error", "8.3 alias {}: {:?}", cmd, r);
+                assert!(
+                    matches!(code_of(&r).as_str(), "E_PROTECTED_PATH" | "E_SANDBOX"),
+                    "{:?}",
+                    r
+                );
+            }
+            assert_eq!(fs::read_to_string(&cargo).unwrap(), "ORIGINAL_CARGO\n");
+        }
+    }
+}
+
+#[test]
+fn v09_shell_round8_undo_readonly_preflight_is_atomic() {
+    let (sb, mut s) = session("r8_undo", true);
+    for i in 0..5 {
+        fs::write(sb.join(format!("orig{}.txt", i)), format!("orig{}", i)).unwrap();
+    }
+    for i in 0..5 {
+        let r = step(
+            &mut s,
+            &format!("(step (write-file \"orig{}.txt\" \"mod{}\"))", i, i),
+        );
+        assert_eq!(status_of(&r), "ok");
+    }
+    for i in 0..5 {
+        let r = step(
+            &mut s,
+            &format!("(step (append-file \"orig{}.txt\" \"+app\"))", i),
+        );
+        assert_eq!(status_of(&r), "ok");
+    }
+    for i in 0..5 {
+        let r = step(
+            &mut s,
+            &format!("(step (write-file \"new{}.txt\" \"new{}\"))", i, i),
+        );
+        assert_eq!(status_of(&r), "ok");
+    }
+    let ro = sb.join("orig2.txt");
+    let original_perms = fs::metadata(&ro).unwrap().permissions();
+    let mut perms = original_perms.clone();
+    perms.set_readonly(true);
+    fs::set_permissions(&ro, perms).unwrap();
+    let r = step(&mut s, "(step (undo-session))");
+    assert_eq!(status_of(&r), "error");
+    assert_eq!(code_of(&r), "E_UNDO");
+    for i in 0..5 {
+        assert_eq!(
+            fs::read_to_string(sb.join(format!("orig{}.txt", i))).unwrap(),
+            format!("mod{}+app", i)
+        );
+        assert_eq!(
+            fs::read_to_string(sb.join(format!("new{}.txt", i))).unwrap(),
+            format!("new{}", i)
+        );
+    }
+    fs::set_permissions(&ro, original_perms).unwrap();
+    let r = step(&mut s, "(step (undo-session))");
+    assert_eq!(status_of(&r), "ok", "{:?}", r);
+    assert!(output_of(&r).contains("restored=5"));
+    assert!(output_of(&r).contains("removed=5"));
+    for i in 0..5 {
+        assert_eq!(
+            fs::read_to_string(sb.join(format!("orig{}.txt", i))).unwrap(),
+            format!("orig{}", i)
+        );
+        assert!(!sb.join(format!("new{}.txt", i)).exists());
+    }
+    let r = step(&mut s, "(step (undo-session))");
+    assert!(output_of(&r).contains("restored=0 removed=0"));
+}
+
+#[test]
+fn v09_shell_round8_invalid_utf8_and_grammar_controls() {
+    let dir = workdir("r8_utf8");
+    let sb = dir.join("sandbox");
+    let mut child = Command::new(prism_bin())
+        .args(["--sandbox", sb.to_str().unwrap(), "shell"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn prism shell");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"\xff\xfe\n(step (status))\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let lines: Vec<Json> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| mcp_json::parse(l).expect("valid JSON"))
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(code_of(&lines[0]), "E_STEP_SYNTAX");
+    assert_eq!(status_of(&lines[1]), "ok");
+    let g = prism::shell_gbnf::grammar();
+    assert!(g.contains("\\x00-\\x1f"));
+    let (_sb2, mut s) = session("r8_ctrl", true);
+    let raw_ctrl = format!("(step (write-file \"a{}\" \"x\"))", '\u{1}');
+    assert_eq!(code_of(&step(&mut s, &raw_ctrl)), "E_STEP_SYNTAX");
+    assert_eq!(
+        code_of(&step(&mut s, "(step\u{00a0}(status))")),
+        "E_STEP_SYNTAX"
+    );
+}

@@ -39,6 +39,11 @@ impl ShellSession {
         step_json(false, Some(code), self.tainted, self.fuel_left, &combined)
     }
 
+    /// Emit a step error without touching session state (used for invalid UTF-8 lines).
+    pub fn reject(&self, code: &str, message: &str) -> String {
+        self.err_json(code, message)
+    }
+
     pub(crate) fn taint_gate(&self) -> Option<String> {
         if self.strict_taint && self.tainted {
             return Some(self.err_json(
@@ -110,7 +115,7 @@ impl ShellSession {
         if !meta.is_file() {
             return self.err_json("E_IO", &format!("'{}' is not a regular file", rel));
         }
-        if let Err(reason) = reject_hardlink(&meta) {
+        if let Err(reason) = reject_hardlink(&path) {
             return self.err_json("E_SANDBOX", reason);
         }
         if meta.len() > MAX_FILE_BYTES as u64 {
@@ -151,15 +156,22 @@ impl ShellSession {
                 &format!("File '{}' exceeds the 1 MiB file limit", rel),
             );
         }
+        let existing_meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => Some(meta),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return self.err_json("E_IO", &format!("Cannot inspect '{}'", rel)),
+        };
+        if let Some(meta) = &existing_meta {
+            if !meta.is_file() {
+                return self.err_json("E_IO", &format!("'{}' is not a regular file", rel));
+            }
+            if let Err(reason) = reject_hardlink(&path) {
+                return self.err_json("E_SANDBOX", reason);
+            }
+        }
         let existing = if append {
-            match fs::symlink_metadata(&path) {
-                Ok(meta) => {
-                    if !meta.is_file() {
-                        return self.err_json("E_IO", &format!("'{}' is not a regular file", rel));
-                    }
-                    if let Err(reason) = reject_hardlink(&meta) {
-                        return self.err_json("E_SANDBOX", reason);
-                    }
+            match existing_meta.as_ref() {
+                Some(meta) => {
                     if meta.len().saturating_add(extra.len() as u64) > MAX_FILE_BYTES as u64 {
                         return self.err_json(
                             "E_WRITE_QUOTA",
@@ -174,8 +186,7 @@ impl ShellSession {
                         }
                     }
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-                Err(_) => return self.err_json("E_IO", &format!("Cannot inspect '{}'", rel)),
+                None => Vec::new(),
             }
         } else {
             Vec::new()

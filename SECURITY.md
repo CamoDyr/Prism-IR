@@ -2,10 +2,11 @@
 
 This document states honestly what Prism-IR guarantees at the compiler/sandbox level, what
 Poka-Yoke guards close by default, and what remains the responsibility of the administrator.
-Seven audit rounds (including Round 7 OS-sandbox & environment hardening,
-`tests/v08_round7_hardening.rs`) and audit findings are recorded in
+Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
+`tests/v08_round7_hardening.rs`, and Round 8 `prism shell` stress & red-team audit,
+`tests/v09_prism_shell.rs`) and audit findings are recorded in
 [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v0.9.0 compiler:
-`cargo test --all-targets` **163/163 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
+`cargo test --all-targets` **166/166 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
@@ -74,8 +75,13 @@ Seven audit rounds (including Round 7 OS-sandbox & environment hardening,
   units (`read-file`/`write-file`/`append-file` 100, `exec` 1,000, `run-ir` 2,000);
   exhaustion returns `E_FUEL_EXHAUSTED`. Writes are capped at 1 MiB/file and 5 MiB per
   session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on Unix and are
-  snapshotted for transactional `(step (undo-session))` rollback; `exec` reuses the
-  `exec_guard`/OS-sandbox/`env_clear()` path above.
+  snapshotted for transactional `(step (undo-session))` rollback with full preflight and
+  mid-apply rollback (`E_UNDO`); `exec` reuses the `exec_guard`/OS-sandbox/`env_clear()`
+  path above. Existing paths are canonicalized before the protected-path check (blocks
+  Windows 8.3 aliases such as `CARGO~1.TOM`), hardlinks are rejected on every platform via
+  the file-identity link count (`E_SANDBOX`), invalid UTF-8 step lines return `E_STEP_SYNTAX`
+  JSON and the session continues, and the exported GBNF string rule excludes raw control
+  characters (`\x00-\x1f`).
 - **Checkpoint/report immutability in eval kit:** SHA-256 control-file hashing before/after,
   guarded probes and redteam arena detect bypasses and file tampering.
 

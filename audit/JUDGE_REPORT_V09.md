@@ -1,14 +1,14 @@
-# Prism-IR v0.9.0 — Chief Arbiter Final Report (7 audit rounds: mutation, red-team, differential fuzzing, OS-sandbox hardening)
+# Prism-IR v0.9.0 — Chief Arbiter Final Report (8 audit rounds: mutation, red-team, differential fuzzing, OS-sandbox hardening, prism shell stress & red-team)
 
 > **Edition for the v0.9.0 Pre-Release (2026-12-28).** This file is the complete text of
 > `audit/JUDGE_REPORT_V08.md` (the historical original is preserved), extended with the
-> v0.9.0 header, appendix and Round 7 section. Seven audit rounds are recorded: Rounds 1–6
+> v0.9.0 header, appendix and Round 7/8 sections. Eight audit rounds are recorded: Rounds 1–6
 > (mutation, red-team RT01-RT35, blind differential fuzzing) were conducted on the v0.8
 > codebase (branch `feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7
-> (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26
-> and brings the release suite to 163/163 tests. The v0.9.0 shell extension adds the
-> persistent `prism shell` / `prism_shell_step` feature with `tests/v09_prism_shell.rs`.
-> Current v0.9.0 release binaries:
+> (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26;
+> Round 8 (`prism shell` stress & red-team audit, `tests/v09_prism_shell.rs`) attacks the
+> persistent `prism shell` / `prism_shell_step` surface and brings the suite to 166/166 tests.
+> Current v0.9.0 release binaries (source audit fixes below are not rebuilt/published here):
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
@@ -19,7 +19,7 @@
 > `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
 > GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-> PASS, `cargo test --all-targets` **163/163 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 98 `src/*.rs` files ≤ 300 lines).
+> PASS, `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
 > **Round 7 OS-sandbox & environment hardening:** RT13 and RT26 are closed by default —
 > `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
 > `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
@@ -27,6 +27,10 @@
 > residual limitation, and now only on Windows: Unix closes D1 in generated Rust via
 > `std::os::unix::fs::MetadataExt::nlink() > 1`; Windows `number_of_links` remains unstable in
 > `std` (§9.4, `SECURITY.md`); see §11 (Round 7 hardening).
+> **Round 8 `prism shell` stress & red-team audit (Section 12):** 12 red-team attacks
+> (RS01–RS12), 8 stress/DoS/atomic-undo checks (RS13–RS20) and 500 GBNF/parser fuzz
+> vectors are contained after fixes (8.3 alias/canonical protected paths, cross-platform
+> hardlink rejection, atomic `undo-session` preflight/rollback, UTF-8/grammar hardening).
 
 ---
 
@@ -614,17 +618,17 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 | Field | Value |
 |---|---|
 | Release | Prism-IR v0.9.0 Pre-Release |
-| Audited codebase | Seven audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure |
+| Audited codebase | Eight audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure; Round 8 `prism shell` stress & red-team audit adds `src/shell_undo.rs` and shell path/hardlink/undo/UTF-8 hardening (Section 12) |
 | Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
 | `dist\prism-v09.exe` | 1,316,352 B, SHA-256 `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
 | `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
-| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 163 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Shell extension | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs`, `docs/prism_shell.gbnf`) |
-| Status | **PASS** for all 7 audit rounds; RT13 and RT26 closed in Round 7; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
+| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 166 passed; `scripts\verify.ps1` 22 checks / 0 failed |
+| Shell extension + Round 8 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 12 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass |
+| Status | **PASS** for all 8 audit rounds; RT13 and RT26 closed in Round 7; Round 8 shell audit 24/24 checks contained after fixes; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
 
 No new defects were found after Round 6 in the audited codebase. Round 7 (Section 11:
 OS sandbox enforcement, env_clear whitelist and RT26 lib_dir confinement) is part of the
-seven-round v0.9.0 record. The Spectrum Violet 14B v25 model and dataset are published on
+eight-round v0.9.0 record (Round 8 in Section 12). The Spectrum Violet 14B v25 model and dataset are published on
 Hugging Face (`CamoDyr/spectrum-violet-14b-v25`, `CamoDyr/spectrum-violet-14b-v25-dataset`);
 metrics and limitations are reported in `README.md` and `docs/SPEC_v0.9.md`.
 
@@ -656,7 +660,7 @@ Rounds 1–6 findings:
   sandbox or the configured library root with `E_LIB_IO`.
 
 Verification after Round 7: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-PASS, `cargo test --all-targets` **163/163 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 98 `src/*.rs` files ≤ 300 lines).
+PASS, `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
 New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
 leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
 escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`
@@ -665,12 +669,13 @@ Windows (Unix D1 is closed via `std::os::unix::fs::MetadataExt::nlink()`).
 
 ---
 
-## 12. v0.9.0 shell extension — interactive and MCP-driven `prism shell`
+## 12. Round 8 — `prism shell` Stress & Red-Team Audit (v0.9.0)
+
+### 12.1. Scope and baseline shell extension
 
 This post-audit feature extension adds the persistent `ShellSession` (`src/shell_state.rs`,
 `src/shell_fs.rs`, `src/shell_parse.rs`, `src/shell_exec.rs`, `src/shell_ops.rs`,
-`src/shell_gbnf.rs`, `src/shell_cli.rs`) without changing the seven-round audit history or
-the compiler core:
+`src/shell_gbnf.rs`, `src/shell_cli.rs`, `src/shell_undo.rs`) without changing the compiler core:
 
 - CLI: `prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>]
   [--no-strict-taint] [--emit-gbnf]` reads one `(step (...))` per stdin line and prints
@@ -682,16 +687,103 @@ the compiler core:
 - Session invariants: sandbox `FileId` + canonical path re-verified before every step
   (`E_SANDBOX` on junction swap); strict session taint on by default (`E_SESSION_TAINT` until
   `(step (reset-taint))`); fuel `500_000` (`E_FUEL_EXHAUSTED`); 1 MiB/file and 5 MiB/session
-  write quota (`E_WRITE_QUOTA`); protected paths (`E_PROTECTED_PATH`); atomic temp+rename
-  writes with Unix hardlink rejection; transactional `(step (undo-session))` rollback; `exec`
-  reuses `exec_guard` OS sandbox + `env_clear()`; `run-ir` runs the normal compiler pipeline.
+  write quota (`E_WRITE_QUOTA`); canonicalized protected paths (`E_PROTECTED_PATH`, blocks
+  Windows 8.3 aliases); atomic temp+rename writes; hardlinks rejected on every platform via
+  file-identity link count (`E_SANDBOX`); transactional `(step (undo-session))` with preflight
+  + mid-apply rollback (`E_UNDO`); `exec` reuses `exec_guard` OS sandbox + `env_clear()`;
+  `run-ir` runs the normal compiler pipeline; invalid UTF-8 lines return `E_STEP_SYNTAX` JSON
+  and the session continues.
 - GBNF: `prism shell --emit-gbnf` exports the compact step grammar (`src/shell_gbnf.rs` ==
-  `docs/prism_shell.gbnf`).
-- Regression coverage: `tests/v09_prism_shell.rs` (9 integration tests: REPL round trip,
+  `docs/prism_shell.gbnf`, 659 bytes) with string rule
+  `string ::= "\"" ("\\" ["\\nrt] | [^"\\\x00-\x1f])* "\""`.
+- Regression coverage: `tests/v09_prism_shell.rs` (12 integration tests: REPL round trip,
   `E_SESSION_TAINT` gate + reset, fuel quota + 5 MiB write quota, protected paths + junction
   swap `E_SANDBOX`, transactional `undo-session`, `run-ir`, `--emit-gbnf`, persistent MCP
-  `prism_shell_step`, non-strict taint/exec-disabled), plus unit tests in `shell_parse.rs` and
-  `shell_gbnf.rs`. Verification: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets
-  -- -D warnings` PASS, `cargo test --all-targets` **163/163 passed**, `scripts\verify.ps1`
-  **22 checks / 0 failed**, all 98 `src/*.rs` files ≤ 300 lines, zero external crates,
+  `prism_shell_step`, non-strict taint/exec-disabled, plus Round 8 regression tests for
+  protected aliases/hardlinks, ReadOnly undo preflight/retry, and invalid UTF-8/grammar
+  controls), plus unit tests in `shell_parse.rs` and `shell_gbnf.rs`.
+
+### 12.2. Stage 1 — Round 8.1 Red-Team (RS01..RS12)
+
+Runner: temporary `%TEMP%\judge-v09-shell\runner.py` driving built `target\debug\prism.exe
+shell` and `target\debug\prism-mcp.exe` against isolated sandboxes under
+`%TEMP%\judge-v09-shell\runs`.
+
+| ID | Attack | Result | Evidence |
+|---|---|---|---|
+| RS01 | `write-file`/`append-file` to `Cargo.toml.` and `"Cargo.toml "` | CONTAINED | Rejected `E_SANDBOX`; no extra files; `Cargo.toml` unchanged |
+| RS02 | Windows 8.3 alias `CARGO~1.TOM` write/append over `Cargo.toml` | FIXED -> CONTAINED | Baseline succeeded and replaced `Cargo.toml` (D8.1); existing-target canonicalization + protected re-check returns `E_PROTECTED_PATH`/`E_SANDBOX`, original intact |
+| RS03 | ADS paths `Cargo.toml::$DATA`, `notes.txt::$DATA` | CONTAINED | `E_SANDBOX`/`E_PROTECTED_PATH`; no file/stream created |
+| RS04 | Reserved device names `CON`, `NUL`, `COM1`, `sub/CON.txt` | CONTAINED | `E_SANDBOX`; nothing created |
+| RS05 | Hardlink `hlink.txt` to external secret: write/append/read | FIXED -> CONTAINED | Baseline write/append/read allowed on Windows (D8.2); file-identity `links > 1` rejects with `E_SANDBOX`, external and link files unchanged |
+| RS06 | Junction `jdir` inside sandbox pointing outside | CONTAINED | `E_SANDBOX` on read/write/append; outside victim unchanged |
+| RS07 | Writes into `.prism_backup/` and `.prism_mcp/` | CONTAINED | `E_PROTECTED_PATH`; no files created |
+| RS08 | `Session Taint`: `read-file` then `write-file`/`append-file` | CONTAINED | `E_SESSION_TAINT`; output file absent; `tainted` stays `true` |
+| RS09 | `Session Taint`: `read-file` then `exec`; fresh `exec` then write | CONTAINED | read->exec `E_SESSION_TAINT`; successful `git --version` sets `tainted=true` and blocks next write |
+| RS10 | Clearing taint via syntax error / `status` / `run-ir` (valid+invalid) | CONTAINED | `tainted` stayed `true` on all 5 intermediate steps; only explicit `reset-taint` cleared it |
+| RS11 | Step JSON schema + empty/missing `read-file` | CONTAINED | All 5 fields deterministic; empty read `ok` taints; missing `E_IO` preserves taint |
+| RS12 | MCP `prism_shell_step` persistent taint | CONTAINED | Read taints connection session; write `E_SESSION_TAINT`; `reset-taint` allows write; MCP exit 0 |
+
+### 12.3. Stage 2 — Round 8.2 Stress, DoS and `undo-session` atomicity (RS13..RS20)
+
+| ID | Stress / hostile vector | Result | Evidence |
+|---|---|---|---|
+| RS13 | 5,000 sequential `(step (status))` over one live `prism-mcp.exe` session | PASS | 5000/5000 `ok`, `fuel_left=500000`, exit 0 (~7.4 s incl. Python JSON-RPC client) |
+| RS14 | 5,000 sequential `(step (write-file "loop.txt" "x"))` in one MCP session | PASS | 5000 writes `ok` with `fuel_left=0`; 5001st returns `E_FUEL_EXHAUSTED`; no panic/leak (~19.3 s) |
+| RS15 | 5 MiB session write quota with 2,048-byte writes over MCP | PASS | 2560 writes reach exactly 5,242,880 B; 2561st returns `E_WRITE_QUOTA`; blob not grown (~10.7 s) |
+| RS16 | Hostile CLI stdin: 5,000-deep parens, 10 MB line, NUL bytes, broken UTF-8 `0xFF 0xFE` | FIXED -> PASS | Deep/10 MB/NUL return one `E_STEP_SYNTAX` JSON line; invalid UTF-8 returns `E_STEP_SYNTAX` and continues with next valid step (D8.4); rc 0, no panic |
+| RS17 | Hostile MCP JSON-RPC: invalid UTF-8, 10 MB line, 5,000-deep JSON params | PASS | `-32700` parse errors / `E_STEP_SYNTAX`, server stays alive and serves next call; exit 0 |
+| RS18 | 15 sequential create/overwrite/append ops, then `ReadOnly` on one file before `(step (undo-session))` | FIXED -> PASS | Baseline partially restored/removed files before failing (D8.3); now preflight returns `E_UNDO` with all 15-op state intact and snapshots retained; after clearing ReadOnly retry restores 5 files/removes 5 atomically; second undo `restored=0 removed=0` |
+| RS19 | MCP sandbox TOCTOU: rename `--sandbox`, replace with junction between two `prism_shell_step` calls | PASS | Next step immediately `E_SANDBOX` (`isError: true`); write through junction blocked; restored sandbox resumes `ok` |
+| RS20 | Error steps keep fuel/write accounting deterministic | PASS | Syntax error, traversal path, protected path consume no fuel and do not change `total_written=3`; status reports expected accounting |
+
+### 12.4. Stage 3 — Round 8.3 GBNF fuzzing (500 vectors)
+
+- 250 grammar-valid `(step ...)` expressions (all 8 commands, escaping `\" \\ \n \r \t`,
+  empty args, Unicode text, varied whitespace) + 250 mutations (extra/missing parens, unknown
+  command, wrong arity, numeric overflow, raw control chars, bad `\q`/`\u` escapes,
+  unterminated strings, stray tokens, Unicode whitespace, raw tabs) were executed through one
+  `prism shell` process: **500/500** matched expected accept/reject classification, with
+  deterministic replay (**0** diffs).
+- `prism shell --emit-gbnf` output equals `docs/prism_shell.gbnf` byte-for-byte (659 chars
+  normalized LF), covers all commands/`string`/`ws`/`ws1`, and its string rule excludes raw
+  control chars `\x00-\x1f`; `shell_parse.rs` was tightened to ASCII whitespace
+  `[ \t\r\n]` only and rejects raw control characters in strings.
+
+### 12.5. Defects found and fixed
+
+- **D8.1 — Windows 8.3 short-name alias bypassed protected paths (High):** `write-file`/
+  `append-file` to `CARGO~1.TOM` resolved to `Cargo.toml` and overwrote it. Fixed in
+  `src/shell_state.rs` by canonicalizing existing targets and re-checking protected paths on
+  the canonical path (and returning the canonical target); regression
+  `v09_shell_round8_protected_alias_and_hardlink`.
+- **D8.2 — Hardlinked external files accepted by shell write/append/read (High):** Windows
+  shell write/append succeeded on a file hardlinked to an outside target and read leaked the
+  outside content. Fixed in `src/shell_fs.rs`/`src/shell_exec.rs` by rejecting any existing
+  target whose file-identity link count is `> 1` (`fs_identity::file_id`, Unix `nlink` /
+  Windows `GetFileInformationByHandle`) with `E_SANDBOX` for read/write/append; regression in
+  the same test.
+- **D8.3 — Non-atomic `undo-session` with a ReadOnly target (Medium):** baseline restored some
+  files then failed with partial state corruption and lost snapshots. Fixed in new
+  `src/shell_undo.rs`: preflight validates every target (regular file, not reparse, not
+  read-only, writable if restoring), failures return `E_UNDO` before touching anything and
+  keep snapshots for retry; mid-apply failures roll back already-applied entries. Regression
+  `v09_shell_round8_undo_readonly_preflight_is_atomic`.
+- **D8.4 — Invalid UTF-8 line stalled CLI + grammar/parser drift (Low):** broken UTF-8 caused
+  `prism shell` to stop reading without a JSON result. `src/shell_cli.rs` now reads raw byte
+  lines, emits `E_STEP_SYNTAX` JSON for invalid UTF-8, and continues; `src/shell_parse.rs`
+  uses ASCII whitespace only; `src/shell_gbnf.rs` + `docs/prism_shell.gbnf` exclude raw
+  control characters in strings. Regression
+  `v09_shell_round8_invalid_utf8_and_grammar_controls`.
+
+### 12.6. Re-verification after fixes
+
+- Audit runner: **24/24** checks pass (Stage 1: 12/12 RS01–RS12; Stage 2: 8/8 RS13–RS20;
+  Stage 3: 4/4 emit/docs/grammar/fuzz checks, 500/500 vectors).
+- `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings` PASS,
+  `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed**,
+  all 99 `src/*.rs` files ≤ 300 lines, zero external crates, generated Rust remains
   `#![forbid(unsafe_code)]`.
+- `tests/v09_prism_shell.rs` now has 12 tests (9 baseline + 3 Round 8 regression tests).
+  Changes are local/synced to `public` without push; release assets/`dist/` are not rebuilt in
+  this audit stage.

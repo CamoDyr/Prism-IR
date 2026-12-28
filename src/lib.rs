@@ -52,6 +52,7 @@ pub mod shell_gbnf;
 pub mod shell_ops;
 pub mod shell_parse;
 pub mod shell_state;
+pub mod shell_undo;
 mod taint;
 pub mod types;
 pub mod vibemap;

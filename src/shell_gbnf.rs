@@ -11,7 +11,7 @@ run-ir ::= "(" ws "run-ir" ws1 string ws ")"
 status ::= "(" ws "status" ws ")"
 reset-taint ::= "(" ws "reset-taint" ws ")"
 undo-session ::= "(" ws "undo-session" ws ")"
-string ::= "\"" ("\\" ["\\nrt] | [^"\\\n\r])* "\""
+string ::= "\"" ("\\" ["\\nrt] | [^"\\\x00-\x1f])* "\""
 ws ::= [ \t\r\n]*
 ws1 ::= [ \t\r\n]+
 "#;

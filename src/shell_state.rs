@@ -8,7 +8,7 @@ use crate::diagnostics::Diagnostic;
 use crate::exec_guard::ToolConfig;
 use crate::fs_identity::{self, FileId};
 use crate::sandbox_guard;
-use crate::shell_fs::{atomic_write, is_protected_rel, MAX_UNDO_BYTES};
+use crate::shell_fs::{is_protected_path_abs, MAX_UNDO_BYTES};
 
 pub const DEFAULT_FUEL: u64 = 500_000;
 
@@ -29,6 +29,15 @@ pub struct ShellSession {
 
 fn diag(code: &str, node: &str, message: impl Into<String>, hint: &str) -> Diagnostic {
     Diagnostic::new(code, node, 1, 1, message, hint)
+}
+
+fn protected_diag(rel: &str) -> Diagnostic {
+    diag(
+        "E_PROTECTED_PATH",
+        rel,
+        format!("Refusing to access protected path '{}'", rel),
+        "Cargo.toml, package.json, .env*, *.pem, .ssh, .git, prism-tools.json and internal state directories are protected.",
+    )
 }
 
 impl ShellSession {
@@ -93,13 +102,8 @@ impl ShellSession {
         {
             return Err(path_diag("invalid path characters"));
         }
-        if is_protected_rel(rel) {
-            return Err(diag(
-                "E_PROTECTED_PATH",
-                rel,
-                format!("Refusing to access protected path '{}'", rel),
-                "Cargo.toml, package.json, .env*, *.pem, .ssh, .git, prism-tools.json and internal state directories are protected.",
-            ));
+        if is_protected_path_abs(Path::new(rel)) {
+            return Err(protected_diag(rel));
         }
         let mut clean = PathBuf::new();
         for part in rel.split('/') {
@@ -133,6 +137,17 @@ impl ShellSession {
         let real = fs::canonicalize(ancestor).map_err(|_| path_diag("cannot canonicalize"))?;
         if !real.starts_with(root) {
             return Err(path_diag("escapes the sandbox root"));
+        }
+        if fs::symlink_metadata(&candidate).is_ok() {
+            let target = fs::canonicalize(&candidate)
+                .map_err(|_| path_diag("cannot canonicalize target"))?;
+            if !target.starts_with(root) {
+                return Err(path_diag("target escapes the sandbox root"));
+            }
+            if is_protected_path_abs(&target) {
+                return Err(protected_diag(rel));
+            }
+            return Ok(target);
         }
         Ok(candidate)
     }
@@ -193,49 +208,5 @@ impl ShellSession {
             }
         }
         Ok(())
-    }
-
-    /// Transactionally restore every file touched by this session to its initial state.
-    pub fn undo_session(&mut self) -> Result<(usize, usize), Diagnostic> {
-        let entries: Vec<(String, Option<Vec<u8>>)> = self
-            .snapshots
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let mut restored = 0usize;
-        let mut removed = 0usize;
-        for (rel, original) in entries {
-            let path = self.resolve_path(&rel)?;
-            match original {
-                Some(bytes) => {
-                    atomic_write(&path, &bytes).map_err(|e| {
-                        diag(
-                            "E_IO",
-                            &rel,
-                            format!("Cannot restore '{}': {}", rel, e),
-                            "Check sandbox permissions and re-run (step (undo-session)).",
-                        )
-                    })?;
-                    restored += 1;
-                }
-                None => {
-                    if fs::symlink_metadata(&path).is_ok() {
-                        fs::remove_file(&path).map_err(|e| {
-                            diag(
-                                "E_IO",
-                                &rel,
-                                format!("Cannot remove '{}' during undo: {}", rel, e),
-                                "Check sandbox permissions and re-run (step (undo-session)).",
-                            )
-                        })?;
-                        removed += 1;
-                    }
-                }
-            }
-        }
-        self.snapshots.clear();
-        self.snapshot_bytes = 0;
-        self.total_written = 0;
-        Ok((restored, removed))
     }
 }

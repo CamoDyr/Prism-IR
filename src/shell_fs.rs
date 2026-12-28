@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::backup;
@@ -13,19 +13,13 @@ pub const MAX_UNDO_BYTES: u64 = 5_242_880;
 
 static SHELL_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Reject hardlinked files on Unix symmetrically with the Python backend (D1).
-pub fn reject_hardlink(meta: &fs::Metadata) -> Result<(), &'static str> {
-    #[cfg(unix)]
-    {
-        if std::os::unix::fs::MetadataExt::nlink(meta) > 1 {
-            return Err("hardlinked file rejected");
-        }
+/// Reject hardlinked files on every platform using the compiler's file identity API
+/// (Unix `nlink`, Windows `GetFileInformationByHandle` link count; no new unsafe).
+pub fn reject_hardlink(path: &Path) -> Result<(), &'static str> {
+    match crate::fs_identity::file_id(path) {
+        Ok(id) if id.links > 1 => Err("hardlinked file rejected"),
+        _ => Ok(()),
     }
-    #[cfg(not(unix))]
-    {
-        let _ = meta;
-    }
-    Ok(())
 }
 
 fn protected_component(name: &str) -> bool {
@@ -39,8 +33,12 @@ fn protected_component(name: &str) -> bool {
         || lower.ends_with(".pem")
 }
 
-pub(crate) fn is_protected_rel(rel: &str) -> bool {
-    backup::is_protected_path(Path::new(rel)) || rel.split('/').any(protected_component)
+pub(crate) fn is_protected_path_abs(path: &Path) -> bool {
+    backup::is_protected_path(path)
+        || path.components().any(|comp| match comp {
+            Component::Normal(name) => protected_component(&name.to_string_lossy()),
+            _ => false,
+        })
 }
 
 /// Atomic temp+rename write used by shell steps and session undo (no unsafe).
@@ -68,9 +66,6 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         {
             Ok(mut file) => {
                 let mut result = file.write_all(bytes);
-                if result.is_ok() {
-                    result = file.sync_all();
-                }
                 drop(file);
                 if result.is_ok() {
                     result = fs::rename(&tmp, path);

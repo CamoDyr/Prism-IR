@@ -212,9 +212,14 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
   return `E_SESSION_TAINT` until `(step (reset-taint))` (CLI opt-out `--no-strict-taint`).
   Paths are sandbox-relative; traversal/absolute/backslash/colon/reparse paths return
   `E_SANDBOX`; protected files return `E_PROTECTED_PATH`; writes are limited to 1 MiB/file
-  and 5 MiB/session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on Unix and
-  are snapshotted for transactional `(step (undo-session))` rollback. `exec` reuses the
-  `exec_guard` allowlist + OS sandbox + `env_clear()` policy (Section 8).
+  and 5 MiB/session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on every
+  platform via the file-identity link count (`E_SANDBOX`), canonicalize existing paths
+  before the protected check (blocking Windows 8.3 aliases), and are snapshotted for
+  transactional `(step (undo-session))` rollback with preflight + mid-apply rollback
+  (`E_UNDO`). Parser whitespace is ASCII `[ \t\r\n]` only; GBNF string rules exclude raw
+  control characters (`\x00-\x1f`); invalid UTF-8 step lines return `E_STEP_SYNTAX` JSON
+  and the session continues. `exec` reuses the `exec_guard` allowlist + OS sandbox +
+  `env_clear()` policy (Section 8).
 
 ## 9. MCP server
 
@@ -319,7 +324,7 @@ Tooling, sandbox, backup and MCP diagnostics:
 | `E_BACKUP` | Snapshot creation/pruning or backup-root failure |
 | `E_PROTECTED_PATH` | Protected output/project file, alias/ADS/hardlink/junction/UNC target, outside-project output, or `prism-tools.json` inside sandbox |
 | `E_SANDBOX` | Unsafe sandbox directory or failed `--sandbox` change (exit 2) |
-| `E_UNDO` | No snapshot, invalid metadata, unsafe restore target, or rollback failure |
+| `E_UNDO` | No snapshot, invalid metadata, unsafe/read-only restore target, or rollback failure (including shell `undo-session` preflight/mid-apply rollback) |
 | `E_TOOL_DENIED` | `prism_exec_tool` disabled by default or denied tool/config/arguments |
 | `E_UNSAFE_TOOL_CONFIG` | Invalid `prism-tools.json` or stop-listed binary (exit 2) |
 | `E_TOOL_TIMEOUT` | Whitelisted external tool exceeded its timeout |
@@ -340,12 +345,13 @@ or as MCP `isError: true` results with the same code and a compact hint.
 ## 12. Verification requirements
 
 The release is accepted only when `cargo fmt --all -- --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (163 tests,
+`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (166 tests,
 including `tests/v09_prism_shell.rs`)
 and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 lines,
 `Cargo.toml` has zero external dependencies, and generated Rust compiles with
-`-D warnings` and `#![forbid(unsafe_code)]`. Seven audit rounds (Rounds 1–6 plus Round 7
-OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) are tracked in
+`-D warnings` and `#![forbid(unsafe_code)]`. Eight audit rounds (Rounds 1–6 plus Round 7
+OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`, and Round 8
+`prism shell` stress & red-team audit, `tests/v09_prism_shell.rs`) are tracked in
 `audit/JUDGE_REPORT_V09.md`; RT13 and RT26 were closed in Round 7
 (`require_os_sandbox: true` + `bwrap`/`sandbox_wrapper` + `env_clear()`; canonicalized
 `lib_dir`). The only residual documented limitation is D1 on Windows (Rust `read-file`/`file-exists` hardlink behavior; Unix D1 is closed via `std::os::unix::fs::MetadataExt::nlink()`), tracked in `SECURITY.md`.
