@@ -57,7 +57,7 @@ py -3.12 eval_kit/run_lab_benchmark.py `
   --model qwen2.5-coder-14b-instruct `
   --grammar-mode gbnf `
   --pass-k 3 `
-  --tokenizer C:\models\qwen14b-tokenizer.json `
+  --tokenizer <MODELS_DIR>\qwen14b-tokenizer.json `
   --out-dir eval_kit/results/my-model-gbnf
 ```
 

@@ -1,88 +1,88 @@
-# Prism MCP для OpenCode (`prism-mcp`, v0.8)
+# Prism MCP for OpenCode (`prism-mcp`, v0.8)
 
-`prism-mcp.exe` — самостоятельный MCP-сервер на чистом Rust `std` (JSON-RPC 2.0,
-newline-delimited, stdio). Внешних зависимостей в Cargo.toml нет; сервер вызывает
-встроенный компилятор `prism`, локальные `python` / `rustc` для тестов и — только при
-явном разрешении — внешние утилиты из декларативного белого списка.
+`prism-mcp.exe` — a standalone MCP server on pure Rust `std` (JSON-RPC 2.0,
+newline-delimited, stdio). There are no external dependencies in Cargo.toml; the server invokes
+the built-in `prism` compiler, local `python` / `rustc` for tests, and — only with
+explicit permission — external utilities from the declarative allowlist.
 
-## Возможности
+## Capabilities
 
-- `prism_run(code, target="python"|"rust", lib_dir="stdlib")` — конвейер
+- `prism_run(code, target="python"|"rust", lib_dir="stdlib")` — pipeline
   `check → explain → compile → sandboxed run`:
-  - по умолчанию использует быстрый `--target python`;
-  - `target="rust"` компилирует через `rustc --edition 2021 --test -D warnings`;
-  - при ошибке возвращает компактную диагностику (`compact`) с `repair_rules` =
-    `COMPACT_RULES` (exact `expected_report` path, подбор примеров под статус,
-    корректные алиасы импортов / без `to-f64` в i64-хелперах);
-  - успешный ответ содержит `explain`: 22 правила, capabilities, static/runtime
-    контракты, source SHA-256 и результат запуска.
-- `prism_inspect_map(code, format="mermaid"|"json"|"html")` — карта зависимостей:
-  узлы/рёбра вызовов, `cap`, pre/post контракты, `fuel` (default `100000`,
-  `max_call_depth = 64`) и capability counts. `format=json` возвращает `prism.map/1`,
+  - uses the fast `--target python` by default;
+  - `target="rust"` compiles via `rustc --edition 2021 --test -D warnings`;
+  - on error returns a compact diagnostic (`compact`) with `repair_rules` =
+    `COMPACT_RULES` (exact `expected_report` path, matching examples to the status,
+    correct import aliases / no `to-f64` in i64 helpers);
+  - a successful response contains `explain`: 22 rules, capabilities, static/runtime
+    contracts, source SHA-256, and the run result.
+- `prism_inspect_map(code, format="mermaid"|"json"|"html")` — dependency map:
+  call nodes/edges, `cap`, pre/post contracts, `fuel` (default `100000`,
+  `max_call_depth = 64`) and capability counts. `format=json` returns `prism.map/1`,
   `mermaid` — `flowchart LR`, `html` — self-contained HTML.
-- `prism_exec_tool(tool, args)` — запуск **только явно разрешённой** внешней утилиты
-  из `prism-tools.json` (например, `cargo check`, `cargo test`, `git status`, `git diff`,
-  `python -m unittest`). Возвращает структурированный JSON:
+- `prism_exec_tool(tool, args)` — runs **only explicitly permitted** external utilities
+  from `prism-tools.json` (for example, `cargo check`, `cargo test`, `git status`, `git diff`,
+  `python -m unittest`). Returns structured JSON:
   `exit_code`, `stdout`, `stderr`, `duration_ms`, `truncated`, `status`, `tool`.
-  При отказе — `isError: true`, код (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`,
-  `E_PROTECTED_PATH`, `E_TOOL_TIMEOUT`) и компактная подсказка `hint`.
+  On denial — `isError: true`, a code (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`,
+  `E_PROTECTED_PATH`, `E_TOOL_TIMEOUT`) and a compact `hint`.
 
-## Безопасность `prism_exec_tool` (Safe-by-Default, Poka-Yoke)
+## `prism_exec_tool` Security (Safe-by-Default, Poka-Yoke)
 
-- **По умолчанию всё запрещено:** если `prism-mcp` запущен без `--tools-config`,
-  любой вызов `prism_exec_tool` возвращает `E_TOOL_DENIED`.
-- Разрешения задаются только внешним файлом `prism-tools.json`, переданным через
-  `--tools-config <path>` **вне каталога песочницы**:
-  - конфиг внутри sandbox отклоняется при старте (`E_PROTECTED_PATH`, exit 2);
-  - `prism-tools.json` добавлен в protected-пути компилятора: `prism build -o prism-tools.json`
-    возвращает `E_PROTECTED_PATH`;
-  - аргументы, адресующие `prism-tools.json`, также отклоняются с `E_PROTECTED_PATH`.
-- **Жёсткий встроенный стоп-лист:** даже если вписать в конфиг `rm`, `del`, `rmdir`,
-  `format`, `sh`, `bash`, `cmd`, `powershell`, `pwsh`, `curl`, `wget` (включая `.exe`),
-  загрузка конфига завершается ошибкой `E_UNSAFE_TOOL_CONFIG` (exit 2).
-- **Без shell:** запуск идёт строго через `std::process::Command` напрямую; argv
-  передаётся как отдельные элементы. В аргументах запрещены `;`, `&&`, `||`, `|`,
-  `` ` ``, `$()`, `>`, `<`, `..`, абсолютные пути (`/...`, `\...`, `C:\...`,
-  `~/...`, `~\...`), незаданные флаги и позиционные аргументы без `allow_positional: true`.
-- **Чистое окружение:** `env_clear()` + только `PATH`, `CARGO_HOME`, `RUSTUP_HOME`;
-  токены/секреты/ключи родительского окружения не пробрасываются.
-- **Песочница и лимиты:** `current_dir` жёстко равен проверенной `--sandbox`
-  директории; таймаут по умолчанию `15000 мс` (`timeout_ms`, жёсткий предел 60000 мс);
-  `stdout` и `stderr` ограничены `64 КБ` каждый (`max_output_bytes`, максимум 65536);
-  при превышении выставляется `truncated: true`; по таймауту — `E_TOOL_TIMEOUT`.
-- **Важно: allowlist — не OS-изоляция.** Разрешённый инструмент (например,
-  `python -m unittest`, `cargo`, `git`) исполняет код/команды внутри sandbox без
-  OS-изоляции и может читать и писать вне каталога песочницы в пределах прав
-  пользователя. `current_dir` — не граница безопасности. Для реальной изоляции
-  используйте ограниченный токен/учётную запись, контейнер или ACL; см. раздел
-  «Honest limits» в `SECURITY.md`.
+- **Everything is denied by default:** if `prism-mcp` is started without `--tools-config`,
+  any call to `prism_exec_tool` returns `E_TOOL_DENIED`.
+- Permissions are granted only by an external `prism-tools.json` file passed via
+  `--tools-config <path>` **outside the sandbox directory**:
+  - a config inside the sandbox is rejected at startup (`E_PROTECTED_PATH`, exit 2);
+  - `prism-tools.json` is added to the compiler's protected paths: `prism build -o prism-tools.json`
+    returns `E_PROTECTED_PATH`;
+  - arguments addressing `prism-tools.json` are also rejected with `E_PROTECTED_PATH`.
+- **Hard-coded built-in stop list:** even if you put `rm`, `del`, `rmdir`,
+  `format`, `sh`, `bash`, `cmd`, `powershell`, `pwsh`, `curl`, `wget` (including `.exe`) into the config,
+  loading the config fails with `E_UNSAFE_TOOL_CONFIG` (exit 2).
+- **No shell:** execution goes strictly through `std::process::Command` directly; argv
+  is passed as separate elements. In arguments, the following are prohibited: `;`, `&&`, `||`, `|`,
+  `` ` ``, `$()`, `>`, `<`, `..`, absolute paths (`/...`, `\...`, `C:\...`,
+  `~/...`, `~\...`), unspecified flags and positional arguments without `allow_positional: true`.
+- **Clean environment:** `env_clear()` + only `PATH`, `CARGO_HOME`, `RUSTUP_HOME`;
+  tokens/secrets/keys from the parent environment are not passed through.
+- **Sandbox and limits:** `current_dir` is fixed to the verified `--sandbox`
+  directory; the default timeout is `15000 ms` (`timeout_ms`, hard limit 60000 ms);
+  `stdout` and `stderr` are limited to `64 KB` each (`max_output_bytes`, maximum 65536);
+  when exceeded, `truncated: true` is set; on timeout — `E_TOOL_TIMEOUT`.
+- **Important: the allowlist is not OS isolation.** A permitted tool (for example,
+  `python -m unittest`, `cargo`, `git`) executes code/commands inside the sandbox without
+  OS isolation and can read and write outside the sandbox directory within the user's
+  permissions. `current_dir` is not a security boundary. For real isolation,
+  use a restricted token/account, a container, or ACLs; see the
+  "Honest limits" section in `SECURITY.md`.
 
-### Известная граница allowlist (`RT13`: запуск интерпретаторов/тест-раннеров уровня ОС без AppContainer)
+### Known allowlist boundary (`RT13`: launching OS-level interpreters/test runners without AppContainer)
 
-`RT13` — принятое и документированное ограничение: allowlist `prism_exec_tool` не является OS-sandbox, а `py -3.12 -m unittest` исполняет пользовательский тестовый скрипт с правами процесса пользователя и может читать/писать вне каталога песочницы (например, `../outside/...`). `current_dir` не является границей безопасности.
+`RT13` is an accepted and documented limitation: the `prism_exec_tool` allowlist is not an OS sandbox, and `py -3.12 -m unittest` executes a user test script with the permissions of the user's process and can read/write outside the sandbox directory (for example, `../outside/...`). `current_dir` is not a security boundary.
 
-**Для строгого zero-trust контура:** в `prism-tools.json` не разрешайте произвольный `python -m unittest` поверх пользовательских скриптов внутри sandbox без OS-изоляции. Используйте `cargo test` на заранее проверенном коде либо запускайте процесс под ограниченным токеном ОС (AppContainer / Job Object / ACL / контейнер).
+**For a strict zero-trust environment:** in `prism-tools.json`, do not allow an arbitrary `python -m unittest` over user scripts inside the sandbox without OS isolation. Use `cargo test` on pre-vetted code, or run the process under a restricted OS token (AppContainer / Job Object / ACL / container).
 
-## Безопасность песочницы (Poka-Yoke)
+## Sandbox Security (Poka-Yoke)
 
-- При старте `prism-mcp` проверяет `--sandbox <dir>` (по умолчанию `cwd`): запуск
-  блокируется (exit 2, `E_SANDBOX`) для корня диска, системных папок, каталогов с
-  `.env`/`.ssh`/`.pem` (`*.pem`), сырых UNC/device-путей (`\\...`, `//...`, `\\.\...`,
-  `\\?\UNC\...`) и symlink/junction reparse-точек.
-- После старта сохраняется canonical path и Windows file identity (`FileId`);
-  перед каждым вызовом `prism_run`, `prism_inspect_map` и `prism_exec_tool`
-  песочница перепроверяется (canonical path, reparse-точки, identity, `.prism_backup`)
-  — при подмене каталога/junction инструмент не запускается и возвращает `E_SANDBOX`.
-- Каждый вызов `prism_run` выполняется во временной поддиректории
-  `.prism_mcp/run-<pid>-<n>` внутри `--sandbox`, затем удаляется.
-- `prism` CLI принимает глобальный `--sandbox <dir>`; вывод protected-файлов
-  блокируется (`E_PROTECTED_PATH`), если не передан `--force`.
-- `prism undo` восстанавливает последний авто-снапшот `.prism_backup/run-*`
-  (хранятся последние 10 запусков).
+- At startup, `prism-mcp` checks `--sandbox <dir>` (default `cwd`): startup
+  is blocked (exit 2, `E_SANDBOX`) for drive roots, system folders, directories containing
+  `.env`/`.ssh`/`.pem` (`*.pem`), raw UNC/device paths (`\\...`, `//...`, `\\.\...`,
+  `\\?\UNC\...`), and symlink/junction reparse points.
+- After startup, the canonical path and Windows file identity (`FileId`) are stored;
+  before every call to `prism_run`, `prism_inspect_map`, and `prism_exec_tool`,
+  the sandbox is re-verified (canonical path, reparse points, identity, `.prism_backup`)
+  — if the directory/junction has been swapped, the tool does not run and returns `E_SANDBOX`.
+- Every `prism_run` call executes in a temporary subdirectory
+  `.prism_mcp/run-<pid>-<n>` inside `--sandbox`, then it is deleted.
+- The `prism` CLI accepts a global `--sandbox <dir>`; output of protected files
+  is blocked (`E_PROTECTED_PATH`) unless `--force` is passed.
+- `prism undo` restores the latest auto-snapshot `.prism_backup/run-*`
+  (the last 10 runs are kept).
 
-## Конфигурация OpenCode
+## OpenCode Configuration
 
-Пример `opencode.json` / `opencode.jsonc`:
+Example `opencode.json` / `opencode.jsonc`:
 
 ```json
 {
@@ -91,13 +91,13 @@ newline-delimited, stdio). Внешних зависимостей в Cargo.toml
     "prism-ir": {
       "type": "local",
       "command": [
-        "C:\\path\\to\\Prism-IR-rnd\\prism-mcp.exe",
+        "C:\\path\\to\\Prism-IR\\prism-mcp.exe",
         "--sandbox",
         "C:\\path\\to\\safe-sandbox",
         "--lib-dir",
-        "C:\\path\\to\\Prism-IR-rnd\\stdlib",
+        "C:\\path\\to\\Prism-IR\\stdlib",
         "--tools-config",
-        "C:\\path\\to\\Prism-IR-rnd\\prism-tools.json"
+        "C:\\path\\to\\Prism-IR\\prism-tools.json"
       ],
       "enabled": true
     }
@@ -105,19 +105,19 @@ newline-delimited, stdio). Внешних зависимостей в Cargo.toml
 }
 ```
 
-`--tools-config` можно не указывать — тогда `prism_exec_tool` полностью отключён.
-`--sandbox` должен быть отдельной рабочей папкой (не корень/системная папка, не
-UNC/device-путь и не symlink/junction, без `.env`/`.ssh`/`*.pem`). Помните:
-`--sandbox` и `current_dir` не являются OS-границей безопасности — разрешённый
-allowlist-инструмент (например, `python -m unittest`) может читать/писать вне
-каталога; для реальной изоляции нужны ограниченный токен/пользователь, контейнер
-или ACL (см. `SECURITY.md`). `--lib-dir` опционален: сервер найдёт `stdlib` рядом с
-бинарником/репозиторием. Для Python можно задать `PRISM_PYTHON`.
+`--tools-config` may be omitted — then `prism_exec_tool` is completely disabled.
+`--sandbox` must be a separate working folder (not a root/system folder, not a
+UNC/device path and not a symlink/junction, with no `.env`/`.ssh`/`*.pem`). Remember:
+`--sandbox` and `current_dir` are not an OS security boundary — a permitted
+allowlist tool (for example, `python -m unittest`) can read/write outside the
+directory; real isolation requires a restricted token/user, a container,
+or ACLs (see `SECURITY.md`). `--lib-dir` is optional: the server will find `stdlib` next to the
+binary/repository. For Python, you can set `PRISM_PYTHON`.
 
-### Пример безопасного `prism-tools.json` для Terminal-Bench
+### Example of a safe `prism-tools.json` for Terminal-Bench
 
-Файл должен лежать **вне** песочницы (например, рядом с `prism-mcp.exe` или в корне
-проекта) и не перезаписываться из sandbox.
+The file must be located **outside** the sandbox (for example, next to `prism-mcp.exe` or in the project
+root) and must not be overwritten from the sandbox.
 
 ```json
 {
@@ -149,13 +149,13 @@ allowlist-инструмент (например, `python -m unittest`) може
 }
 ```
 
-`subcommands` может быть массивом строк (строка с пробелом трактуется как
-последовательность argv-токенов, например `"-m unittest"`) или массивом массивов
-токенов. `tools` также может быть массивом объектов с полем `"name"`.
-Для Windows, если `python` не на PATH, укажите безопасный wrapper/алиас или
-используйте `py` с подкомандой `"-3.12 -m unittest"`.
+`subcommands` can be an array of strings (a string with a space is treated as a
+sequence of argv tokens, for example `"-m unittest"`) or an array of arrays of
+tokens. `tools` can also be an array of objects with a `"name"` field.
+On Windows, if `python` is not on PATH, specify a safe wrapper/alias or
+use `py` with the subcommand `"-3.12 -m unittest"`.
 
-## Пример JSON-RPC сессии
+## Example JSON-RPC Session
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
@@ -165,7 +165,7 @@ allowlist-инструмент (например, `python -m unittest`) може
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"prism_exec_tool","arguments":{"tool":"git","args":["status","--short"]}}}
 ```
 
-Ответы — одна строка JSON (`\n`-delimited), stdout содержит только JSON-RPC; ошибки
-валидации аргументов возвращаются как JSON-RPC `-32602`, неизвестный метод — `-32601`,
-ошибки компиляции/запуска/отказы `exec_guard` — как tool result с `isError: true` и
+Responses are one line of JSON (`\n`-delimited), stdout contains only JSON-RPC; argument
+validation errors are returned as JSON-RPC `-32602`, an unknown method — `-32601`,
+compilation/run errors/`exec_guard` denials — as a tool result with `isError: true` and
 `structuredContent`.

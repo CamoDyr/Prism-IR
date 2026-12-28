@@ -443,7 +443,7 @@ class Big(unittest.TestCase):
         &sandbox,
         Some(&cfg),
         &[
-            ("HF_TOKEN", "hf_SECRET_SENTINEL"),
+            ("HF_TOKEN", "NOT_A_REAL_SECRET_SENTINEL"),
             ("PRISM_TEST_SECRET", "LEAK_SENTINEL"),
             ("CARGO_HOME", "safe-cargo-home"),
             ("RUSTUP_HOME", "safe-rustup-home"),
