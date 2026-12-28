@@ -60,6 +60,13 @@ lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected
   by default** (`require_os_sandbox: true`): automatic `bwrap` on Unix, explicit
   `sandbox_wrapper` on Windows, and `env_clear()` with a minimal base environment for every
   child process.
+- **Interactive & MCP-driven `prism shell`** — persistent `ShellSession` with strict
+  per-session taint (`E_SESSION_TAINT` until `(step (reset-taint))`), 500,000 session fuel
+  (`E_FUEL_EXHAUSTED`), 1 MiB/file + 5 MiB/session write quota (`E_WRITE_QUOTA`), protected
+  paths (`E_PROTECTED_PATH`), per-step sandbox identity re-verification (`E_SANDBOX`),
+  transactional `(step (undo-session))` rollback, `run-ir`, whitelisted `exec`, and the
+  `prism_shell_step` MCP tool; `prism shell --emit-gbnf` exports the step grammar
+  (`docs/prism_shell.gbnf`).
 - **Python backend** — `prism build ... --target python` emits pure Python 3 preserving
   sandbox, contracts, taint and LEL semantics.
 
@@ -80,8 +87,8 @@ hardening audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPOR
   `require_os_sandbox: true` by default (`bwrap` auto-wrapper on Unix, explicit
   `sandbox_wrapper` on Windows), strict `env_clear()` base environment for every child
   process, **RT13 and RT26 closed** (`lib_dir` canonicalization + `E_LIB_IO` on escape).
-- Verification: `cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1`
-  **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
+- Verification: `cargo test --all-targets` **163/163 passed**, `scripts/verify.ps1`
+  **22 checks / 0 failed** (all 98 `src/*.rs` files ≤ 300 lines).
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and
@@ -183,11 +190,22 @@ grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
 | `prism [--sandbox <dir>] undo` | Atomically restore the most recent `.prism_backup/` snapshot |
 | `prism [--sandbox <dir>] catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
 | `prism [--sandbox <dir>] emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
-| `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool` (tools disabled unless `--tools-config`; OS sandbox required by default) |
+| `prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <prism-tools.json>] [--no-strict-taint] [--emit-gbnf]` | Persistent JSON step REPL: reads one `(step (...))` per stdin line (`read-file`, `write-file`, `append-file`, `exec`, `run-ir`, `status`, `reset-taint`, `undo-session`); each line prints deterministic JSON (`status`, `code`, `tainted`, `fuel_left`, `output`); `--emit-gbnf` prints the shell grammar |
+| `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool`, `prism_shell_step` (tools disabled unless `--tools-config`; OS sandbox required by default) |
 
-`prism-mcp.exe` exposes `prism_run`, `prism_inspect_map`, `prism_exec_tool` and helper
-tools over stdio JSON-RPC 2.0; see `docs/OPENCODE_MCP.md` for the OpenCode configuration
-and security model.
+Example shell session (strict session taint is on by default; `read-file`/`exec`/`run-ir` taint
+the session until `(step (reset-taint))`):
+
+```text
+(step (write-file "notes/a.txt" "hello"))
+(step (read-file "notes/a.txt"))
+(step (reset-taint))
+(step (undo-session))
+```
+
+`prism-mcp.exe` exposes `prism_run`, `prism_inspect_map`, `prism_exec_tool`,
+`prism_shell_step` and helper tools over stdio JSON-RPC 2.0; see `docs/OPENCODE_MCP.md`
+for the OpenCode configuration and security model.
 
 ## Language at a Glance
 
@@ -221,9 +239,9 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 
 - `src/` — compiler, codegen (Rust + Python), explain/map, backup/undo, MCP server; every
   `.rs` file ≤ 300 lines, zero external crates
-- `tests/` — integration regression suite (151 tests, including Round 1–7 hardening)
+- `tests/` — integration regression suite (163 tests, including Round 1–7 hardening and `v09_prism_shell.rs`)
 - `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
-  (`prism.gbnf`, `prism_think.gbnf`), reports
+  (`prism.gbnf`, `prism_think.gbnf`, `prism_shell.gbnf`), reports
 - `audit/JUDGE_REPORT_V09.md` — full 7-round audit report and honest limitations
   (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
@@ -239,7 +257,7 @@ cargo test --all-targets
 powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
-Expected: fmt/clippy clean, **151 passed**, **22 checks / 0 failed**.
+Expected: fmt/clippy clean, **163 passed**, **22 checks / 0 failed**.
 
 ## Security
 

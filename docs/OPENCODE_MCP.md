@@ -27,6 +27,11 @@ explicit permission — external utilities from the declarative allowlist.
   `exit_code`, `stdout`, `stderr`, `duration_ms`, `truncated`, `status`, `tool`.
   On denial — `isError: true`, a code (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`,
   `E_PROTECTED_PATH`, `E_TOOL_TIMEOUT`) and a compact `hint`.
+- `prism_shell_step(step)` — executes one `(step (...))` command against a persistent
+  `ShellSession` scoped to the MCP connection. Supports `read-file`, `write-file`,
+  `append-file`, `exec`, `run-ir`, `status`, `reset-taint`, `undo-session`; returns
+  deterministic JSON (`status`, `code`, `tainted`, `fuel_left`, `output`) in
+  `structuredContent` (`isError: true` when `status` is `error`).
 
 ## `prism_exec_tool` Security (Safe-by-Default, Poka-Yoke)
 
@@ -74,6 +79,31 @@ provide a Windows wrapper (AppContainer / Job Object / container). Do not allow 
 `python -m unittest` over user scripts without OS isolation; opting out with
 `"require_os_sandbox": false` is an explicit risk acceptance.
 
+## `prism shell` / `prism_shell_step` (persistent session)
+
+Each `prism-mcp` connection owns one `ShellSession`; `prism [--sandbox <dir>] shell` exposes
+the same state machine as a line-oriented JSON REPL (one `(step (...))` per stdin line).
+
+- The sandbox root is re-verified before every step (canonical path, reparse points,
+  `FileId`); a junction/symlink swap between steps returns `E_SANDBOX`.
+- Strict session taint is on by default: `read-file`, `exec` and `run-ir` set
+  `tainted: true`; subsequent `write-file`, `append-file` and `exec` steps fail with
+  `E_SESSION_TAINT` until `(step (reset-taint))` (`--no-strict-taint` is an explicit CLI
+  opt-out). `tainted` and `fuel_left` are always reported in the step JSON.
+- Fuel defaults to `500_000` (`read-file`/`write-file`/`append-file` 100, `exec` 1,000,
+  `run-ir` 2,000); exhaustion returns `E_FUEL_EXHAUSTED`. Writes are capped at 1 MiB/file
+  and 5 MiB per session (`E_WRITE_QUOTA`), are atomic temp+rename, reject hardlinks on
+  Unix and are snapshotted for transactional `(step (undo-session))` rollback.
+- Paths must be sandbox-relative (no `..`, absolute paths, backslashes, `:` or reparse
+  components); protected files (`Cargo.toml`, `.env*`, `.pem`, `.ssh`, `.git`,
+  `prism-tools.json`) return `E_PROTECTED_PATH`.
+- `(step (exec "<tool>" "<arg>" ...))` reuses the `prism_exec_tool` allowlist, OS-sandbox
+  and `env_clear()` policy, so it is disabled unless `--tools-config` was supplied.
+- `(step (run-ir "<code>"))` runs the normal `check -> explain -> compile -> tests` Python
+  pipeline inside the session; `(step (status))` reports session state.
+- `prism shell --emit-gbnf` (and `docs/prism_shell.gbnf`) provides the GBNF grammar
+  restricting LLM output to valid `(step (...))` forms.
+
 ## Sandbox Security (Poka-Yoke)
 
 - At startup, `prism-mcp` checks `--sandbox <dir>` (default `cwd`): startup
@@ -81,9 +111,10 @@ provide a Windows wrapper (AppContainer / Job Object / container). Do not allow 
   `.env`/`.ssh`/`.pem` (`*.pem`), raw UNC/device paths (`\\...`, `//...`, `\\.\...`,
   `\\?\UNC\...`), and symlink/junction reparse points.
 - After startup, the canonical path and Windows file identity (`FileId`) are stored;
-  before every call to `prism_run`, `prism_inspect_map`, and `prism_exec_tool`,
-  the sandbox is re-verified (canonical path, reparse points, identity, `.prism_backup`)
-  — if the directory/junction has been swapped, the tool does not run and returns `E_SANDBOX`.
+  before every call to `prism_run`, `prism_inspect_map`, `prism_exec_tool` and
+  `prism_shell_step`, the sandbox is re-verified (canonical path, reparse points, identity,
+  `.prism_backup`) — if the directory/junction has been swapped, the tool does not run and
+  returns `E_SANDBOX`.
 - Every `prism_run` call executes in a temporary subdirectory
   `.prism_mcp/run-<pid>-<n>` inside `--sandbox`, then it is deleted.
 - The `prism` CLI accepts a global `--sandbox <dir>`; output of protected files
@@ -178,6 +209,7 @@ specify a safe wrapper/alias or use `py` with the subcommand `"-3.12 -m unittest
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"prism_run","arguments":{"code":"(fn f ((x u32)) -> u32 (cap none) (pre (> x 0)) (post (>= result 1)) (example (x 1) => 2) (+ x 1))"}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"prism_inspect_map","arguments":{"code":"...","format":"mermaid"}}}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"prism_exec_tool","arguments":{"tool":"git","args":["status","--short"]}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"prism_shell_step","arguments":{"step":"(step (write-file \"notes/a.txt\" \"hi\"))"}}}
 ```
 
 Responses are one line of JSON (`\n`-delimited), stdout contains only JSON-RPC; argument

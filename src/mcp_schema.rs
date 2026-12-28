@@ -71,6 +71,26 @@ fn exec_tool() -> Json {
     ])
 }
 
+fn shell_tool() -> Json {
+    obj(vec![
+        ("name", s("prism_shell_step")),
+        ("description", s("Execute one persistent `prism shell` step, e.g. (step (write-file \"notes/a.txt\" \"hi\")), (step (read-file \"notes/a.txt\")), (step (reset-taint)), (step (undo-session)). Returns deterministic JSON with status, code, tainted, fuel_left and output. Read/exec steps taint the session until reset-taint.")),
+        (
+            "inputSchema",
+            schema_obj(
+                vec![(
+                    "step",
+                    obj(vec![
+                        ("type", s("string")),
+                        ("description", s("One (step (...)) S-expression command matching prism shell --emit-gbnf.")),
+                    ]),
+                )],
+                vec!["step"],
+            ),
+        ),
+    ])
+}
+
 pub fn tools_schema() -> Json {
-    arr(vec![run_tool(), map_tool(), exec_tool()])
+    arr(vec![run_tool(), map_tool(), exec_tool(), shell_tool()])
 }

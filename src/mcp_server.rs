@@ -10,6 +10,8 @@ use crate::mcp_json::{self, arr, b, n, obj, s, Json};
 use crate::mcp_schema::tools_schema;
 use crate::mcp_tools::{self, ToolContext, ToolOutcome};
 use crate::sandbox_guard;
+use crate::shell_ops;
+use crate::shell_state::ShellSession;
 
 struct RpcError {
     code: i64,
@@ -52,7 +54,11 @@ fn tool_result(outcome: ToolOutcome) -> Json {
     ])
 }
 
-fn handle_tools_call(ctx: &ToolContext, params: &Json) -> Result<Json, RpcError> {
+fn handle_tools_call(
+    ctx: &ToolContext,
+    shell: &mut ShellSession,
+    params: &Json,
+) -> Result<Json, RpcError> {
     let name = match params.get("name").and_then(Json::as_str) {
         Some(n) => n,
         None => return Err(rpc_err(-32602, "Invalid params: missing tool name")),
@@ -71,6 +77,7 @@ fn handle_tools_call(ctx: &ToolContext, params: &Json) -> Result<Json, RpcError>
         "prism_run" => mcp_tools::tool_run(ctx, &args),
         "prism_inspect_map" => crate::mcp_map_tool::tool_inspect_map(ctx, &args),
         "prism_exec_tool" => crate::mcp_exec_tool::tool_exec(ctx, &args),
+        "prism_shell_step" => shell_ops::tool_shell_step(shell, &args),
         other => return Err(rpc_err(-32602, format!("Unknown tool '{}'", other))),
     };
     match outcome {
@@ -79,7 +86,12 @@ fn handle_tools_call(ctx: &ToolContext, params: &Json) -> Result<Json, RpcError>
     }
 }
 
-fn dispatch(ctx: &ToolContext, method: &str, params: &Json) -> Result<Json, RpcError> {
+fn dispatch(
+    ctx: &ToolContext,
+    shell: &mut ShellSession,
+    method: &str,
+    params: &Json,
+) -> Result<Json, RpcError> {
     match method {
         "initialize" => {
             let version = params
@@ -95,19 +107,19 @@ fn dispatch(ctx: &ToolContext, method: &str, params: &Json) -> Result<Json, RpcE
                 ),
                 (
                     "instructions",
-                    s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for dependency/capability/contract/fuel maps, and prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config."),
+                    s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, and prism_shell_step for persistent taint-tracked prism shell steps."),
                 ),
             ]))
         }
         "ping" => Ok(obj(vec![])),
         "tools/list" => Ok(obj(vec![("tools", tools_schema())])),
-        "tools/call" => handle_tools_call(ctx, params),
+        "tools/call" => handle_tools_call(ctx, shell, params),
         "notifications/initialized" => Ok(obj(vec![])),
         other => Err(rpc_err(-32601, format!("Method not found: {}", other))),
     }
 }
 
-fn handle_line(ctx: &ToolContext, line: &str) -> Option<Json> {
+fn handle_line(ctx: &ToolContext, shell: &mut ShellSession, line: &str) -> Option<Json> {
     let msg = match mcp_json::parse(line) {
         Ok(v) => v,
         Err(_) => return Some(error_response(Json::Null, -32700, "Parse error")),
@@ -131,7 +143,7 @@ fn handle_line(ctx: &ToolContext, line: &str) -> Option<Json> {
     if method.starts_with("notifications/") && !id_present {
         return None;
     }
-    match dispatch(ctx, method, &params) {
+    match dispatch(ctx, shell, method, &params) {
         Ok(result) => {
             if id_present {
                 Some(success_response(id, result))
@@ -234,6 +246,13 @@ pub fn run_cli() -> ! {
         default_lib,
         exec_tools,
     };
+    let mut shell = ShellSession::new(
+        ctx.sandbox_root.clone(),
+        ctx.sandbox_id,
+        true,
+        ctx.default_lib.clone(),
+        ctx.exec_tools.clone(),
+    );
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -254,7 +273,7 @@ pub fn run_cli() -> ! {
                 if trimmed.is_empty() {
                     continue;
                 }
-                handle_line(&ctx, trimmed)
+                handle_line(&ctx, &mut shell, trimmed)
             }
             Err(_) => Some(error_response(Json::Null, -32700, "Parse error")),
         };

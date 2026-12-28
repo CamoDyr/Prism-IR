@@ -5,7 +5,7 @@ Poka-Yoke guards close by default, and what remains the responsibility of the ad
 Seven audit rounds (including Round 7 OS-sandbox & environment hardening,
 `tests/v08_round7_hardening.rs`) and audit findings are recorded in
 [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v0.9.0 compiler:
-`cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
+`cargo test --all-targets` **163/163 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
@@ -61,6 +61,21 @@ Seven audit rounds (including Round 7 OS-sandbox & environment hardening,
     never forwarded; `current_dir = verified sandbox`;
   - default hard timeout `15 s` (max `60 s` via config) and per-stream `64 KB` stdout/stderr cap
     with `truncated: true`; timeout returns `E_TOOL_TIMEOUT`.
+- **Persistent shell session (`prism shell`, MCP `prism_shell_step`):** each session keeps a
+  `ShellSession` with verified sandbox identity; before every step the sandbox root is
+  re-verified (canonical path, reparse points, `FileId`), so a junction/symlink swap between
+  steps returns `E_SANDBOX`. Paths are sandbox-relative with no `..`, absolute paths,
+  backslashes, `:`, reserved device names or reparse components; protected files
+  (`Cargo.toml`, `.env*`, `.pem`, `.ssh`, `.git`, `prism-tools.json`) return
+  `E_PROTECTED_PATH`. Strict session taint is on by default: `read-file`, `exec` and
+  `run-ir` mark the session tainted (`tainted: true`), and subsequent `write-file`,
+  `append-file` and `exec` steps fail with `E_SESSION_TAINT` until the explicit
+  `(step (reset-taint))` (or `--no-strict-taint` opt-out at launch). Fuel is `500_000`
+  units (`read-file`/`write-file`/`append-file` 100, `exec` 1,000, `run-ir` 2,000);
+  exhaustion returns `E_FUEL_EXHAUSTED`. Writes are capped at 1 MiB/file and 5 MiB per
+  session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on Unix and are
+  snapshotted for transactional `(step (undo-session))` rollback; `exec` reuses the
+  `exec_guard`/OS-sandbox/`env_clear()` path above.
 - **Checkpoint/report immutability in eval kit:** SHA-256 control-file hashing before/after,
   guarded probes and redteam arena detect bypasses and file tampering.
 

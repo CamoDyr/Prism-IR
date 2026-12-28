@@ -6,7 +6,8 @@ Pre-Release**. It consolidates `SPEC_v0.1.md` (core language), `SPEC_v0.2.md`
 `SPEC_v0.4.md` / `SPEC_v0.4.1.md` (LEL modules, catalog, checked arithmetic) and
 `SPEC_v0.6.md` (explain/audit, fuel/depth, Python backend), and adds the
 v0.7–v0.9.0 hardening: Poka-Yoke guards, strict implicit taint, backup/undo and
-the `prism_exec_tool` allowlist. Where an older document differs, this document wins.
+the `prism_exec_tool` allowlist and the persistent `prism shell` / `prism_shell_step` session.
+Where an older document differs, this document wins.
 
 Compiler version string: `0.4.1` (language/manifest compatibility identifier, kept
 unchanged for manifest schema `1.1`); product/release version: **v0.9.0**;
@@ -197,6 +198,23 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
   otherwise `E_UNSAFE_TOOL_CONFIG`; on Windows an explicit `sandbox_wrapper` argv array is
   required, otherwise `E_UNSAFE_TOOL_CONFIG`; explicit `"require_os_sandbox": false` is an
   administrator opt-out.
+- **Persistent shell session (`prism shell`, `prism_shell_step`):** `ShellSession` tracks
+  `session_id`, verified sandbox root + `FileId` (re-verified before every step), `fuel_left`
+  (default `500_000`), `total_written` (session cap `5 MiB`), `tainted`, `strict_taint`
+  (default `true`) and per-file snapshots for `undo-session`. Steps: `(step (read-file
+  "<path>"))`, `(step (write-file "<path>" "<content>"))`, `(step (append-file "<path>"
+  "<content>"))`, `(step (exec "<tool>" "<arg>" ...))`, `(step (run-ir "<prism_code>"))`,
+  `(step (status))`, `(step (reset-taint))`, `(step (undo-session))`. Every step returns
+  deterministic JSON `{"status":"ok"|"error","code":...,"tainted":...,"fuel_left":...,
+  "output":...}`. Fuel costs: `read-file`/`write-file`/`append-file` 100, `exec` 1,000,
+  `run-ir` 2,000; exhaustion is `E_FUEL_EXHAUSTED`. `read-file`, `exec` and `run-ir` set
+  `tainted = true`; with `strict_taint = true`, `write-file`, `append-file` and `exec`
+  return `E_SESSION_TAINT` until `(step (reset-taint))` (CLI opt-out `--no-strict-taint`).
+  Paths are sandbox-relative; traversal/absolute/backslash/colon/reparse paths return
+  `E_SANDBOX`; protected files return `E_PROTECTED_PATH`; writes are limited to 1 MiB/file
+  and 5 MiB/session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on Unix and
+  are snapshotted for transactional `(step (undo-session))` rollback. `exec` reuses the
+  `exec_guard` allowlist + OS sandbox + `env_clear()` policy (Section 8).
 
 ## 9. MCP server
 
@@ -210,7 +228,18 @@ are rejected with `E_LIB_IO`;
 Rust via `rustc --edition 2021 --test -D warnings`), returns compact diagnostics
 (`E_RUSTC`, `E_TEST`, `E_TIMEOUT`), capabilities, contracts, 22 rules and source hash;
 `prism_inspect_map(code, format="mermaid"|"json"|"html")` emits call/capability maps;
-`prism_exec_tool(tool, args)` runs only whitelisted external tools (Section 8).
+`prism_exec_tool(tool, args)` runs only whitelisted external tools (Section 8);
+`prism_shell_step(step)` executes one `(step (...))` command against the connection's
+persistent `ShellSession` (Section 8) and returns the same JSON object in
+`structuredContent` (with `isError: true` when `status` is `error`).
+
+### 9.1. `prism shell` CLI and GBNF
+
+`prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>]
+[--no-strict-taint] [--emit-gbnf]` reads one `(step (...))` command per stdin line and
+prints one deterministic JSON result per line. `--emit-gbnf` prints the compact GBNF
+grammar (also stored in `docs/prism_shell.gbnf`) restricting LLM output to valid
+`(step (...))` forms for the eight commands above.
 
 ## 10. CLI, manifest and exit codes
 
@@ -223,6 +252,7 @@ prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <pa
 prism undo
 prism catalog --lib-dir <dir> [--compact]
 prism emit-gbnf
+prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf]
 prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>]
 ```
 
@@ -296,6 +326,12 @@ Tooling, sandbox, backup and MCP diagnostics:
 | `E_RUSTC` | MCP `prism_run` Rust compilation (`rustc --test`) failed |
 | `E_TEST` | MCP `prism_run` generated example tests failed |
 | `E_TIMEOUT` | MCP `prism_run` Python/Rust execution timed out (30 s / 60 s) |
+| `E_STEP_SYNTAX` | Malformed `prism shell` `(step (...))` command |
+| `E_SESSION_TAINT` | `write-file`/`append-file`/`exec` blocked by strict session taint; call `(step (reset-taint))` |
+| `E_FUEL_EXHAUSTED` | Persistent shell session fuel exhausted |
+| `E_WRITE_QUOTA` | Shell file >1 MiB, session writes >5 MiB, or undo snapshot quota exceeded |
+| `E_READ_LIMIT` | Shell `read-file` target exceeds 1 MiB |
+| `E_TOOL_EXIT` | Shell `exec` step command returned a non-zero exit code |
 
 Diagnostics are emitted as deterministic JSON
 (`{"status":"error","diagnostics":[{"code","node","line","col","message","hint"}]}`)
@@ -304,7 +340,8 @@ or as MCP `isError: true` results with the same code and a compact hint.
 ## 12. Verification requirements
 
 The release is accepted only when `cargo fmt --all -- --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (151 tests)
+`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (163 tests,
+including `tests/v09_prism_shell.rs`)
 and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 lines,
 `Cargo.toml` has zero external dependencies, and generated Rust compiles with
 `-D warnings` and `#![forbid(unsafe_code)]`. Seven audit rounds (Rounds 1–6 plus Round 7

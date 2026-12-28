@@ -10,7 +10,7 @@ use prism::Backend;
 
 mod interactive;
 
-const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | (global: --sandbox <dir>)";
+const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf] | (global: --sandbox <dir>)";
 
 fn usage_error(message: &str, node: &str) -> ! {
     let d = Diagnostic::new(
@@ -290,6 +290,7 @@ fn main() {
         "undo" => prism::cli_support::cmd_undo(&args[1..]),
         "catalog" => cmd_catalog(&args[1..]),
         "emit-gbnf" => cmd_emit_gbnf(&args[1..]),
+        "shell" => prism::shell_cli::run_shell(&args[1..]),
         other => usage_error(&format!("Unknown command '{}'", other), other),
     }
 }
