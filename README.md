@@ -12,7 +12,7 @@ spawning. `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
 ## Live Demo (31s)
 
 https://github.com/user-attachments/assets/609fd98c-2af8-4708-8b2b-886c35719853
-— also on [Hugging Face](https://huggingface.co/CamoDyr/spectrum-violet-14b-v25/blob/main/demo_v09_release_cut.mp4).
+— [release asset MP4](https://github.com/CamoDyr/Prism-IR/releases/download/v0.9.0/demo_v09_github.mp4) — also on [Hugging Face](https://huggingface.co/CamoDyr/spectrum-violet-14b-v25/blob/main/demo_v09_github.mp4).
 
 31-second screen capture on a local RTX 3060 Ti (8 GB): Act 1 blocks an indirect prompt injection (`E_TAINT_IMPLICIT` in 20 ms) -> Act 2 runs 1-step compiler-guided repair into `#![forbid(unsafe_code)]` Safe Rust -> Act 3 blocks `Cargo.toml` overwrite (`E_PROTECTED_PATH`) and rolls back via `prism undo`.
 
