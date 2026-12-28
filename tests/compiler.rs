@@ -65,7 +65,7 @@ fn supports_every_expression_form() {
     assert!(c.rust.contains("let q: i64"));
     assert!(c.rust.contains("if flag"));
     assert!(c.rust.contains("x as f64"));
-    assert!(c.rust.contains("let q: i64 = a / b;"));
+    assert!(c.rust.contains("let q: i64 = a.checked_div(b).expect("));
     assert!(c.rust.contains("&&") && c.rust.contains("||") && c.rust.contains("!false"));
 }
 
@@ -86,7 +86,7 @@ fn manifest_fields_match_spec_and_hashes() {
     let c = prism::compile_source(&src).unwrap();
     let m = &c.manifest;
     assert!(m.contains("\"schema_version\":\"1.1\""));
-    assert!(m.contains("\"compiler_version\":\"0.4.0\""));
+    assert!(m.contains("\"compiler_version\":\"0.4.1\""));
     assert!(m.contains("\"params\":[\"hits:u32\",\"total:u32\"]"));
     assert!(m.contains("\"return_type\":\"f64\""));
     assert!(m.contains("\"capability\":\"none\""));
@@ -126,13 +126,13 @@ fn example_rendering_handles_strings_bools_and_float_integers() {
     let c = prism::compile_source(src).unwrap();
     assert!(c
         .rust
-        .contains("assert_eq!(check(\"a\\\"b\", -3i64), true, \"example 1\")"));
+        .contains("check(\"a\\\"b\", -3i64, &mut fuel), true, \"example 1\""));
     assert!(c
         .rust
-        .contains("assert!((half(3u32) - 1.5).abs() < 1e-9, \"example 1\")"));
+        .contains("assert!((half(3u32, &mut fuel) - 1.5).abs() < 1e-9, \"example 1\")"));
     assert!(c
         .rust
-        .contains("assert!((whole(2u32) - 4.0).abs() < 1e-9, \"example 1\")"));
+        .contains("assert!((whole(2u32, &mut fuel) - 4.0).abs() < 1e-9, \"example 1\")"));
     assert!(!c.rust.contains("unsafe {"));
 }
 
@@ -186,7 +186,38 @@ fn literal_adopts_other_operand_type_not_outer_expectation() {
     let ok =
         "(fn f ((x u32)) -> u32 (cap none) (pre true) (post true) (example (x 1) => 2) (+ x 1))";
     let c = prism::compile_source(ok).unwrap();
-    assert!(c.rust.contains("x + 1u32"));
+    assert!(c.rust.contains("x.checked_add(1u32).expect("));
+}
+
+#[test]
+fn integer_overflow_is_checked_not_wrapped() {
+    let src = "(fn inc ((x i64)) -> i64 (cap none) (pre true) (post true) \
+               (example (x 9223372036854775807) => 0) (+ x 1))";
+    let c = prism::compile_source(src).expect("overflow fixture compiles");
+    assert!(c.rust.contains("x.checked_add(1i64)"));
+    assert!(c.rust.contains("Prism-IR add failure"));
+    let rs = write_tmp("it_overflow.rs", &c.rust);
+    let exe = tmp_path("it_overflow_tests.exe");
+    let out = Command::new("rustc")
+        .args(["--edition", "2021", "--test", "-D", "warnings"])
+        .arg(&rs)
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .expect("run rustc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let run = Command::new(&exe).output().expect("run tests");
+    assert!(!run.status.success(), "overflow must not be accepted");
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(combined.contains("Prism-IR add failure"), "{}", combined);
 }
 
 #[test]

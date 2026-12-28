@@ -89,21 +89,25 @@ fn parse_max_steps(cur: &mut Cursor<'_>) -> Result<(u32, String, usize, usize), 
         )
     })?;
     let parsed = match &ntok.kind {
-        TokenKind::Number(raw) if !raw.contains('.') => raw.parse::<i64>().ok(),
+        TokenKind::Number(raw) if !raw.contains('.') => {
+            if raw.len() > 1 && raw.starts_with('0') {
+                None
+            } else {
+                raw.parse::<i64>().ok()
+            }
+        }
         _ => None,
     };
     let n = match parsed {
         Some(v) if (1..=100_000).contains(&v) => v as u32,
-        _ => {
-            return Err(Diagnostic::new(
-                "E_LOOP_BOUND",
-                &ntok.canon,
-                ntok.line,
-                ntok.col,
-                "max_steps must be an integer literal between 1 and 100000",
-                "Use (max_steps N), where N is an integer literal 1..=100000.",
-            ))
-        }
+        _ => return Err(Diagnostic::new(
+            "E_LOOP_BOUND",
+            &ntok.canon,
+            ntok.line,
+            ntok.col,
+            "max_steps must be an integer literal between 1 and 100000",
+            "Use (max_steps N), where N is an integer literal 1..=100000 without leading zeros.",
+        )),
     };
     let node = ntok.canon.clone();
     let line = ntok.line;

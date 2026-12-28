@@ -110,13 +110,18 @@ pub(super) fn parse_expr(cur: &mut Cursor<'_>) -> Result<Expr, Diagnostic> {
                 ));
             }
             let unknown = |head_canon: String| {
+                let hint = if head_canon == "to_f64" || head_canon == "to-f64" {
+                    "(to-f64 x) is a built-in form, not a library function; write it directly without (use ...) or (call ...)."
+                } else {
+                    "Allowed forms: literal, identifier, let, if, ret, and, or, not, + - * /, comparisons, ==, !=, to-f64, read-file, write-file, append-file, file-exists, call, loop_bounded."
+                };
                 Diagnostic::new(
                     "E_UNKNOWN_FORM",
                     &node_src,
                     line,
                     col,
                     format!("Unknown expression form '{}'", head_canon),
-                    "Allowed forms: literal, identifier, let, if, ret, and, or, not, + - * /, comparisons, ==, !=, to-f64, read-file, write-file, append-file, file-exists, call, loop_bounded."
+                    hint,
                 )
             };
             let build = |cur: &mut Cursor<'_>, kind: ExprKind, line: usize, col: usize| {

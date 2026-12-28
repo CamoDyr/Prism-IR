@@ -8,3 +8,12 @@ __pycache__/
 *.pyc
 *.exe
 *.pdb
+
+/.prism_backup/
+/.prism_mcp/
+
+# Secrets / local credentials
+.env
+.env.*
+!.env.example
+*.pem

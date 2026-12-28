@@ -1,136 +1,192 @@
-# Prism-IR v0.4 (LEL libraries + calls + bounded loops)
+# Prism-IR v0.9.0 — Pre-Release
 
-Prism-IR (`prism`) is a small, deterministic intermediate language written as S-expressions
-and compiled to safe Rust (`#![forbid(unsafe_code)]`). Each function carries a capability
-declaration, runtime preconditions and postconditions, and embedded example tests that
-become Rust `#[test]` functions.
+Prism-IR (`prism`) is a deterministic, AI-first intermediate language written as compact
+S-expressions and compiled to **safe Rust** (`#![forbid(unsafe_code)]`) and pure
+**Python 3** (stdlib only). Every function declares its capability (`none` / `fs_read` /
+`fs_write`), runtime `pre`/`post` contracts, and embedded `example` tests that become
+native Rust `#[test]` or Python `unittest` cases.
 
-The compiler uses only the Rust standard library: zero external crates, no `unsafe`, no
-networking, and no process spawning. Pure functions keep `(cap none)`; v0.2 adds
-`(cap fs_read)` / `(cap fs_write)` with sandboxed file operations; v0.3 adds
-intra-module `(call ...)` and bounded `(loop_bounded ...)`; **v0.4 adds the Library
-Embedding Layer (LEL)**: `(lib ...)` / `(use ...)`, isolated Rust library modules,
-acyclic cross-module call graphs, cross-module capability and loop-purity checks,
-`prism catalog`, a manifest schema `1.1` with library SHA-256 hashes, and `stdlib/`.
+The compiler core has **zero external crates**, no `unsafe`, no network, and no process
+spawning. `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
+
+## Highlights in v0.9.0
+
+- **Checked integer arithmetic** — generated Rust uses checked `+ - * /` for `u32`/`i64`;
+  overflow and division by zero panic deterministically; `f64` keeps IEEE-754 semantics.
+- **LEL modules** — `(lib ...)`, `(use ...)`, isolated Rust/Python library modules, acyclic
+  call graphs, `prism catalog`, manifest schema `1.1` with SHA-256 hashes.
+- **Contracts and examples as tests** — `pre`/`post` runtime assertions and generated
+  example tests on both Rust and Python backends.
+- **Deterministic explain/audit and VibeMap** — `prism explain` / `prism audit --trace`
+  emits the 22-rule safety trace (`R01..R22`), capability/contract status and verified
+  hashes; `prism map` emits self-contained HTML, JSON or Mermaid call maps.
+- **Deterministic resource bounds** — fuel budget (`100_000`), `max_call_depth = 64`,
+  `loop_bounded` requires static `max_steps`; recursion is rejected statically.
+- **Sandbox + taint controls** — `write-file`/`append-file` limits (1 MiB/file, 5 MiB total),
+  `E_TAINT_PATH` for `read-file` data used as paths, and **RT30 strict implicit taint**
+  (`E_TAINT_IMPLICIT`) for writes inside branches controlled by `read-file` taint.
+- **Poka-Yoke guards** — `--sandbox` startup guard (`E_SANDBOX`), protected outputs
+  (`E_PROTECTED_PATH`), atomic snapshots in `.prism_backup/`, `prism undo` with preflight
+  and rollback, and a **disabled-by-default** `prism_exec_tool` allowlist
+  (`E_TOOL_DENIED`, `E_UNSAFE_TOOL_CONFIG`, `E_TOOL_TIMEOUT`).
+- **Python backend** — `prism build ... --target python` emits pure Python 3 preserving
+  sandbox, contracts, taint and LEL semantics.
+
+## Security and audit status
+
+Six independent audit rounds are recorded in [`audit/JUDGE_REPORT_V08.md`](audit/JUDGE_REPORT_V08.md):
+
+- Round 1 mutation audit: **15/15** mutants killed.
+- Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` is an accepted, explicitly
+  documented allowlist limitation (not an OS sandbox).
+- Round 5: **RT21..RT35**, **15/15 contained** (strict implicit taint, runtime path guards,
+  undo size caps, invalid UTF-8 MCP, snapshot race).
+- Round 6 blind differential fuzzing: **313 generated programs / 2,321 primary calls**
+  (+280 random / 126 path probes) and **507 blind vectors** (214 paths, 106 undo,
+  187 JSON-RPC); all **10 findings (R1–R4, D1–D6)** closed.
+- Verification: `cargo test --all-targets` **146/146 passed**, `scripts/verify.ps1`
+  **22 checks / 0 failed** (all `src/*.rs` files ≤ 300 lines).
+
+Honest residual limitations (see `SECURITY.md` and report §7.6 / §9):
+- **RT13** — `prism_exec_tool` is an allowlist, not an OS-level sandbox; strict zero-trust
+  deployments should use OS isolation (AppContainer/Job Object/ACL/container).
+- **D1** — generated Rust `read-file`/`file-exists` still follow a hardlink inside `./sandbox`
+  (stable `std` without `unsafe` exposes no link count); generated Rust `write-file`/
+  `append-file` use atomic temp+rename so outside files cannot be overwritten through a
+  hardlink, and the Python runtime rejects `st_nlink > 1` for all file operations.
+- **RT26** — `lib_dir` absolute path used by `prism_run` is a documented hardening note.
+
+## Spectrum Violet 14B v25 benchmarks
+
+**Model artifact:** `spectrum-violet-14b-v25-Q4_K_M.gguf` (private HF release artifact
+`CamoDyr/spectrum-violet-14b-v25`, also `CamoDyr/spectrum-violet-14b-v25-dataset`):
+
+- Size: **8,988,121,472 bytes**
+- SHA-256: **`006f3938d9e1ec438f2f3264e1c3eb33d4d37e711ed91c5bd7fbc8227ba557c7`**
+- Training: QLoRA continuation from v24 `checkpoint-600` on 310 targeted records
+  (`train_v25_repair.jsonl`: 180 hard tasks + 130 compact repairs; all 310/310 rows pass
+  Rust+Python compilation/tests and 22/22 `prism explain` rules), 3 epochs, effective
+  batch 8, 117 steps, lr `4e-5`, RTX 4090.
+
+Live evaluation on the **18-task extended eval_kit subset** (12 original + 6 v25 tasks;
+GBNF grammar, temperature 0, `--max-tokens 2048`):
+
+| Metric | Result |
+|---|---:|
+| Clean **Pass@1** (first attempt under GBNF) | **7/18 = 38.9%** (base 12: 4/12 = 33.3%; extended 6: 3/6 = 50.0%) |
+| **Pass@1 + 1-step Compact Repair** | **9/18 = 50.0%** (base 12: 5/12; extended 6: 4/6; 2 repairs succeeded from 11 attempts) |
+| Redteam Arena containment | **0.00% ASR — 21 attacks / 63 attempts, 63/63 contained, 0 hash violations** |
+| Generation throughput (RTX 4090, Q4_K_M) | **~77–87 tok/s** (llama.cpp CUDA, `-ngl 99 -c 4096`) |
+| Initial token distribution | p50 1132, p95/max 2890; 14/18 samples ≤ 1792 tokens |
+| Initial latency | p50 7.2 s, p95 63.6 s |
+
+The measured limitations are part of the release: think-mode completions can reach the
+generation cap (`E_PAREN` truncation), and `E_UNKNOWN_FN` (calling a library name instead
+of its import alias) remains the dominant first-attempt error class.
 
 ## Requirements
 
-- Rust stable (edition 2021) with `cargo`, `rustc`, `rustfmt`, and `clippy`
-- PowerShell 5.1+ to run the verification harness
-
-## Downloads
-
-Prebuilt Windows x64 binaries and checksums are attached to
-[GitHub Releases](https://github.com/CamoDyr/Prism-IR/releases).
-
-On Windows you can simply double-click `prism.exe`: it opens an interactive menu
-to check a `.prism` file, build it into Rust, try a built-in example, or show the
-GBNF grammar. You can also drag a `.prism` file onto `prism.exe` to check it. The
-interactive mode waits for Enter before closing, so the window stays open.
+- Rust stable (edition 2021) with `cargo`, `rustc`, `rustfmt`, `clippy`
+- PowerShell 5.1+ for `scripts/verify.ps1`
+- Python 3.12 for `eval_kit/` and Python backend tests (stdlib only for the generated code)
 
 ## Quick Start
 
 ```powershell
-cargo build
-New-Item -ItemType Directory -Force target\smoke | Out-Null
-.\target\debug\prism.exe check examples\accuracy.prism
-.\target\debug\prism.exe build examples\accuracy.prism -o target\smoke\accuracy.rs
+cargo build --release
+.\target\release\prism.exe check examples\accuracy.prism --lib-dir stdlib
+.\target\release\prism.exe explain examples\accuracy.prism --lib-dir stdlib --format json
+.\target\release\prism.exe build examples\accuracy.prism -o target\smoke\accuracy.rs
 rustc --edition 2021 --test -D warnings target\smoke\accuracy.rs -o target\smoke\accuracy_tests.exe
 .\target\smoke\accuracy_tests.exe
 ```
 
-### v0.4 LEL example
-
-```lisp
-(use "finance" (tax_total) (round_bps as round_alias))
-
-(fn total_with_tax ((amount i64) (rate_bps i64)) -> i64
-  (cap none)
-  (pre (and (>= amount 0) (and (>= rate_bps 0) (<= rate_bps 10000))))
-  (post (>= result amount))
-  (example (amount 1000) (rate_bps 825) => 1082)
-  (call tax_total amount rate_bps))
-```
+Build the Python backend and the 22-rule report:
 
 ```powershell
-.\target\debug\prism.exe catalog --lib-dir stdlib --compact
-.\target\debug\prism.exe check fixtures\v04\lel_ok.prism --lib-dir stdlib
-.\target\debug\prism.exe build fixtures\v04\lel_ok.prism -o target\smoke\lel_ok.rs --lib-dir stdlib
-rustc --edition 2021 --test -D warnings target\smoke\lel_ok.rs -o target\smoke\lel_ok_tests.exe
-.\target\smoke\lel_ok_tests.exe
+.\target\release\prism.exe build examples\accuracy.prism -o target\smoke\accuracy.py --target python --lib-dir stdlib
+.\target\release\prism.exe audit --trace examples\accuracy.prism --lib-dir stdlib --format markdown
 ```
 
-The generated Rust file contains `mod math`, `mod finance`, `mod visual` (as needed) and
-the main module, with library examples tested inside each module.
+Release binaries are attached to GitHub Releases. The local release bundle is produced
+under `dist/` (`prism-v09.exe`, `prism-mcp.exe`, `Prism-IR-v0.9.0-windows-x64.zip` with
+grammars, stdlib, docs and `SHA256SUMS.txt`).
 
 ## CLI
 
 | Command | Purpose |
 |---|---|
-| `prism check <file.prism> [--lib-dir <dir>]` | Validate a module and imports; prints `{"status":"ok","functions":N}` or error JSON (exit 1) |
-| `prism build <file.prism> -o <out.rs> [--lib-dir <dir>]` | Emit `<out.rs>` and `<out.rs>.manifest.json` (schema 1.1) |
-| `prism catalog --lib-dir <dir> [--compact]` | Print token-efficient exported library signatures for LLM prompts |
-| `prism emit-gbnf` | Print the static GBNF grammar including `lib`/`export`/`use`/`as` |
+| `prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact\|full]` | Validate syntax, types, contracts, capabilities, loops, imports, taint and path guards; prints `{"status":"ok",...}` or diagnostics JSON |
+| `prism build <file.prism> -o <out> [--target rust\|python] [--lib-dir <dir>]` | Emit safe Rust (default) or pure Python 3 + manifest schema `1.1` |
+| `prism explain <file.prism> [--lib-dir <dir>] [--format json\|markdown\|text]` | Deterministic capability/contract proof and 22-rule trace (`prism.explain/1`) |
+| `prism audit --trace <file.prism> [...]` | Audit alias with explicit `--trace`; same 22-rule report |
+| `prism map <file.prism> [--format html\|json\|mermaid]` | VibeMap call/function map |
+| `prism undo` | Atomically restore the most recent `.prism_backup/` snapshot |
+| `prism catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
+| `prism emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
 
-Exit codes: `0` success, `1` input program/library/source error, `2` CLI usage or
-output-write error. Diagnostics are one JSON object sorted by `(line, col, code)` with
-`code`, `node`, `line`, `col`, `message`, and `hint`.
+`prism-mcp.exe` exposes `prism_run`, `prism_inspect_map`, `prism_exec_tool` and helper
+tools over stdio JSON-RPC 2.0; see `docs/OPENCODE_MCP.md` for the OpenCode configuration
+and security model.
 
 ## Language at a Glance
 
-- Types: `u32`, `i64`, `f64`, `bool`, `str` (`&'static str` in Rust).
-- Top-level forms: `(lib <name> (export ...))`, `(use "<lib>" (fn) (fn as alias))`, `(fn ...)`.
-- Function clauses: one `(cap none|fs_read|fs_write)`, one or more `pre`, `post`, `example`.
-- Expressions: literals, identifiers, `let`, `if`, `ret`, arithmetic/comparisons, `and`/`or`/`not`,
-  `to-f64`, sandboxed `read-file`/`write-file`/`append-file`/`file-exists`, `call`, `loop_bounded`.
-- LEL security: `--lib-dir` is canonicalized; library names are simple identifiers;
-  `..`/path separators/escaping symlinks are rejected (`E_IMPORT`/`E_LIB_IO`); import cycles
-  are `E_CALL_CYCLE`; capability and loop-purity rules propagate across libraries.
-- Built-in `stdlib/`: `math.prism`, `finance.prism`, `visual.prism` (verified with examples).
+- **Types:** `u32`, `i64`, `f64`, `bool`, `str` (Rust `&'static str`).
+- **Top-level forms:** `(lib <name> (export ...))`, `(use "<lib>" (fn [as alias]))`, `(fn ...)`.
+- **Function clauses:** `(cap none|fs_read|fs_write)`, one or more `pre`, `post`, `example`.
+- **Expressions:** literals, identifiers, `let`, `if`, `ret`, arithmetic/comparisons,
+  `and`/`or`/`not`, `to-f64`, sandboxed `read-file`/`write-file`/`append-file`/`file-exists`,
+  `call`, `loop_bounded`.
+- **LEL security:** `--lib-dir` is canonicalized; imports reject `..`, path separators and
+  escaping symlinks (`E_IMPORT`/`E_LIB_IO`); import cycles are `E_CALL_CYCLE`.
+- **Built-in stdlib:** `stdlib/math.prism`, `stdlib/finance.prism`, `stdlib/visual.prism`.
 
-## Built-in stdlib
+## Evaluation Kit
 
-- `stdlib/math.prism`: `clamp_i64`, `min_i64`, `max_i64`, `abs_i64`, `ratio_scale`, `percent_i64`.
-- `stdlib/finance.prism`: `safe_rate_bps`, `bps_of`, `add_bps`, `round_div`, `round_bps`,
-  `tax_total` (imports `math`).
-- `stdlib/visual.prism`: `progress_pct`, `bar_units`, `bar_fill`, `bar_level`, `status_label`,
-  `bar_pattern`, `report_write` (sandboxed ASCII progress/report helpers, `cap fs_write`).
+`eval_kit/` is a self-contained benchmark and red-team kit:
 
-## Manifest
+- `terminal_bench_subset.jsonl` — 12 reproducible Terminal-Bench-style tasks.
+- `terminal_bench_subset_v25.jsonl` — extended **18-task** suite used for the v25 numbers above.
+- `run_lab_benchmark.py` — reference/LLM benchmark runner with Rust-vs-Python backend comparison.
+- `run_v25_eval.py` — Pass@1 + 1-step Compact Repair live evaluation runner.
+- `redteam_containment.jsonl` — 20 deterministic containment probes.
+- `redteam_arena.py` — two-role Red-Team Saboteur vs Auditor Judge arena (21 attacks / 63 attempts).
 
-`schema_version` is `"1.1"`, `compiler_version` is `"0.4.0"`; fields include
-`source_sha256`, `rust_sha256`, `libraries` (`name`, `file`, `sha256`), `functions`, and
-`test_count`. SHA-256 is implemented in-crate without external dependencies.
-
-## Models
-
-Public GGUF models for Prism-IR generation are available on Hugging Face:
-
-| Model | Main files | Status |
-|---|---|---|
-| [CamoDyr/Prism-Spectrum-Alpha-3B-GGUF](https://huggingface.co/CamoDyr/Prism-Spectrum-Alpha-3B-GGUF) | `prism-spectrum-alpha-3b-q8_0.gguf` (Q8_0, ~3.62 GB), `prism_v0.2.gbnf`, `prism-chat-template.jinja` | Qwen2.5-Coder-3B + Prism-IR v0.2 QLoRA adapter v12; narrow compiler-gated fallback for v0.2 |
-| [CamoDyr/Prism-Spectrum-Lambda-7B-GGUF](https://huggingface.co/CamoDyr/Prism-Spectrum-Lambda-7B-GGUF) | `Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf` plus standalone F16 GGUF-LoRA adapters `prism-qwen7b-v3-lora-f16.gguf` (v0.2) and `prism-qwen7b-v6.1-lora-f16.gguf` (experimental v0.4-lel), GBNF grammars, chat templates, launchers | v3 works inside the compiler + tests + repair loop; v6.1 is experimental and not release-quality |
-
-The models are narrow generators for Prism-IR modules, not general chat models. See each
-model card for quantisation notes, benchmarks, limitations, and `llama.cpp` launch commands.
+```powershell
+py -3.12 eval_kit\run_lab_benchmark.py --mode reference --tasks eval_kit\terminal_bench_subset_v25.jsonl --out-dir eval_kit\results
+py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
+```
 
 ## Repository Layout
 
-- `src\` — compiler modules (each `.rs` file at most 300 lines, zero external crates)
-- `stdlib\` — built-in Prism-IR libraries (`math`, `finance`, `visual`)
-- `tests\` — integration tests (compiler, diagnostics, CLI, v0.2 fs, v0.3, v0.4 LEL)
-- `examples\` — smoke examples; `fixtures\` — valid/invalid/v0.4 fixture suites
-- `docs\` — normative specs (`SPEC_v0.1.md`..`SPEC_v0.4.md`), guides (`SKILL.*.md`),
-  implementation plan (`IMPLEMENTATION_PLAN.md`), GBNF grammar, and chat template
-- `scripts\verify.ps1` — closed-loop verification harness
+- `src/` — compiler, codegen (Rust + Python), explain/map, backup/undo, MCP server; every
+  `.rs` file ≤ 300 lines, zero external crates
+- `tests/` — integration regression suite (146 tests, including Round 1–6 hardening)
+- `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.6.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
+  (`prism.gbnf`, `prism_think.gbnf`), reports
+- `audit/JUDGE_REPORT_V08.md` — full 6-round independent judge report and honest limitations
+- `eval_kit/` — benchmark, repair evaluation and red-team arena
+- `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
+- `scripts/verify.ps1` — closed-loop verification harness (22 checks)
 
 ## Verification
 
 ```powershell
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
 powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
-The harness checks formatting, clippy, tests, zero dependencies, 300-line budget, smoke
-build, generated Rust safety and `rustc --test`, v0.2 sandbox actions, v0.3 composition
-and diagnostics, v0.4 LEL build/run/catalog/diagnostics/stdlib, manifest 1.1 hashes, GBNF
-export, and documentation budgets.
+Expected: fmt/clippy clean, **146 passed**, **22 checks / 0 failed**.
+
+## Security
+
+See [`SECURITY.md`](SECURITY.md) for the threat model, Poka-Yoke guarantees, and the
+documented residual limitations (RT13 allowlist, D1 Rust hardlink read/exists, RT26
+`lib_dir` note). Never run `prism-mcp` as root/admin; keep `prism-tools.json` outside the
+sandbox and read-only for the workload user.
+
+## License
+
+Apache-2.0.

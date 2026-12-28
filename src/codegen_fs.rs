@@ -6,7 +6,8 @@
 
 use crate::ast::{Expr, ExprKind, Module};
 use crate::codegen_fs_runtime::{
-    APPEND_FILE, FILE_EXISTS, READ_FILE, SANDBOX_PATH, SANDBOX_ROOT, WRITE_FILE,
+    APPEND_FILE, ATOMIC_WRITE, FILE_EXISTS, FS_LIMITS, READ_FILE, SANDBOX_PATH, SANDBOX_ROOT,
+    WRITE_FILE,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,10 +41,24 @@ pub fn module_fs_usage(module: &Module) -> FsUsage {
 
 fn expr_usage(e: &Expr, u: &mut FsUsage) {
     match &e.kind {
-        ExprKind::ReadFile(_) => u.read = true,
-        ExprKind::FileExists(_) => u.exists = true,
-        ExprKind::WriteFile(..) => u.write = true,
-        ExprKind::AppendFile(..) => u.append = true,
+        ExprKind::ReadFile(x) | ExprKind::FileExists(x) => {
+            if matches!(e.kind, ExprKind::ReadFile(_)) {
+                u.read = true;
+            } else {
+                u.exists = true;
+            }
+            expr_usage(x, u);
+        }
+        ExprKind::WriteFile(a, b) => {
+            u.write = true;
+            expr_usage(a, u);
+            expr_usage(b, u);
+        }
+        ExprKind::AppendFile(a, b) => {
+            u.append = true;
+            expr_usage(a, u);
+            expr_usage(b, u);
+        }
         ExprKind::Let(bs, body) => {
             for b in bs {
                 expr_usage(&b.init, u);
@@ -83,9 +98,15 @@ pub fn generate_helpers(usage: FsUsage) -> String {
         return String::new();
     }
     let mut out = String::from("\n");
+    out.push_str(FS_LIMITS);
+    out.push('\n');
     out.push_str(SANDBOX_ROOT);
     out.push('\n');
     out.push_str(SANDBOX_PATH);
+    if usage.write || usage.append {
+        out.push('\n');
+        out.push_str(ATOMIC_WRITE);
+    }
     for (used, body) in [
         (usage.read, READ_FILE),
         (usage.write, WRITE_FILE),

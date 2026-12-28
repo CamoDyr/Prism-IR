@@ -1,4 +1,4 @@
-# Prism-IR v0.4 - Quick Reference (LEL libraries)
+# Prism-IR v0.4.1 - Quick Reference (LEL libraries)
 Prism-IR is an S-expression language compiled to safe Rust (`#![forbid(unsafe_code)]`).
 
 ## Top-level forms
@@ -16,6 +16,7 @@ Prism-IR is an S-expression language compiled to safe Rust (`#![forbid(unsafe_co
 ## Expressions
 - Literals, identifiers, `(let ((x T e) ...) body)`, `(if c t e)`, `(ret e)`.
 - Arithmetic `+ - * /`; compare `== != < <= > >=`; `(and a b)`, `(or a b)` (binary), `(not a)`; `(to-f64 e)`.
+- Integer `+ - * /` are checked (overflow/div-by-zero panic `Prism-IR ... failure`); `f64` stays IEEE.
 - Filesystem under `./sandbox`: `(read-file p)`, `(file-exists p)`, `(write-file p c)`, `(append-file p c)`.
 - Bounded loops:
   `(loop_bounded ((i u32|i64) start end) ((acc T) init) (max_steps N) step)`
@@ -52,4 +53,4 @@ prism emit-gbnf
   `math: clamp_i64(i64,i64,i64)->i64[none], ...`.
 - Exit codes: 0 ok, 1 source/compile/lib error, 2 usage/output error.
 - Errors: `{"status":"error","errors":[{"code","node","line","col","message","hint"}]}` sorted by `(line,col,code)`.
-- Manifest `schema_version "1.1"`, compiler `0.4.0`, `libraries` with SHA-256; generated Rust safe.
+- Manifest `schema_version "1.1"`, compiler `0.4.1`, `libraries` with SHA-256; generated Rust safe.

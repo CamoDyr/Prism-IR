@@ -2,35 +2,94 @@
 
 pub mod ast;
 pub mod ast_impl;
+pub mod backup;
 pub mod calls;
 pub mod catalog;
+pub mod cli_support;
+mod codegen_arith;
 pub mod codegen_fs;
 mod codegen_fs_runtime;
 pub mod codegen_program;
+mod codegen_py_runtime;
+mod codegen_python;
+mod codegen_python_util;
+mod codegen_runtime;
 pub mod codegen_rust;
+mod codegen_test_order;
 pub mod diagnostics;
+pub mod exec_config;
+pub mod exec_guard;
+pub mod exec_run;
+pub mod explain;
+pub mod explain_cli;
+mod explain_render;
+pub mod fs_identity;
 pub mod gbnf;
 pub mod lel;
 pub mod lexer;
 pub mod literals;
 pub mod loop_check;
+pub mod mcp_exec;
+pub mod mcp_exec_tool;
+pub mod mcp_json;
+mod mcp_json_ser;
+pub mod mcp_map_tool;
+pub mod mcp_run_exec;
+pub mod mcp_schema;
+pub mod mcp_server;
+pub mod mcp_tools;
 pub mod parser;
+mod proof;
+mod rules;
+pub mod sandbox_guard;
 pub mod security;
 pub mod sha256;
+mod taint;
 pub mod types;
+pub mod vibemap;
+pub mod vibemap_cli;
+mod vibemap_html;
+mod vibemap_js;
+mod vibemap_render;
 
 mod lel_check;
 mod lel_loader;
 mod lel_path;
 mod lel_rewrite;
+mod lib_hints;
+mod lib_index;
 mod manifest;
 
 use std::path::Path;
 
 use ast::Module;
-use diagnostics::Diagnostic;
+use diagnostics::{DiagMode, Diagnostic};
 
-pub const COMPILER_VERSION: &str = "0.4.0";
+pub const COMPILER_VERSION: &str = "0.4.1";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Backend {
+    #[default]
+    Rust,
+    Python,
+}
+
+impl Backend {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "rust" => Some(Backend::Rust),
+            "python" => Some(Backend::Python),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Backend::Rust => "rust",
+            Backend::Python => "python",
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Compiled {
@@ -52,18 +111,44 @@ fn internal_diag(msg: String) -> Vec<Diagnostic> {
 }
 
 pub fn compile_source(src: &str) -> Result<Compiled, Vec<Diagnostic>> {
-    compile_with_options(src, None)
+    compile_with_options(src, None, DiagMode::Full, Backend::Rust)
 }
 
 pub fn compile_source_with_lib_dir(src: &str, lib_dir: &Path) -> Result<Compiled, Vec<Diagnostic>> {
-    compile_with_options(src, Some(lib_dir))
+    compile_with_options(src, Some(lib_dir), DiagMode::Full, Backend::Rust)
 }
 
-fn compile_with_options(src: &str, lib_dir: Option<&Path>) -> Result<Compiled, Vec<Diagnostic>> {
+/// Compile with an optional library directory and an explicit diagnostic hint style.
+pub fn compile_source_with_mode(
+    src: &str,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+) -> Result<Compiled, Vec<Diagnostic>> {
+    compile_with_options(src, lib_dir, mode, Backend::Rust)
+}
+
+/// Compile with an explicit target backend (`rust` default or `python`).
+pub fn compile_source_with_target(
+    src: &str,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+    target: Backend,
+) -> Result<Compiled, Vec<Diagnostic>> {
+    compile_with_options(src, lib_dir, mode, target)
+}
+
+fn compile_with_options(
+    src: &str,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+    target: Backend,
+) -> Result<Compiled, Vec<Diagnostic>> {
     let lib_dir = lib_dir.map(|p| p.to_path_buf());
     std::thread::scope(|scope| {
         let builder = std::thread::Builder::new().stack_size(16 * 1024 * 1024);
-        match builder.spawn_scoped(scope, || compile_inner(src, lib_dir.as_deref())) {
+        match builder.spawn_scoped(scope, || {
+            compile_inner(src, lib_dir.as_deref(), mode, target)
+        }) {
             Ok(handle) => match handle.join() {
                 Ok(result) => result,
                 Err(_) => Err(internal_diag(
@@ -78,7 +163,12 @@ fn compile_with_options(src: &str, lib_dir: Option<&Path>) -> Result<Compiled, V
     })
 }
 
-fn compile_inner(src: &str, lib_dir: Option<&Path>) -> Result<Compiled, Vec<Diagnostic>> {
+fn compile_inner(
+    src: &str,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+    target: Backend,
+) -> Result<Compiled, Vec<Diagnostic>> {
     let lexed = lexer::lex(src);
     if !lexed.errors.is_empty() {
         let mut errs = lexed.errors;
@@ -90,12 +180,15 @@ fn compile_inner(src: &str, lib_dir: Option<&Path>) -> Result<Compiled, Vec<Diag
         diagnostics::sort_diagnostics(&mut diags);
         return Err(diags);
     }
-    let mut program = lel::load_program(module, lib_dir)?;
+    let mut program = lel::load_program(module, lib_dir, mode)?;
     lel_rewrite::rewrite_import_calls(&mut program.main);
     for lib in &mut program.libs {
         lel_rewrite::rewrite_import_calls(&mut lib.module);
     }
-    let rust = codegen_program::generate_program(&program);
+    let rust = match target {
+        Backend::Rust => codegen_program::generate_program(&program),
+        Backend::Python => codegen_python::generate_program(&program),
+    };
     let manifest = manifest::build_manifest(src, &rust, &program.main, &program.libs);
     let functions = program.main.functions.len();
     let mut test_count = program
@@ -128,6 +221,15 @@ pub fn check_source_with_lib_dir(src: &str, lib_dir: &Path) -> Result<usize, Vec
     compile_source_with_lib_dir(src, lib_dir).map(|c| c.functions)
 }
 
+/// Check with an optional library directory and an explicit diagnostic hint style.
+pub fn check_source_with_mode(
+    src: &str,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+) -> Result<usize, Vec<Diagnostic>> {
+    compile_source_with_mode(src, lib_dir, mode).map(|c| c.functions)
+}
+
 pub fn build_manifest(source: &str, rust: &str, module: &Module) -> String {
     manifest::build_manifest(source, rust, module, &[])
 }
@@ -151,7 +253,7 @@ mod tests {
         assert_eq!(c.test_count, 2);
         assert!(c.rust.starts_with("#![forbid(unsafe_code)]\n"));
         assert!(c.manifest.contains("\"schema_version\":\"1.1\""));
-        assert!(c.manifest.contains("\"compiler_version\":\"0.4.0\""));
+        assert!(c.manifest.contains("\"compiler_version\":\"0.4.1\""));
         assert!(c
             .manifest
             .contains("\"params\":[\"hits:u32\",\"total:u32\"]"));

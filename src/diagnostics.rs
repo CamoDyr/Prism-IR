@@ -1,5 +1,27 @@
 //! Machine-readable diagnostics and JSON emission (no external crates).
 
+/// Hint style. `Full` is for humans/MCP; `Compact` keeps LLM repair prompts small.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum DiagMode {
+    #[default]
+    Full,
+    Compact,
+}
+
+impl DiagMode {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "full" => Some(DiagMode::Full),
+            "compact" => Some(DiagMode::Compact),
+            _ => None,
+        }
+    }
+
+    pub fn is_compact(self) -> bool {
+        matches!(self, DiagMode::Compact)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub code: String,

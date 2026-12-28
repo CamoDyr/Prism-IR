@@ -1,0 +1,76 @@
+//! MCP tools/list schemas for the std-only Prism MCP server.
+
+use crate::mcp_json::{arr, b, obj, s, Json};
+
+fn schema_obj(props: Vec<(&str, Json)>, required: Vec<&str>) -> Json {
+    obj(vec![
+        ("type", s("object")),
+        ("properties", obj(props)),
+        ("required", arr(required.into_iter().map(s).collect())),
+        ("additionalProperties", b(false)),
+    ])
+}
+
+fn run_tool() -> Json {
+    obj(vec![
+        ("name", s("prism_run")),
+        ("description", s("Run Prism-IR check -> explain -> compile -> sandboxed tests. Default target is fast python; errors return compact diagnostics with COMPACT_RULES.")),
+        (
+            "inputSchema",
+            schema_obj(
+                vec![
+                    ("code", obj(vec![("type", s("string")), ("description", s("Prism-IR S-expression module source."))])),
+                    ("target", obj(vec![("type", s("string")), ("enum", arr(vec![s("python"), s("rust")])), ("default", s("python"))])),
+                    ("lib_dir", obj(vec![("type", s("string")), ("default", s("stdlib"))])),
+                ],
+                vec!["code"],
+            ),
+        ),
+    ])
+}
+
+fn map_tool() -> Json {
+    obj(vec![
+        ("name", s("prism_inspect_map")),
+        ("description", s("Inspect Prism-IR call/dependency map, capabilities, contracts and fuel limits as mermaid, json or html.")),
+        (
+            "inputSchema",
+            schema_obj(
+                vec![
+                    ("code", obj(vec![("type", s("string")), ("description", s("Prism-IR S-expression module source."))])),
+                    ("format", obj(vec![("type", s("string")), ("enum", arr(vec![s("mermaid"), s("json"), s("html")])), ("default", s("mermaid"))])),
+                ],
+                vec!["code"],
+            ),
+        ),
+    ])
+}
+
+fn exec_tool() -> Json {
+    obj(vec![
+        ("name", s("prism_exec_tool")),
+        ("description", s("Run an explicitly whitelisted external CLI tool (e.g. cargo/git/python) inside the verified sandbox. Safe-by-Default: disabled unless prism-mcp was started with --tools-config prism-tools.json outside the sandbox. Rejects shell metacharacters, '..', absolute paths and stop-listed binaries.")),
+        (
+            "inputSchema",
+            schema_obj(
+                vec![
+                    ("tool", obj(vec![("type", s("string")), ("description", s("Tool name from prism-tools.json."))])),
+                    (
+                        "args",
+                        obj(vec![
+                            ("type", s("array")),
+                            ("items", obj(vec![("type", s("string"))])),
+                            ("default", arr(vec![])),
+                            ("description", s("Argument vector passed directly to Command::new without a shell.")),
+                        ]),
+                    ),
+                ],
+                vec!["tool"],
+            ),
+        ),
+    ])
+}
+
+pub fn tools_schema() -> Json {
+    arr(vec![run_tool(), map_tool(), exec_tool()])
+}

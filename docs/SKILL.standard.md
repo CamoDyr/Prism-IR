@@ -1,10 +1,10 @@
-# Prism-IR v0.4 - Standard Guide (LEL libraries)
+# Prism-IR v0.4.1 - Standard Guide (LEL libraries)
 
 Prism-IR is a deterministic S-expression intermediate language compiled to safe Rust
 (`#![forbid(unsafe_code)]`). The compiler validates contracts, emits Rust tests from
 `example` clauses, supports bounded loops and intra-module calls, and adds the Library
 Embedding Layer (LEL): explicit `(lib ...)`/`(use ...)` imports resolved from `--lib-dir`.
-Normative contracts: `docs\SPEC_v0.1.md` through `docs\SPEC_v0.4.md`; this is the working guide.
+Normative contracts: `docs\SPEC_v0.1.md` through `docs\SPEC_v0.4.1.md`; this is the working guide.
 
 ## 1. Module Structure
 
@@ -121,7 +121,7 @@ order, asserts preconditions, evaluates the body in an immediately invoked closu
 `result`, asserts postconditions, and returns `result`. Local calls emit `callee(args...)`;
 imported alias calls emit `crate::<lib>::<name>(args...)`. Each imported library is emitted
 as `mod <lib> { ... }` with its own `#[cfg(test)] mod tests`; outputs remain free of
-`unsafe`, `std::process`, and `std::net`. Filesystem helpers (`std::fs`, `std::io`,
+`unsafe`, `std::process`, and `std::net`. Integer `+ - * /` emit `checked_*` + `.expect` (overflow/div-by-zero panic deterministically); `f64` is IEEE. Filesystem helpers (`std::fs`, `std::io`,
 `std::path`, `Box::leak`) are injected once at crate root only when any module uses I/O;
 library modules call them via `crate::prism_*`.
 
@@ -152,7 +152,7 @@ E_UNKNOWN_FN E_CALL_ARITY E_CALL_IN_CONTRACT E_RECURSION E_CALL_CYCLE E_LOOP_BOU
 E_LOOP_BODY E_LOOP_IN_CONTRACT E_IMPORT E_LIB_IO E_PRE_MISSING E_POST_MISSING
 E_EXAMPLE_MISSING E_EXAMPLE E_IO E_USAGE E_INTERNAL`.
 
-Manifest fields (schema `"1.1"`, compiler `"0.4.0"`): `source_sha256`, `rust_sha256`,
+Manifest fields (schema `"1.1"`, compiler `"0.4.1"`): `source_sha256`, `rust_sha256`,
 `libraries` (`name`, `file`, `sha256` for every loaded library, sorted by name),
 `functions` (main module: name, params `"name:type"`, return_type, capability,
 pre/post/example counts), and `test_count` (main + library examples). SHA-256 lives in

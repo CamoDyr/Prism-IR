@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use crate::ast::Module;
-use crate::diagnostics::{sort_diagnostics, Diagnostic};
+use crate::diagnostics::{sort_diagnostics, DiagMode, Diagnostic};
 
 use super::lel_check::check_program;
 use super::lel_loader::Loader;
@@ -51,7 +51,11 @@ fn finish_err(mut diags: Vec<Diagnostic>) -> Result<Program, Vec<Diagnostic>> {
     Err(diags)
 }
 
-pub fn load_program(mut main: Module, lib_dir: Option<&Path>) -> Result<Program, Vec<Diagnostic>> {
+pub fn load_program(
+    mut main: Module,
+    lib_dir: Option<&Path>,
+    mode: DiagMode,
+) -> Result<Program, Vec<Diagnostic>> {
     let dir = if let Some(d) = lib_dir {
         match canonical_lib_dir(d) {
             Ok(p) => Some(p),
@@ -76,7 +80,7 @@ pub fn load_program(mut main: Module, lib_dir: Option<&Path>) -> Result<Program,
     if !pre.is_empty() {
         return finish_err(pre);
     }
-    let mut loader = Loader::new(dir);
+    let mut loader = Loader::new(dir, mode);
     let mut main_diags = Vec::new();
     loader.resolve_uses(&mut main, &mut main_diags);
     loader.diags.append(&mut main_diags);
@@ -84,9 +88,10 @@ pub fn load_program(mut main: Module, lib_dir: Option<&Path>) -> Result<Program,
         return finish_err(loader.diags);
     }
     let mut libs = loader.libs;
+    let index = loader.index;
     libs.sort_by(|a, b| a.name.cmp(&b.name));
     let mut program = Program { main, libs };
-    if let Err(d) = check_program(&mut program) {
+    if let Err(d) = check_program(&mut program, Some(&index), mode) {
         return finish_err(d);
     }
     Ok(program)

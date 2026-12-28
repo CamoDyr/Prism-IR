@@ -4,8 +4,9 @@ use std::collections::HashMap;
 
 use crate::ast::*;
 use crate::calls::{self, FnSig};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{DiagMode, Diagnostic};
 use crate::lel::Program;
+use crate::lib_index::LibIndex;
 use crate::loop_check::contains_loop;
 use crate::security;
 use crate::types;
@@ -40,7 +41,11 @@ fn build_imports(
     (sigs, callees)
 }
 
-pub(crate) fn check_program(program: &mut Program) -> Result<(), Vec<Diagnostic>> {
+pub(crate) fn check_program(
+    program: &mut Program,
+    index: Option<&LibIndex>,
+    mode: DiagMode,
+) -> Result<(), Vec<Diagnostic>> {
     let mut diags: Vec<Diagnostic> = Vec::new();
     for l in &program.libs {
         diags.extend(security::check(&l.module));
@@ -160,7 +165,7 @@ pub(crate) fn check_program(program: &mut Program) -> Result<(), Vec<Diagnostic>
         }
         let (call_diags, type_diags) = if mi == 0 {
             let cd = calls::check_with_imports(&program.main, &import_sigs[mi], &import_loops[mi]);
-            let td = types::check_with_sigs(&mut program.main, &combined);
+            let td = types::check_with_sigs_index(&mut program.main, &combined, index, mode);
             (cd, td)
         } else {
             let idx = mi - 1;
@@ -169,7 +174,8 @@ pub(crate) fn check_program(program: &mut Program) -> Result<(), Vec<Diagnostic>
                 &import_sigs[mi],
                 &import_loops[mi],
             );
-            let td = types::check_with_sigs(&mut program.libs[idx].module, &combined);
+            let td =
+                types::check_with_sigs_index(&mut program.libs[idx].module, &combined, index, mode);
             (cd, td)
         };
         all_diags.extend(call_diags);
@@ -177,6 +183,10 @@ pub(crate) fn check_program(program: &mut Program) -> Result<(), Vec<Diagnostic>
     }
     if !all_diags.is_empty() {
         return Err(all_diags);
+    }
+    let taint_diags = crate::taint::check(program);
+    if !taint_diags.is_empty() {
+        return Err(taint_diags);
     }
     Ok(())
 }

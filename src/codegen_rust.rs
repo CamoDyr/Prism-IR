@@ -2,6 +2,7 @@
 
 use crate::ast::*;
 use crate::codegen_fs;
+use crate::codegen_runtime::RUNTIME_LIMITS;
 use crate::literals::{escape_rust_string, render_literal};
 
 fn ind(level: usize) -> String {
@@ -10,9 +11,10 @@ fn ind(level: usize) -> String {
 
 pub fn generate(module: &Module) -> String {
     let mut out = String::from(
-        "#![forbid(unsafe_code)]\n#![allow(unused_variables, non_snake_case, unused_comparisons, unreachable_code, dead_code)]\n",
+        "#![forbid(unsafe_code)]\n#![allow(unused_variables, non_snake_case, unused_comparisons, unreachable_code, dead_code, unused_parens)]\n",
     );
     let usage = codegen_fs::module_fs_usage(module);
+    out.push_str(RUNTIME_LIMITS);
     if usage.any() {
         out.push_str(&codegen_fs::generate_helpers(usage));
     }
@@ -21,9 +23,14 @@ pub fn generate(module: &Module) -> String {
         emit_fn(f, &mut out);
     }
     out.push_str("\n#[cfg(test)]\nmod tests {\n    use super::*;\n");
-    for f in &module.functions {
+    out.push_str(crate::codegen_test_order::TEST_ORDER_RUNTIME);
+    for (index, (func_index, key)) in
+        crate::codegen_test_order::ordered_test_keys(&module.functions)
+            .into_iter()
+            .enumerate()
+    {
         out.push('\n');
-        emit_tests(f, &mut out);
+        emit_tests(&module.functions[func_index], &key, index, &mut out);
     }
     out.push_str("}\n");
     out
@@ -46,14 +53,21 @@ fn emit_branch(e: &Expr, level: usize) -> String {
 
 /// Emit an expression in an outer position (block tail, condition, initializer, return).
 /// Binary/unary/cast expressions drop their outermost parentheses here; operands keep them.
-fn emit_outer(e: &Expr, level: usize) -> String {
+pub(crate) fn emit_outer(e: &Expr, level: usize) -> String {
     match &e.kind {
-        ExprKind::Binary(op, l, r) => format!(
-            "{} {} {}",
-            emit_operand(l, level),
-            op.symbol(),
-            emit_operand(r, level)
-        ),
+        ExprKind::Binary(op, l, r) => {
+            if op.is_arith() {
+                if let Some(checked) = crate::codegen_arith::emit_arith(*op, l, r, level) {
+                    return checked;
+                }
+            }
+            format!(
+                "{} {} {}",
+                emit_operand(l, level),
+                op.symbol(),
+                emit_operand(r, level)
+            )
+        }
         ExprKind::Not(inner) => format!("!{}", emit_operand(inner, level)),
         ExprKind::ToF64(inner) => format!("{} as f64", emit_operand(inner, level)),
         _ => emit_expr(e, level),
@@ -61,10 +75,17 @@ fn emit_outer(e: &Expr, level: usize) -> String {
 }
 
 /// Emit an operand, keeping precedence parentheses for nested operator and block forms.
-fn emit_operand(e: &Expr, level: usize) -> String {
+pub(crate) fn emit_operand(e: &Expr, level: usize) -> String {
     match &e.kind {
-        ExprKind::Lit(_)
-        | ExprKind::Ident(_)
+        ExprKind::Lit(_) => {
+            let rendered = emit_expr(e, level);
+            if rendered.starts_with('-') {
+                format!("({})", rendered)
+            } else {
+                rendered
+            }
+        }
+        ExprKind::Ident(_)
         | ExprKind::ReadFile(_)
         | ExprKind::WriteFile(..)
         | ExprKind::AppendFile(..)
@@ -95,15 +116,11 @@ fn emit_expr(e: &Expr, level: usize) -> String {
             emit_outer(path, level),
             emit_outer(content, level)
         ),
-        ExprKind::Call(c) => format!(
-            "{}({})",
-            c.name,
-            c.args
-                .iter()
-                .map(|a| emit_outer(a, level))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+        ExprKind::Call(c) => {
+            let mut args: Vec<String> = c.args.iter().map(|a| emit_outer(a, level)).collect();
+            args.push("fuel".to_string());
+            format!("{}({})", c.name, args.join(", "))
+        }
         ExprKind::Loop(l) => emit_loop(l, level),
         ExprKind::Ret(inner) => format!("{{ return {}; }}", emit_outer(inner, level)),
         ExprKind::Not(_) | ExprKind::ToF64(_) | ExprKind::Binary(..) => {
@@ -156,7 +173,7 @@ fn emit_loop(l: &LoopExpr, level: usize) -> String {
     let init = emit_outer(&l.init, level + 1);
     let step = emit_outer(&l.step, level + 2);
     format!(
-        "{{\n{inner}let {start_tmp}: {idx_ty} = {start};\n{inner}let {end_tmp}: {idx_ty} = {end};\n{inner}let mut {acc}: {acc_ty} = {init};\n{inner}let {span_tmp}: i128 = ({end_tmp} as i128).checked_sub({start_tmp} as i128).unwrap_or(0);\n{inner}assert!({span_tmp} <= {max_steps}i128, \"Loop bound exceeded\");\n{inner}for {index} in {start_tmp}..{end_tmp} {{\n{inner2}{acc} = {step};\n{inner}}}\n{inner}{acc}\n{close}}}",
+        "{{\n{inner}crate::prism_fuel_charge(fuel, \"loop_bounded entry\");\n{inner}let {start_tmp}: {idx_ty} = {start};\n{inner}let {end_tmp}: {idx_ty} = {end};\n{inner}let mut {acc}: {acc_ty} = {init};\n{inner}let {span_tmp}: i128 = ({end_tmp} as i128).checked_sub({start_tmp} as i128).unwrap_or(0);\n{inner}assert!({span_tmp} <= {max_steps}i128, \"Loop bound exceeded\");\n{inner}for {index} in {start_tmp}..{end_tmp} {{\n{inner2}crate::prism_fuel_charge(fuel, \"loop_bounded iteration\");\n{inner2}{acc} = {step};\n{inner}}}\n{inner}{acc}\n{close}}}",
         acc = l.acc,
         index = l.index,
         max_steps = l.max_steps,
@@ -164,11 +181,22 @@ fn emit_loop(l: &LoopExpr, level: usize) -> String {
 }
 
 pub(crate) fn emit_fn(f: &Func, out: &mut String) {
+    let params = params_sig(f);
+    let sig = if params.is_empty() {
+        "fuel: &mut u64".to_string()
+    } else {
+        format!("{}, fuel: &mut u64", params)
+    };
     out.push_str(&format!(
         "pub fn {}({}) -> {} {{\n",
         f.name,
-        params_sig(f),
+        sig,
         f.ret.rust_type()
+    ));
+    out.push_str("    let _prism_call_depth = crate::PrismCallGuard::enter();\n");
+    out.push_str(&format!(
+        "    crate::prism_fuel_charge(fuel, \"fn {}\");\n",
+        escape_rust_string(&f.name)
     ));
     for c in &f.pres {
         let cond = emit_outer(&c.expr, 1);
@@ -207,10 +235,10 @@ pub(crate) fn emit_fn(f: &Func, out: &mut String) {
     out.push_str("    result\n}\n");
 }
 
-pub(crate) fn emit_tests(f: &Func, out: &mut String) {
+pub(crate) fn emit_tests(f: &Func, test_key: &str, order: usize, out: &mut String) {
     out.push_str(&format!(
-        "    #[test]\n    fn test_{}_examples() {{\n",
-        f.name
+        "    #[test]\n    fn test_{}_examples() {{\n        let _prism_test_order = prism_test_order({});\n",
+        test_key, order
     ));
     for (i, ex) in f.examples.iter().enumerate() {
         let args: Vec<String> = ex
@@ -219,18 +247,22 @@ pub(crate) fn emit_tests(f: &Func, out: &mut String) {
             .zip(f.params.iter())
             .map(|((_, lit), param)| render_literal(lit, param.ty))
             .collect();
-        let call = format!("{}({})", f.name, args.join(", "));
+        let mut call = format!("{}({}", f.name, args.join(", "));
+        if !args.is_empty() {
+            call.push_str(", ");
+        }
+        call.push_str("&mut fuel)");
         let expected = render_literal(&ex.expected, f.ret);
         if f.ret == Type::F64 {
             out.push_str(&format!(
-                "        assert!(({} - {}).abs() < 1e-9, \"example {}\");\n",
+                "        {{\n            let mut fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert!(({} - {}).abs() < 1e-9, \"example {}\");\n        }}\n",
                 call,
                 expected,
                 i + 1
             ));
         } else {
             out.push_str(&format!(
-                "        assert_eq!({}, {}, \"example {}\");\n",
+                "        {{\n            let mut fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert_eq!({}, {}, \"example {}\");\n        }}\n",
                 call,
                 expected,
                 i + 1
@@ -258,7 +290,7 @@ mod tests {
         assert!(rust.contains("assert!(x > 0u32, \"Precondition failed: (> x 0)\")"));
         assert!(rust.contains("assert!(result >= 1u32, \"Postcondition failed: (>= result 1)\")"));
         assert!(rust.contains("(|| -> u32 { return x; })()"));
-        assert!(rust.contains("assert_eq!(f(1u32), 1u32, \"example 1\")"));
+        assert!(rust.contains("f(1u32, &mut fuel), 1u32, \"example 1\""));
         assert!(!rust.contains("unsafe {"));
     }
 }

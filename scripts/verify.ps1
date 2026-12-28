@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Prism-IR verification harness. Exits 0 only when every check passes.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
@@ -149,6 +149,18 @@ if (Test-Path -LiteralPath $prismExe) {
                 Write-Fail 'generated rust safety' "first='$firstLine' hits=$($hits -join ',')"
             }
 
+            # 9b. Checked integer arithmetic: build an integer fixture and inspect generated Rust.
+            $arithRs = Join-Path $smokeDir 'arithmetic.rs'
+            $arithBuild = Invoke-Native $prismExe @('build', 'fixtures\valid\arithmetic.prism', '-o', 'target\smoke\arithmetic.rs')
+            if ($arithBuild.Code -ne 0 -or -not (Test-Path -LiteralPath $arithRs)) {
+                Write-Fail 'checked arithmetic' "build exit $($arithBuild.Code): $($arithBuild.Output)"
+            } else {
+                $arithText = [System.IO.File]::ReadAllText($arithRs)
+                $arithOk = ($arithText -match 'checked_add\(') -and ($arithText -match 'Prism-IR add failure') -and ($arithText -notmatch '= a \+ b')
+                if ($arithOk) { Write-Pass 'checked arithmetic' 'integer ops emit checked_* with deterministic failure message' }
+                else { Write-Fail 'checked arithmetic' 'generated Rust is missing checked integer arithmetic' }
+            }
+
             if (-not (Test-Path -LiteralPath $outManifest)) {
                 Write-Fail 'build manifest' 'manifest file missing'
             } else {
@@ -156,7 +168,7 @@ if (Test-Path -LiteralPath $prismExe) {
                     $man = [System.IO.File]::ReadAllText($outManifest) | ConvertFrom-Json
                     $srcHash = (Get-FileHash -LiteralPath (Join-Path $root 'examples\accuracy.prism') -Algorithm SHA256).Hash.ToLower()
                     $rustHash = (Get-FileHash -LiteralPath $outRs -Algorithm SHA256).Hash.ToLower()
-                    $ok = ($man.schema_version -eq '1.1') -and ($man.compiler_version -eq '0.4.0') -and
+                    $ok = ($man.schema_version -eq '1.1') -and ($man.compiler_version -eq '0.4.1') -and
                           ($man.source_sha256 -eq $srcHash) -and ($man.rust_sha256 -eq $rustHash) -and
                           (@($man.functions).Count -ge 1) -and (Test-PositiveInt $man.test_count) -and
                           (@($man.libraries).Count -eq 0)
@@ -317,7 +329,7 @@ if (Test-Path -LiteralPath $prismExe) {
             else {
                 try {
                     $man = [System.IO.File]::ReadAllText($lelMan) | ConvertFrom-Json
-                    if ($man.schema_version -ne '1.1' -or $man.compiler_version -ne '0.4.0') { $lelBad += 'manifest version mismatch' }
+                    if ($man.schema_version -ne '1.1' -or $man.compiler_version -ne '0.4.1') { $lelBad += 'manifest version mismatch' }
                     $libNames = @($man.libraries | ForEach-Object { $_.name })
                     foreach ($n in @('math', 'finance', 'visual')) {
                         if ($libNames -notcontains $n) { $lelBad += "manifest missing library $n" }

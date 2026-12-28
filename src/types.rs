@@ -27,14 +27,29 @@ pub fn check(module: &mut Module) -> Vec<Diagnostic> {
 }
 
 pub fn check_with_sigs(module: &mut Module, sigs: &HashMap<String, FnSig>) -> Vec<Diagnostic> {
+    check_with_sigs_index(module, sigs, None, crate::diagnostics::DiagMode::Full)
+}
+
+pub(crate) fn check_with_sigs_index(
+    module: &mut Module,
+    sigs: &HashMap<String, FnSig>,
+    index: Option<&crate::lib_index::LibIndex>,
+    mode: crate::diagnostics::DiagMode,
+) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for func in &mut module.functions {
-        check_func(func, sigs, &mut diags);
+        check_func(func, sigs, index, mode, &mut diags);
     }
     diags
 }
 
-fn check_func(func: &mut Func, sigs: &HashMap<String, FnSig>, diags: &mut Vec<Diagnostic>) {
+fn check_func(
+    func: &mut Func,
+    sigs: &HashMap<String, FnSig>,
+    index: Option<&crate::lib_index::LibIndex>,
+    mode: crate::diagnostics::DiagMode,
+    diags: &mut Vec<Diagnostic>,
+) {
     let ret = func.ret;
     let params_types: HashMap<String, Type> =
         func.params.iter().map(|p| (p.name.clone(), p.ty)).collect();
@@ -45,6 +60,8 @@ fn check_func(func: &mut Func, sigs: &HashMap<String, FnSig>, diags: &mut Vec<Di
         ret,
         sigs,
         in_contract: true,
+        index,
+        mode,
     };
     for c in &mut func.pres {
         check_contract(
@@ -78,6 +95,8 @@ fn check_func(func: &mut Func, sigs: &HashMap<String, FnSig>, diags: &mut Vec<Di
         ret,
         sigs,
         in_contract: false,
+        index,
+        mode,
     };
     let before = diags.len();
     let ty = type_expr::check_expr(

@@ -85,8 +85,8 @@ fn v03_valid_fixtures_compile_and_generated_tests_pass() {
     )
     .unwrap();
     let c = prism::compile_source(&src).unwrap();
-    assert!(c.rust.contains("square(sum_to(n))"));
-    assert!(c.rust.contains("inc(i)"));
+    assert!(c.rust.contains("square(sum_to(n, fuel), fuel)"));
+    assert!(c.rust.contains("inc(i, fuel)"));
     assert!(c.rust.contains("checked_sub"));
     assert!(c.rust.contains("\"Loop bound exceeded\""));
     assert!(c.rust.contains("for i in __prism_start_"));
@@ -152,8 +152,8 @@ fn v03_small_programs_execute_and_are_deterministic() {
     let second = prism::compile_source(src).unwrap();
     assert_eq!(first.rust, second.rust);
     assert_eq!(first.manifest, second.manifest);
-    assert!(first.rust.contains("zero()"));
-    assert!(first.rust.contains("id64(2i64)"));
+    assert!(first.rust.contains("zero(fuel)"));
+    assert!(first.rust.contains("id64(2i64, fuel)"));
 }
 
 #[test]

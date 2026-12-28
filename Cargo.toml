@@ -1,9 +1,16 @@
-[package]
+﻿[package]
 name = "prism"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
-description = "Prism-IR v0.4 compiler: deterministic S-expression IR to safe Rust with LEL libraries, calls and bounded loops"
+description = "Prism-IR v0.4.1 compiler: deterministic S-expression IR to safe Rust with LEL libraries, calls and bounded loops"
 license = "Apache-2.0"
 
-[dependencies]
+[[bin]]
+name = "prism"
+path = "src/main.rs"
 
+[[bin]]
+name = "prism-mcp"
+path = "src/bin/prism_mcp.rs"
+
+[dependencies]

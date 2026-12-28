@@ -69,7 +69,7 @@ fn v04_lel_builds_runs_and_manifest_hashes_libraries() {
     assert!(c.rust.contains("crate::finance::tax_total("));
     assert!(c.rust.contains("crate::math::percent_i64("));
     assert!(c.manifest.contains("\"schema_version\":\"1.1\""));
-    assert!(c.manifest.contains("\"compiler_version\":\"0.4.0\""));
+    assert!(c.manifest.contains("\"compiler_version\":\"0.4.1\""));
     for name in ["math.prism", "finance.prism", "visual.prism"] {
         let bytes = fs::read(stdlib.join(name)).unwrap();
         let hash = prism::sha256::sha256_hex(&bytes);
@@ -156,7 +156,7 @@ fn v04_private_helper_and_alias_calls_work() {
     let libs = root().join("fixtures/v04/libs");
     let src = "(use \"privlib\" (public_fn as pubf))\n(fn f ((x u32)) -> u32 (cap none) (pre true) (post true) (example (x 1) => 1) (call pubf x))";
     let c = prism::compile_source_with_lib_dir(src, &libs).expect("private helper call ok");
-    assert!(c.rust.contains("crate::privlib::public_fn(x)"));
+    assert!(c.rust.contains("crate::privlib::public_fn(x, fuel)"));
     compile_and_run("it_v04_privlib", &c);
 }
 

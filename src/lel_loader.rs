@@ -4,9 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use crate::ast::{ImportBinding, Module};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{DiagMode, Diagnostic};
 use crate::lel::{validate_lib_decl, LoadedLib};
 use crate::lexer;
+use crate::lib_index::LibIndex;
 use crate::parser;
 use crate::sha256;
 
@@ -23,16 +24,21 @@ pub(crate) struct Loader {
     states: HashMap<String, LoadState>,
     stack: Vec<String>,
     pub(crate) diags: Vec<Diagnostic>,
+    pub(crate) index: LibIndex,
+    mode: DiagMode,
 }
 
 impl Loader {
-    pub(crate) fn new(dir: Option<PathBuf>) -> Self {
+    pub(crate) fn new(dir: Option<PathBuf>, mode: DiagMode) -> Self {
+        let index = LibIndex::build(dir.as_deref());
         Loader {
             dir,
             libs: Vec::new(),
             states: HashMap::new(),
             stack: Vec::new(),
             diags: Vec::new(),
+            index,
+            mode,
         }
     }
 
@@ -186,6 +192,13 @@ impl Loader {
                 .collect();
             for item in &u.items {
                 if !fnames.contains(&item.name) {
+                    let hint = self
+                        .index
+                        .import_hint(&u.lib, &item.name, self.mode)
+                        .unwrap_or_else(|| {
+                            "Check the function name in the library or run prism catalog --lib-dir."
+                                .to_string()
+                        });
                     diags.push(Diagnostic::new(
                         "E_IMPORT",
                         &item.name,
@@ -195,11 +208,18 @@ impl Loader {
                             "Function '{}' is not defined in library '{}'",
                             item.name, u.lib
                         ),
-                        "Check the function name in the library or run prism catalog --lib-dir.",
+                        hint,
                     ));
                     continue;
                 }
                 if !exports.contains(&item.name) {
+                    let hint = self
+                        .index
+                        .not_exported_hint(&u.lib, &item.name, self.mode)
+                        .unwrap_or_else(|| {
+                            "Only functions listed in (lib ... (export ...)) can be imported."
+                                .to_string()
+                        });
                     diags.push(Diagnostic::new(
                         "E_IMPORT",
                         &item.name,
@@ -209,7 +229,7 @@ impl Loader {
                             "Function '{}' is not exported by library '{}'",
                             item.name, u.lib
                         ),
-                        "Only functions listed in (lib ... (export ...)) can be imported.",
+                        hint,
                     ));
                     continue;
                 }
