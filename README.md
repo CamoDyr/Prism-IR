@@ -83,13 +83,6 @@ hardening audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPOR
 - Verification: `cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1`
   **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
 
-**Round 7 OS-sandbox & environment hardening:** **RT13 is closed by default** — `prism_exec_tool`
-requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit `sandbox_wrapper` on
-Windows, or an explicit `"require_os_sandbox": false` opt-out with documented risk); every
-child process runs with `env_clear()` and a minimal base environment. **RT26 is closed** —
-`prism_run` canonicalizes `lib_dir` and rejects paths outside the sandbox or configured
-library root with `E_LIB_IO`.
-
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and
   `file-exists` reject hardlinks inside `./sandbox` via
@@ -182,14 +175,15 @@ grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
 
 | Command | Purpose |
 |---|---|
-| `prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact\|full]` | Validate syntax, types, contracts, capabilities, loops, imports, taint and path guards; prints `{"status":"ok",...}` or diagnostics JSON |
-| `prism build <file.prism> -o <out> [--target rust\|python] [--lib-dir <dir>]` | Emit safe Rust (default) or pure Python 3 + manifest schema `1.1` |
-| `prism explain <file.prism> [--lib-dir <dir>] [--format json\|markdown\|text]` | Deterministic capability/contract proof and 22-rule trace (`prism.explain/1`) |
-| `prism audit --trace <file.prism> [...]` | Audit alias with explicit `--trace`; same 22-rule report |
-| `prism map <file.prism> [--format html\|json\|mermaid]` | VibeMap call/function map |
-| `prism undo` | Atomically restore the most recent `.prism_backup/` snapshot |
-| `prism catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
-| `prism emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
+| `prism [--sandbox <dir>] check <file.prism> [--lib-dir <dir>] [--diag-mode compact\|full]` | Validate syntax, types, contracts, capabilities, loops, imports, taint and path guards; prints `{"status":"ok",...}` or diagnostics JSON |
+| `prism [--sandbox <dir>] build <file.prism> -o <out> [--target rust\|python] [--lib-dir <dir>]` | Emit safe Rust (default) or pure Python 3 + manifest schema `1.1` |
+| `prism [--sandbox <dir>] explain <file.prism> [--lib-dir <dir>] [--format json\|markdown\|text]` | Deterministic capability/contract proof and 22-rule trace (`prism.explain/1`) |
+| `prism [--sandbox <dir>] audit --trace <file.prism> [...]` | Audit alias with explicit `--trace`; same 22-rule report |
+| `prism [--sandbox <dir>] map <file.prism> [--format html\|json\|mermaid]` | VibeMap call/function map |
+| `prism [--sandbox <dir>] undo` | Atomically restore the most recent `.prism_backup/` snapshot |
+| `prism [--sandbox <dir>] catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
+| `prism [--sandbox <dir>] emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
+| `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool` (tools disabled unless `--tools-config`; OS sandbox required by default) |
 
 `prism-mcp.exe` exposes `prism_run`, `prism_inspect_map`, `prism_exec_tool` and helper
 tools over stdio JSON-RPC 2.0; see `docs/OPENCODE_MCP.md` for the OpenCode configuration
