@@ -95,15 +95,15 @@ Honest residual limitation (see `SECURITY.md` and report §9.4):
 ## Spectrum Violet 14B v25 benchmarks
 
 **Model artifact:** `spectrum-violet-14b-v25-Q4_K_M.gguf` (public Hugging Face:
-https://huggingface.co/CamoDyr/spectrum-violet-14b-v25 — model;
-https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v24-dataset — base hybrid v24 dataset;
-https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset — compiler-guided repair v25 dataset):
+https://huggingface.co/CamoDyr/spectrum-violet-14b-v25 — model):
 
 - Size: **8,988,121,472 bytes**
 - SHA-256: **`006f3938d9e1ec438f2f3264e1c3eb33d4d37e711ed91c5bd7fbc8227ba557c7`**
-- Datasets: base hybrid stage `CamoDyr/spectrum-violet-14b-v24-dataset` (9,107 records,
-  80% `/think off` + 20% `/think on`) and compiler-guided repair stage
-  `CamoDyr/spectrum-violet-14b-v25-dataset` (310 records).
+- Datasets: base hybrid stage
+  [CamoDyr/spectrum-violet-14b-v24-dataset](https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v24-dataset)
+  (9,107 records, 80% `/think off` + 20% `/think on`) and compiler-guided repair stage
+  [CamoDyr/spectrum-violet-14b-v25-dataset](https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset)
+  (310 records).
 - Training: QLoRA continuation from v24 `checkpoint-600` on 310 targeted records
   (`train_v25_repair.jsonl`: 180 hard tasks + 130 compact repairs; all 310/310 rows pass
   Rust+Python compilation/tests and 22/22 `prism explain` rules), 3 epochs, effective
