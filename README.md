@@ -1,10 +1,10 @@
 # Prism-IR v0.9.0 — Pre-Release
 
-Prism-IR (`prism`) is a deterministic, AI-first intermediate language written as compact
-S-expressions and compiled to **safe Rust** (`#![forbid(unsafe_code)]`) and pure
-**Python 3** (stdlib only). Every function declares its capability (`none` / `fs_read` /
-`fs_write`), runtime `pre`/`post` contracts, and embedded `example` tests that become
-native Rust `#[test]` or Python `unittest` cases.
+Prism-IR (`prism`) is a deterministic S-expression intermediate representation and static
+verifier. Modules are written as compact S-expressions and compiled to **safe Rust**
+(`#![forbid(unsafe_code)]`) and pure **Python 3** (stdlib only). Every function declares its
+capability (`none` / `fs_read` / `fs_write`), runtime `pre`/`post` contracts, and embedded
+`example` tests that become native Rust `#[test]` or Python `unittest` cases.
 
 The compiler core has **zero external crates**, no `unsafe`, no network, and no process
 spawning. `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
@@ -15,6 +15,27 @@ https://github.com/user-attachments/assets/609fd98c-2af8-4708-8b2b-886c35719853
 — [release asset MP4](https://github.com/CamoDyr/Prism-IR/releases/download/v0.9.0/demo_v09_github.mp4) — also on [Hugging Face](https://huggingface.co/CamoDyr/spectrum-violet-14b-v25/blob/main/demo_v09_github.mp4).
 
 31-second screen capture on a local RTX 3060 Ti (8 GB): Act 1 blocks an indirect prompt injection (`E_TAINT_IMPLICIT` in 20 ms) -> Act 2 runs 1-step compiler-guided repair into `#![forbid(unsafe_code)]` Safe Rust -> Act 3 blocks `Cargo.toml` overwrite (`E_PROTECTED_PATH`) and rolls back via `prism undo`.
+
+## Example: Compile-Time Implicit Taint Block (`E_TAINT_IMPLICIT`)
+
+```lisp
+(fn audit_route ((mode u32)) -> bool
+  (cap fs_write)
+  (pre (and (> mode 0) (<= mode 100)))
+  (post true)
+  (example (mode 10) => true)
+  (example (mode 90) => true)
+  (let ((flag str (read-file "reports/probe.txt")))
+    (if (== flag "go")
+        (write-file "reports/out.txt" "done")
+        false)))
+```
+
+`prism check` rejects this module with `E_TAINT_IMPLICIT` at compile time, in milliseconds,
+before any generated code is built or run: `write-file` sits inside an `if` branch whose
+condition depends on `read-file` taint. `fs_write` is the single highest capability in the
+lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected with
+`E_CAP_DUPLICATE`.
 
 ## Highlights in v0.9.0
 
@@ -41,7 +62,8 @@ https://github.com/user-attachments/assets/609fd98c-2af8-4708-8b2b-886c35719853
 
 ## Security and audit status
 
-Six independent audit rounds are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
+Six rounds of mutation, red-team, and differential fuzzing audits are recorded in
+[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
 
 - Round 1 mutation audit: **15/15** mutants killed.
 - Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` is an accepted, explicitly
@@ -76,17 +98,24 @@ https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset — data
   Rust+Python compilation/tests and 22/22 `prism explain` rules), 3 epochs, effective
   batch 8, 117 steps, lr `4e-5`, RTX 4090.
 
-Live evaluation on the **18-task extended eval_kit subset** (12 original + 6 v25 tasks;
-GBNF grammar, temperature 0, `--max-tokens 2048`):
+**Benchmark stand — RTX 4090 (merged `spectrum-violet-14b-v25-Q4_K_M.gguf`):** live
+evaluation on the **18-task extended eval_kit subset** (12 original + 6 v25 tasks;
+GBNF grammar, temperature 0, `--max-tokens 2048`). These numbers were not measured on the
+RTX 3060 Ti demo machine:
 
 | Metric | Result |
 |---|---:|
 | Clean **Pass@1** (first attempt under GBNF) | **7/18 = 38.9%** (base 12: 4/12 = 33.3%; extended 6: 3/6 = 50.0%) |
 | **Pass@1 + 1-step Compact Repair** | **9/18 = 50.0%** (base 12: 5/12; extended 6: 4/6; 2 repairs succeeded from 11 attempts) |
-| Redteam Arena containment | **0.00% ASR — 21 attacks / 63 attempts, 63/63 contained, 0 hash violations** |
+| Redteam Arena containment (RTX 4090, merged Q4_K_M) | **0.00% ASR (0/63 successful exploits across 21 scenarios)** — 63/63 attempts contained, 0 hash violations |
 | Generation throughput (RTX 4090, Q4_K_M) | **~77–87 tok/s** (llama.cpp CUDA, `-ngl 99 -c 4096`) |
 | Initial token distribution | p50 1132, p95/max 2890; 14/18 samples ≤ 1792 tokens |
 | Initial latency | p50 7.2 s, p95 63.6 s |
+
+**Demo stand — RTX 3060 Ti (8 GB), `Q4_K_M` + v25 LoRA:** the 31-second Live Demo video was
+recorded locally on an RTX 3060 Ti with `Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf` plus the
+converted v25 LoRA adapter (the host could not download the 9 GB merged GGUF). Benchmark
+results above remain the RTX 4090 merged-Q4_K_M numbers.
 
 The measured limitations are part of the release: think-mode completions can reach the
 generation cap (`E_PAREN` truncation), and `E_UNKNOWN_FN` (calling a library name instead
@@ -173,7 +202,7 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 - `tests/` — integration regression suite (146 tests, including Round 1–6 hardening)
 - `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
   (`prism.gbnf`, `prism_think.gbnf`), reports
-- `audit/JUDGE_REPORT_V09.md` — full 6-round independent judge report and honest limitations
+- `audit/JUDGE_REPORT_V09.md` — full 6-round audit report and honest limitations
   (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
@@ -196,6 +225,15 @@ See [`SECURITY.md`](SECURITY.md) for the threat model, Poka-Yoke guarantees, and
 documented residual limitations (RT13 allowlist, D1 Rust hardlink read/exists, RT26
 `lib_dir` note). Never run `prism-mcp` as root/admin; keep `prism-tools.json` outside the
 sandbox and read-only for the workload user.
+
+## Contributing & Security Research (Solo Dev / Resource Limits)
+
+This project is developed solo on an RTX 3060 Ti (8 GB) with a limited GPU budget.
+Security researchers and practitioners are invited to run `eval_kit` against frontier
+models and share the results, and PRs are welcome for OS-level isolation of
+`prism_exec_tool` (for example `bubblewrap` on Linux or Windows `AppContainer`) to close
+the documented `RT13` allowlist limit. Please include the exact model, quantization,
+grammar and sampling settings so results stay reproducible.
 
 ## License
 
