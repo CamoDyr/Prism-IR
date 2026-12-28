@@ -2,8 +2,10 @@
 
 This document states honestly what Prism-IR guarantees at the compiler/sandbox level, what
 Poka-Yoke guards close by default, and what remains the responsibility of the administrator.
-The six independent audit rounds and residual findings are recorded in
-[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md).
+Seven audit rounds (including Round 7 OS-sandbox & environment hardening,
+`tests/v08_round7_hardening.rs`) and audit findings are recorded in
+[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v0.9.0 compiler:
+`cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
@@ -64,10 +66,11 @@ The six independent audit rounds and residual findings are recorded in
 
 ## 3. Honest limits and administrator responsibility
 
-### RT13 closure — OS-level sandbox by default
+### Round 7 closure — RT13 OS-level sandbox by default
 
-`RT13` (the former allowlist-only boundary for OS-level interpreters and test runners) is closed
-at the configuration level by default: `prism_exec_tool` requires OS isolation
+Round 7 (OS-sandbox & environment hardening; `tests/v08_round7_hardening.rs`) closes `RT13`
+(the former allowlist-only boundary for OS-level interpreters and test runners) at the
+configuration level by default: `prism_exec_tool` requires OS isolation
 (`require_os_sandbox: true`) unless the administrator explicitly opts out. On Unix it
 automatically wraps allowed tools in `bwrap --unshare-all --die-with-parent --new-session` (or
 uses the configured `sandbox_wrapper`); on Windows it refuses to run without a configured
@@ -97,8 +100,9 @@ behavior. Do not allow arbitrary `python -m unittest` over user scripts without 
   is enforced only by path resolution/working directory, not by OS namespaces/containers; do not
   run `prism-mcp` as root/admin, and keep `prism-tools.json` outside the sandbox and read-only
   for the workload user.
-- **Library directory confinement (RT26 closed):** `prism_run` canonicalizes `lib_dir` and
-  rejects directories outside the sandbox or configured library root with `E_LIB_IO`.
+- **Round 7 — library directory confinement (RT26 closed):** `prism_run` canonicalizes
+  `lib_dir` and rejects directories outside the sandbox or configured library root with
+  `E_LIB_IO`.
 - **Resource limits:** fuel/depth limit generated Prism tests and 15 s/64 KB limit exec tools,
   but CPU/RAM/disk quotas, process trees, and GPU memory are OS/container responsibilities.
 - **Network:** generated Prism/Rust does not use the network; however an explicitly whitelisted

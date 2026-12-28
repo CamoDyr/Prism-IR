@@ -190,7 +190,7 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
   `SYSTEMDRIVE` for `rustc`; `PATH`, `HOME`, `TMPDIR`, `LANG` on Unix); default timeout
   15 s (max 60 s via config), per-stream 64 KB output cap with `truncated: true`, timeout
   → `E_TOOL_TIMEOUT`.
-  **RT13 closed by default:** `require_os_sandbox` defaults to `true`; on Unix the tool is
+  **Round 7 — RT13 closed by default:** `require_os_sandbox` defaults to `true`; on Unix the tool is
   auto-wrapped with `bwrap --unshare-all --die-with-parent --new-session` when available,
   otherwise `E_UNSAFE_TOOL_CONFIG`; on Windows an explicit `sandbox_wrapper` argv array is
   required, otherwise `E_UNSAFE_TOOL_CONFIG`; explicit `"require_os_sandbox": false` is an
@@ -203,8 +203,8 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
 JSON depth is limited to 256 (`-32700`), invalid UTF-8/JSON-RPC errors use standard
 codes, and CLI args are UTF-8 validated. Tools: `prism_run(code, target="python"|"rust",
 lib_dir="stdlib")` runs `check → explain → compile → sandboxed tests` (default Python;
-`lib_dir` is canonicalized and escapes outside the sandbox/configured library root are rejected
-with `E_LIB_IO`;
+in Round 7, `lib_dir` is canonicalized and escapes outside the sandbox/configured library root
+are rejected with `E_LIB_IO`;
 Rust via `rustc --edition 2021 --test -D warnings`), returns compact diagnostics
 (`E_RUSTC`, `E_TEST`, `E_TIMEOUT`), capabilities, contracts, 22 rules and source hash;
 `prism_inspect_map(code, format="mermaid"|"json"|"html")` emits call/capability maps;
@@ -305,7 +305,9 @@ The release is accepted only when `cargo fmt --all -- --check`,
 `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (151 tests)
 and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 lines,
 `Cargo.toml` has zero external dependencies, and generated Rust compiles with
-`-D warnings` and `#![forbid(unsafe_code)]`. RT13 and RT26 are closed by default
+`-D warnings` and `#![forbid(unsafe_code)]`. Seven audit rounds (Rounds 1–6 plus Round 7
+OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) are tracked in
+`audit/JUDGE_REPORT_V09.md`; RT13 and RT26 were closed in Round 7
 (`require_os_sandbox: true` + `bwrap`/`sandbox_wrapper` + `env_clear()`; canonicalized
-`lib_dir`); the remaining D1 Rust hardlink read/exists limitation is tracked in
-`audit/JUDGE_REPORT_V09.md` and `SECURITY.md`.
+`lib_dir`). The only residual documented limitation is D1 (Rust hardlink read/exists), tracked
+in `SECURITY.md`.

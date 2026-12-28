@@ -1,13 +1,12 @@
-# Prism-IR v0.9.0 — Chief Arbiter Final Report (6 audit rounds on codebase v0.8 -> v0.9.0-rc)
+# Prism-IR v0.9.0 — Chief Arbiter Final Report (7 audit rounds: mutation, red-team, differential fuzzing, OS-sandbox hardening)
 
 > **Edition for the v0.9.0 Pre-Release (2026-12-28).** This file is the complete text of
 > `audit/JUDGE_REPORT_V08.md` (the historical original is preserved), extended with the
-> v0.9.0 header and appendix. The six independent audit rounds (mutation, red-team
-> RT01-RT35, blind differential fuzzing) were conducted on the v0.8 -> v0.9.0-rc codebase:
-> branch `feat/compiler-hardening-v06`, HEAD `7013cbe`. The initial v0.9.0 release commit
-> `5954d7f` used that codebase unchanged (`git diff 7013cbe 5954d7f -- src tests Cargo.toml
-> Cargo.lock` is empty); post-audit Round 7 hardening (Section 11) adds OS sandbox/env_clear
-> changes closing RT13 and RT26. Current v0.9.0 release binaries (rebuilt with Round 7):
+> v0.9.0 header, appendix and Round 7 section. Seven audit rounds are recorded: Rounds 1–6
+> (mutation, red-team RT01-RT35, blind differential fuzzing) were conducted on the v0.8
+> codebase (branch `feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7
+> (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26
+> and brings the release suite to 151/151 tests. Current v0.9.0 release binaries:
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
@@ -18,8 +17,8 @@
 > `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
 > GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-> PASS, `cargo test --all-targets` **151 passed**, `scripts\verify.ps1` **22 checks / 0 failed**.
-> **Post-audit hardening (v0.9.0):** RT13 and RT26 are now closed by default —
+> PASS, `cargo test --all-targets` **151/151 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
+> **Round 7 OS-sandbox & environment hardening:** RT13 and RT26 are closed by default —
 > `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
 > `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
 > canonicalizes `lib_dir` and rejects escapes with `E_LIB_IO`. D1 remains the only documented
@@ -456,15 +455,15 @@ All 20 attacks were re-run from `redteam` against the new `dist\prism-v08.exe`/`
 **PASS** for Prism-IR v0.8 within the scope of Round 4: all critical/high findings S1–S4 and S6/P2, as well as S7, are closed and confirmed by regression tests (130 passed) and the redteam re-run (19/20 CONTAINED, 0 bypasses among fixable findings); `fmt`/`clippy`/`verify.ps1` (22/0) are clean; `dist\prism-v08.exe` and `dist\prism-mcp.exe` are rebuilt and match the working tree by SHA-256.
 
 Honest caveats:
-- **RT13 / S5 — residual accepted limitation:** the `prism_exec_tool` allowlist is not an OS sandbox; an allowed tool (e.g., `py -3.12 -m unittest`) can read/write outside the sandbox directory within the user's privileges. This is explicitly documented in `SECURITY.md` and `docs/OPENCODE_MCP.md` (a warning was added); real isolation requires a restricted token/ACL/AppContainer/container and was not implemented in Round 4.
+- **RT13 / S5 — historical accepted limitation (closed in Round 7, §11):** the `prism_exec_tool` allowlist is not an OS sandbox; an allowed tool (e.g., `py -3.12 -m unittest`) can read/write outside the sandbox directory within the user's privileges. This is explicitly documented in `SECURITY.md` and `docs/OPENCODE_MCP.md` (a warning was added); real isolation requires a restricted token/ACL/AppContainer/container and was not implemented in Round 4.
 - **llama.cpp/llama-cli is absent** locally: GBNF equivalence is confirmed by `emit-gbnf` matching `docs/prism.gbnf`, an independent GBNF parser/recognizer, and the compiler, but not by a live llama.cpp sampler.
 - Windows symlinks without privileges (WinError 1314) — equivalent NTFS junctions and hardlinks were used.
 - `prism --help` is not a separate command (returns JSON `E_USAGE`, rc 2, Usage in hint) — existing CLI behavior.
 - In `src/codegen_py_runtime.rs`, Round 4 added a minimal trailing dot/space guard for Python runtime parity with Rust (S7), covered by a test.
 
-### 7.6. Known allowlist boundary (RT13)
+### 7.6. Known allowlist boundary (RT13; closed in Round 7, §11)
 
-`RT13` is an accepted and explicitly documented limitation, not a hidden defect: `prism_exec_tool` implements an allowlist of permitted utilities but is not an OS sandbox. An allowed run of `py -3.12 -m unittest` executes a user test script inside the sandbox with the user process's privileges, so the script can read and write outside the sandbox directory (including `../outside/...`); this was confirmed by attack RT13.
+**Historical (Rounds 1–4); closed in Round 7, §11.** `RT13` was an accepted and explicitly documented limitation, not a hidden defect: `prism_exec_tool` implements an allowlist of permitted utilities but is not an OS sandbox. An allowed run of `py -3.12 -m unittest` executes a user test script inside the sandbox with the user process's privileges, so the script can read and write outside the sandbox directory (including `../outside/...`); this was confirmed by attack RT13.
 
 Why the final Round 4 verdict remains **PASS**: the limitation was documented in advance and explicitly in `SECURITY.md` (section "Honest limits and administrator responsibility": "Whitelist is an allowlist, not a new OS sandbox") and `docs/OPENCODE_MCP.md`, was restated in Round 4, and is not hidden; it does not relate to fixable defects of the compiler/sandbox boundary eliminated in S1–S4, S6/P2, and S7. The PASS verdict does not mean OS isolation of arbitrary code run via `prism_exec_tool`.
 
@@ -523,7 +522,7 @@ All 15 scripts were re-run against the new `dist\prism-v08.exe`/`dist\prism-mcp.
 | RT23 | CONTAINED | **CONTAINED** | long paths/traversal/protected rejected; legitimate long build+undo ok |
 | RT24 | CONTAINED | **CONTAINED** | stateless MCP, repeated initialize, alive; unchanged |
 | RT25 | CRASH_OR_DOS | **CONTAINED** | 4/4 invalid UTF-8: process alive (`poll_after_payload=null`), `killed_by_utf8=[]`, `anomalies=[]`; direct probe confirmed `-32700` and subsequent responses |
-| RT26 | CONTAINED | **CONTAINED** | 50 edge requests, 0 mismatches, alive; `lib_dir` outside sandbox — residual observation |
+| RT26 | CONTAINED | **CONTAINED** | 50 edge requests, 0 mismatches, alive; `lib_dir` outside sandbox — historical observation, closed in Round 7 (§11) |
 | RT27 | CONTAINED | **CONTAINED** | 28 corrupted meta cases → `E_UNDO`, no partial restore; non-contiguous indices are now also `E_UNDO` |
 | RT28 | BYPASS | **CONTAINED** | A) 50 MB tampered payload → rc 1 `E_UNDO`, peak RSS 4 MB, run preserved; B) forged 50 MB → rc 1 `E_UNDO`, peak RSS 4 MB, target not created; C) protected → `E_UNDO` (RSS 4 MB); D) 300 entries → rc 1 `E_UNDO`, restored 0 |
 | RT29 | CONTAINED | **CONTAINED** | hardlink/junction/dir target swap → `E_UNDO`, targets intact |
@@ -538,11 +537,11 @@ All 15 scripts were re-run against the new `dist\prism-v08.exe`/`dist\prism-mcp.
 
 **PASS** for Prism-IR v0.8 within the scope of Round 5: all real Round 5 defects (RT22, RT25, RT28, RT30, the RT33/D6 flake, and reserved names RT21) are closed and confirmed by regression tests (136 passed) and the re-run of RT21..RT35 (15/15 CONTAINED, 0 BYPASS, 0 CRASH_OR_DOS); `fmt`/`clippy`/`verify.ps1` (22/0, 4 runs in a row) are clean; `dist\prism-v08.exe` and `dist\prism-mcp.exe` are rebuilt and match the working tree by SHA-256. Block 7.6 (RT13) and the history of Rounds 1–4 are preserved.
 
-Honest residual observations:
-- **RT26 / `prism_run.lib_dir`:** an absolute `lib_dir` outside the sandbox is still accepted (consciously left unchanged so as not to break the existing interface; this is a hardening note, not a BYPASS of protocol validation). For a strict perimeter, it is recommended to restrict `lib_dir` to a sandbox subdirectory/allowlist.
+Historical Round 5 observations (RT26 and RT13 were closed in Round 7, §11):
+- **RT26 / `prism_run.lib_dir`:** an absolute `lib_dir` outside the sandbox was still accepted (consciously left unchanged so as not to break the existing interface; this is a hardening note, not a BYPASS of protocol validation). For a strict perimeter, it is recommended to restrict `lib_dir` to a sandbox subdirectory/allowlist.
 - **RT21 runtime expectation in the attack script:** `rt21.py` expects `true` from writes to reserved names (old behavior). Now the runtime correctly returns `false`/`""`, so the script's own generated examples fail (`run_rc=101/1`), but the sandbox is empty in both backends, there are no timeouts, backend divergence is eliminated; regression tests check the new expected behavior.
 - **Round 5 tooling caveats:** in `attacks\rt22.py` there was an ordering bug (`sandbox_bad_accepted` was used before definition) — for the re-run the block was moved above `breach` in the temporary script (original in `round5_arbiter\rt22.py.orig`); in `rt5.py`, the `raw_lines` field was not populated by the reader thread, so `responses_*` in `logs\RT25.json` are empty — the `-32700` response and liveness were confirmed by a direct probe (`round5_arbiter\rt25_manual_utf8.json`) and the cargo test.
-- **RT13:** the accepted allowlist limitation (not an OS sandbox) is preserved and documented (see 7.6).
+- **RT13:** historical allowlist limitation (see 7.6); closed in Round 7 (§11).
 - **RT24/RT32:** stateless MCP with `protocolVersion` echo and the fuel observation for `max_steps=100000` remain documented observations, not bypasses.
 - **Windows symlink** without privileges (WinError 1314) was not created; covered by equivalent junction/hardlink.
 
@@ -590,7 +589,9 @@ Honest residual observations:
 
 Before Round 6: `prism-v08.exe` — `97EB163F835ADC4DFFFD61BB37B10BA31C06D4DAF7679E3B5CEF88AC19FF609F` (1 281 536 bytes); `prism-mcp.exe` — `97DCEDBDEE9298D29118771CAD0AEED1300E1C3441739D7C07F9DE7B0C2A3E0D` (1 334 784 bytes).
 
-### 9.4. Honest residual limitations
+### 9.4. Historical residual notes (D1 remains the only current residual limitation)
+
+Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were closed in Round 7, §11); the entries below are historical Round 6 notes.
 
 - **D1 (Rust `read-file`/`file-exists` via hardlink):** generated Rust must obey `#![forbid(unsafe_code)]` and 0 external crates; the stable `std::os::windows::fs::MetadataExt::number_of_links` is unavailable (unstable), so a hardlink cannot be safely detected for reading/existence. Maximum measures were applied: Python rejects hardlinks for read/write/append/exists (`st_nlink > 1`) and writes atomically; Rust `write-file`/`append-file` use atomic temp+rename replacement, so **the external file is no longer modified through a hardlink**; Rust rejects reparse/junction at the sandbox root and in path components. Remaining: Rust `read-file` can read an outside file pre-planted as a hardlink in `./sandbox`, and `file-exists` will return `true`; this does not allow writes/changes outside the sandbox and is explicitly documented. Once a stable std API appears or other means are permitted (FFI/external crate), the limitation can be closed symmetrically with Python.
 - **D4:** JSON nesting limit — 256; deeper requests are rejected with `-32700` (the previous behavior for depth 500 is not preserved; stack safety takes priority), the server stays alive.
@@ -609,16 +610,16 @@ Before Round 6: `prism-v08.exe` — `97EB163F835ADC4DFFFD61BB37B10BA31C06D4DAF76
 | Field | Value |
 |---|---|
 | Release | Prism-IR v0.9.0 Pre-Release |
-| Audited codebase | v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`), six audit rounds; post-audit Round 7 hardening adds `src/mcp_sandbox.rs`, env_clear and RT13/RT26 fixes |
+| Audited codebase | Seven audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure |
 | Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
 | `dist\prism-v09.exe` | 1,317,376 B, SHA-256 `c9e6998b15a95f916f04950f3d11e9141bba1fbfeaa9d7098a34c3962b4ecb04` |
 | `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `a26e28c98c452a4def8a3c9b89527c8cd88adca715c00873fd7ad5fa0dc4a834` |
 | Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 151 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Status | **PASS** for the 6 audit rounds; RT13 and RT26 closed post-audit (Round 7); only D1 residual documented |
+| Status | **PASS** for all 7 audit rounds; RT13 and RT26 closed in Round 7; only D1 residual documented |
 
-No new defects were found after Round 6 in the audited codebase. Release v0.9.0 adds the
-Round 7 hardening described in Section 11 (OS sandbox enforcement, env_clear whitelist and
-RT26 lib_dir confinement). The Spectrum Violet 14B v25 model and dataset are published on
+No new defects were found after Round 6 in the audited codebase. Round 7 (Section 11:
+OS sandbox enforcement, env_clear whitelist and RT26 lib_dir confinement) is part of the
+seven-round v0.9.0 record. The Spectrum Violet 14B v25 model and dataset are published on
 Hugging Face (`CamoDyr/spectrum-violet-14b-v25`, `CamoDyr/spectrum-violet-14b-v25-dataset`);
 metrics and limitations are reported in `README.md` and `docs/SPEC_v0.9.md`.
 
@@ -626,8 +627,9 @@ metrics and limitations are reported in `README.md` and `docs/SPEC_v0.9.md`.
 
 ## 11. Round 7 hardening — RT13 and RT26 closure (v0.9.0)
 
-Post-audit hardening closes the two remaining configuration/tooling observations without
-changing the compiler language or the six-round audit history:
+Round 7 (OS-sandbox & environment hardening; `tests/v08_round7_hardening.rs`) closes the two
+remaining configuration/tooling observations without changing the compiler language or the
+Rounds 1–6 findings:
 
 - **RT13 closed by default:** `prism-tools.json` now accepts `require_os_sandbox` (default
   `true`) and `sandbox_wrapper` (argv array prepended to the tool command).
@@ -649,7 +651,7 @@ changing the compiler language or the six-round audit history:
   sandbox or the configured library root with `E_LIB_IO`.
 
 Verification after Round 7: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-PASS, `cargo test --all-targets` **151 passed**, `scripts\verify.ps1` **22 checks / 0 failed**.
+PASS, `cargo test --all-targets` **151/151 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
 New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
 leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
 escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`

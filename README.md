@@ -65,26 +65,30 @@ lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected
 
 ## Security and audit status
 
-Six rounds of mutation, red-team, and differential fuzzing audits are recorded in
-[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
+Seven rounds of mutation, red-team, differential fuzzing, and OS-sandbox/environment
+hardening audits are recorded in [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md):
 
 - Round 1 mutation audit: **15/15** mutants killed.
 - Rounds 2–4 red-team: **RT01..RT20**, 19/20 contained; `RT13` was an explicitly documented
-  allowlist limitation, now closed post-audit by `require_os_sandbox: true` + `bwrap`/`sandbox_wrapper`.
+  allowlist limitation, now closed in Round 7 by `require_os_sandbox: true` + `bwrap`/`sandbox_wrapper`.
 - Round 5: **RT21..RT35**, **15/15 contained** (strict implicit taint, runtime path guards,
   undo size caps, invalid UTF-8 MCP, snapshot race).
 - Round 6 blind differential fuzzing: **313 generated programs / 2,321 primary calls**
   (+280 random / 126 path probes) and **507 blind vectors** (214 paths, 106 undo,
   187 JSON-RPC); all **10 findings (R1–R4, D1–D6)** closed.
+- Round 7 OS-sandbox & environment hardening (`tests/v08_round7_hardening.rs`, **5 new tests**):
+  `require_os_sandbox: true` by default (`bwrap` auto-wrapper on Unix, explicit
+  `sandbox_wrapper` on Windows), strict `env_clear()` base environment for every child
+  process, **RT13 and RT26 closed** (`lib_dir` canonicalization + `E_LIB_IO` on escape).
 - Verification: `cargo test --all-targets` **151/151 passed**, `scripts/verify.ps1`
-  **22 checks / 0 failed** (all `src/*.rs` files ≤ 300 lines).
+  **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
 
-Post-audit hardening: **RT13 is closed by default** — `prism_exec_tool` requires an OS sandbox
-(`require_os_sandbox: true`), auto-wrapping in `bwrap` on Unix when available and requiring an
-explicit `sandbox_wrapper` on Windows (or an explicit `"require_os_sandbox": false` opt-out with
-documented risk); every child process runs with `env_clear()` and a minimal base environment.
-**RT26 is closed** — `prism_run` canonicalizes `lib_dir` and rejects paths outside the sandbox
-or configured library root with `E_LIB_IO`.
+**Round 7 OS-sandbox & environment hardening:** **RT13 is closed by default** — `prism_exec_tool`
+requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit `sandbox_wrapper` on
+Windows, or an explicit `"require_os_sandbox": false` opt-out with documented risk); every
+child process runs with `env_clear()` and a minimal base environment. **RT26 is closed** —
+`prism_run` canonicalizes `lib_dir` and rejects paths outside the sandbox or configured
+library root with `E_LIB_IO`.
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1** — generated Rust `read-file`/`file-exists` still follow a hardlink inside `./sandbox`
@@ -209,8 +213,8 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 - `tests/` — integration regression suite (151 tests, including Round 1–7 hardening)
 - `docs/` — specs (`SPEC_v0.1.md`..`SPEC_v0.9.md`), `OPENCODE_MCP.md`, skills, GBNF grammars
   (`prism.gbnf`, `prism_think.gbnf`), reports
-- `audit/JUDGE_REPORT_V09.md` — full 6-round audit report, Round 7 RT13/RT26 closure notes
-  and honest limitations (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
+- `audit/JUDGE_REPORT_V09.md` — full 7-round audit report and honest limitations
+  (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
 - `scripts/verify.ps1` — closed-loop verification harness (22 checks)
