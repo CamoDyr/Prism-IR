@@ -159,6 +159,9 @@ mod tests {
         assert!(hr.contains("prism_read_file"));
         assert!(hr.contains("prism_sandbox_path"));
         assert!(hr.contains("prism_sandbox_root"));
+        assert!(hr.contains("std::os::unix::fs::MetadataExt::nlink"));
+        assert!(hr.contains("Cow::Owned"));
+        assert!(!hr.contains("Box::leak"));
         assert!(!hr.contains("prism_write_file"));
         assert!(!hr.contains("prism_append_file"));
         assert!(!hr.contains("prism_file_exists"));
@@ -196,6 +199,7 @@ mod tests {
         assert!(exists.exists && !exists.read && !exists.write && !exists.append);
         let he = generate_helpers(exists);
         assert!(he.contains("prism_file_exists"));
+        assert!(he.contains("std::os::unix::fs::MetadataExt::nlink"));
         assert!(!he.contains("prism_read_file"));
         assert_panic_free(&he);
 

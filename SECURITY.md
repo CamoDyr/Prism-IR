@@ -100,6 +100,13 @@ behavior. Do not allow arbitrary `python -m unittest` over user scripts without 
   is enforced only by path resolution/working directory, not by OS namespaces/containers; do not
   run `prism-mcp` as root/admin, and keep `prism-tools.json` outside the sandbox and read-only
   for the workload user.
+- **D1 hardlink behavior (Unix closed; Windows residual only):** on Unix, generated Rust
+  `read-file` and `file-exists` reject hardlinks inside `./sandbox` via
+  `std::os::unix::fs::MetadataExt::nlink(&meta) > 1` (symmetric with Python). On Windows,
+  `std::os::windows::fs::MetadataExt::number_of_links` remains unstable in `std`, so safe-std
+  generated Rust `read-file`/`file-exists` follow a hardlink inside `./sandbox`; generated Rust
+  `write-file`/`append-file` use atomic temp+rename so outside files cannot be overwritten
+  through a hardlink, and the Python runtime rejects `st_nlink > 1` for all file operations.
 - **Round 7 — library directory confinement (RT26 closed):** `prism_run` canonicalizes
   `lib_dir` and rejects directories outside the sandbox or configured library root with
   `E_LIB_IO`.

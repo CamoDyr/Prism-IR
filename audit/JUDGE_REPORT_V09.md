@@ -10,8 +10,8 @@
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
-> | `dist\prism-v09.exe` | 1,317,376 B | `c9e6998b15a95f916f04950f3d11e9141bba1fbfeaa9d7098a34c3962b4ecb04` |
-> | `dist\prism-mcp.exe` | 1,375,744 B | `a26e28c98c452a4def8a3c9b89527c8cd88adca715c00873fd7ad5fa0dc4a834` |
+> | `dist\prism-v09.exe` | 1,316,352 B | `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
+> | `dist\prism-mcp.exe` | 1,375,744 B | `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
 >
 > Public release: branches `public` / `main`, tag `v0.9.0`; release commit
 > `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
@@ -22,7 +22,9 @@
 > `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
 > `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
 > canonicalizes `lib_dir` and rejects escapes with `E_LIB_IO`. D1 remains the only documented
-> residual limitation (§9.4, `SECURITY.md`); see §11 (Round 7 hardening).
+> residual limitation, and now only on Windows: Unix closes D1 in generated Rust via
+> `std::os::unix::fs::MetadataExt::nlink() > 1`; Windows `number_of_links` remains unstable in
+> `std` (§9.4, `SECURITY.md`); see §11 (Round 7 hardening).
 
 ---
 
@@ -593,7 +595,7 @@ Before Round 6: `prism-v08.exe` — `97EB163F835ADC4DFFFD61BB37B10BA31C06D4DAF76
 
 Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were closed in Round 7, §11); the entries below are historical Round 6 notes.
 
-- **D1 (Rust `read-file`/`file-exists` via hardlink):** generated Rust must obey `#![forbid(unsafe_code)]` and 0 external crates; the stable `std::os::windows::fs::MetadataExt::number_of_links` is unavailable (unstable), so a hardlink cannot be safely detected for reading/existence. Maximum measures were applied: Python rejects hardlinks for read/write/append/exists (`st_nlink > 1`) and writes atomically; Rust `write-file`/`append-file` use atomic temp+rename replacement, so **the external file is no longer modified through a hardlink**; Rust rejects reparse/junction at the sandbox root and in path components. Remaining: Rust `read-file` can read an outside file pre-planted as a hardlink in `./sandbox`, and `file-exists` will return `true`; this does not allow writes/changes outside the sandbox and is explicitly documented. Once a stable std API appears or other means are permitted (FFI/external crate), the limitation can be closed symmetrically with Python.
+- **D1 (Rust `read-file`/`file-exists` via hardlink):** generated Rust obeys `#![forbid(unsafe_code)]` and 0 external crates. On Unix, the generated runtime rejects hardlinks inside `./sandbox` for `read-file` and `file-exists` via `std::os::unix::fs::MetadataExt::nlink(&meta) > 1` (**D1 closed on Unix**, symmetric with Python). On Windows, `std::os::windows::fs::MetadataExt::number_of_links` remains unstable in `std`, so safe-std generated Rust `read-file` can still read an outside file pre-planted as a hardlink in `./sandbox` and `file-exists` returns `true`; this is the remaining **Windows-only residual**. Generated Rust `write-file`/`append-file` use atomic temp+rename so the external file cannot be modified through a hardlink; Python rejects `st_nlink > 1` for all file operations; Rust rejects reparse/junction at the sandbox root and in path components.
 - **D4:** JSON nesting limit — 256; deeper requests are rejected with `-32700` (the previous behavior for depth 500 is not preserved; stack safety takes priority), the server stays alive.
 - **D6:** strict numeric token per RFC 8259 (`-0`, `0.5`, `1e2` are valid; `01`, `-01`, `1.`, `1e`, `+1` are not); `1e999999` remains a syntactically valid token (NOTE).
 - **R2:** serialization/order apply within each generated `mod tests` (main and each LEL module separately); filtered libtest runs use a mutex without order waiting so as not to hang on filtered tests. Cross-module sorting of libs vs main in the general case may differ from the global sorting of Python unittest methods; in Round 6 programs without LEL were fuzzed.
@@ -612,10 +614,10 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 | Release | Prism-IR v0.9.0 Pre-Release |
 | Audited codebase | Seven audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure |
 | Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
-| `dist\prism-v09.exe` | 1,317,376 B, SHA-256 `c9e6998b15a95f916f04950f3d11e9141bba1fbfeaa9d7098a34c3962b4ecb04` |
-| `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `a26e28c98c452a4def8a3c9b89527c8cd88adca715c00873fd7ad5fa0dc4a834` |
+| `dist\prism-v09.exe` | 1,316,352 B, SHA-256 `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
+| `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
 | Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 151 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Status | **PASS** for all 7 audit rounds; RT13 and RT26 closed in Round 7; only D1 residual documented |
+| Status | **PASS** for all 7 audit rounds; RT13 and RT26 closed in Round 7; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
 
 No new defects were found after Round 6 in the audited codebase. Round 7 (Section 11:
 OS sandbox enforcement, env_clear whitelist and RT26 lib_dir confinement) is part of the
@@ -655,4 +657,5 @@ PASS, `cargo test --all-targets` **151/151 passed**, `scripts\verify.ps1` **22 c
 New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
 leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
 escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`
-are updated accordingly; D1 remains the only documented residual limitation.
+are updated accordingly; D1 remains the only documented residual limitation, and only on
+Windows (Unix D1 is closed via `std::os::unix::fs::MetadataExt::nlink()`).

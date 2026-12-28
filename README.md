@@ -1,4 +1,4 @@
-# Prism-IR v0.9.0 — Pre-Release
+# Prism-IR v0.9.0
 
 Prism-IR (`prism`) is a deterministic S-expression intermediate representation and static
 verifier. Modules are written as compact S-expressions and compiled to **safe Rust**
@@ -91,10 +91,13 @@ child process runs with `env_clear()` and a minimal base environment. **RT26 is 
 library root with `E_LIB_IO`.
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
-- **D1** — generated Rust `read-file`/`file-exists` still follow a hardlink inside `./sandbox`
-  (stable `std` without `unsafe` exposes no link count); generated Rust `write-file`/
-  `append-file` use atomic temp+rename so outside files cannot be overwritten through a
-  hardlink, and the Python runtime rejects `st_nlink > 1` for all file operations.
+- **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and
+  `file-exists` reject hardlinks inside `./sandbox` via
+  `std::os::unix::fs::MetadataExt::nlink() > 1` (symmetric with Python). On Windows,
+  `std::os::windows::fs::MetadataExt::number_of_links` remains unstable in `std`, so safe-std
+  generated Rust `read-file`/`file-exists` follow a hardlink inside `./sandbox`; generated Rust
+  `write-file`/`append-file` use atomic temp+rename so outside files cannot be overwritten
+  through a hardlink, and the Python runtime rejects `st_nlink > 1` for all file operations.
 
 ## Spectrum Violet 14B v25 benchmarks
 
@@ -154,6 +157,16 @@ rustc --edition 2021 --test -D warnings target\smoke\accuracy.rs -o target\smoke
 .\target\smoke\accuracy_tests.exe
 ```
 
+Linux / macOS (bash):
+
+```bash
+mkdir -p target/smoke && cargo build --release && ./target/release/prism check examples/accuracy.prism --lib-dir stdlib
+./target/release/prism explain examples/accuracy.prism --lib-dir stdlib --format json
+./target/release/prism build examples/accuracy.prism -o target/smoke/accuracy.rs
+rustc --edition 2021 --test -D warnings target/smoke/accuracy.rs -o target/smoke/accuracy_tests
+./target/smoke/accuracy_tests
+```
+
 Build the Python backend and the 22-rule report:
 
 ```powershell
@@ -184,7 +197,7 @@ and security model.
 
 ## Language at a Glance
 
-- **Types:** `u32`, `i64`, `f64`, `bool`, `str` (Rust `&'static str`).
+- **Types:** `u32`, `i64`, `f64`, `bool`, `str`. In generated Rust, `str` is `std::borrow::Cow<'static, str>`: string literals are borrowed `&'static str` values (`Cow::Borrowed`), while dynamic runtime strings (for example `read-file` results) are owned `String` values (`Cow::Owned`) managed without `Box::leak`.
 - **Top-level forms:** `(lib <name> (export ...))`, `(use "<lib>" (fn [as alias]))`, `(fn ...)`.
 - **Function clauses:** `(cap none|fs_read|fs_write)`, one or more `pre`, `post`, `example`.
 - **Expressions:** literals, identifiers, `let`, `if`, `ret`, arithmetic/comparisons,
@@ -237,7 +250,7 @@ Expected: fmt/clippy clean, **151 passed**, **22 checks / 0 failed**.
 ## Security
 
 See [`SECURITY.md`](SECURITY.md) for the threat model, Poka-Yoke guarantees, and the
-documented residual limitation (D1 Rust hardlink read/exists). RT13 and RT26 are closed by
+documented residual limitation on Windows (D1: Rust `read-file`/`file-exists` hardlink behavior; Unix D1 is closed via `std::os::unix::fs::MetadataExt::nlink()`). RT13 and RT26 are closed by
 default via `require_os_sandbox: true` + `bwrap`/`sandbox_wrapper` + `env_clear()` and
 canonicalized `lib_dir`. Never run `prism-mcp` as root/admin; keep `prism-tools.json`
 outside the sandbox and read-only for the workload user.

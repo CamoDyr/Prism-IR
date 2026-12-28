@@ -27,7 +27,7 @@ impl Type {
 
     pub fn rust_type(self) -> &'static str {
         if self == Type::Str {
-            "&'static str"
+            "std::borrow::Cow<'static, str>"
         } else {
             self.as_str()
         }

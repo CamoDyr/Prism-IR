@@ -19,7 +19,7 @@ manifest schema: `1.1`; zero external crates; generated Rust starts with
   (`E_DEPTH`).
 - Atoms: integers (`u32`/`i64`), floats (`f64`), booleans `true`/`false`, strings
   (`"..."` with standard escapes), identifiers `[A-Za-z_][A-Za-z0-9_]*`.
-- Types: `u32`, `i64`, `f64`, `bool`, `str` (Rust `&'static str`).
+- Types: `u32`, `i64`, `f64`, `bool`, `str`. In generated Rust, `str` is `std::borrow::Cow<'static, str>`: string literals are borrowed `&'static str` values (`Cow::Borrowed`), while dynamic runtime strings (such as `read-file` results) are owned `String` values (`Cow::Owned`) managed without `Box::leak`.
 - A module is a sequence of top-level forms:
   - `(lib <name> (export <fn> ...))` — at most once; declares an importable library;
   - `(use "<lib>" (<fn> [as <alias>]) ...)` — imports exported functions of a library;
@@ -143,11 +143,13 @@ deterministic output.
   are rejected inside either branch of an `if` whose condition depends on
   `read-file` taint, even when the written path/content itself is not tainted.
   Reading external data as file *content* remains allowed.
-- Generated Rust `write-file`/`append-file` use atomic temp+rename so an outside
-  hardlink target cannot be overwritten; Python rejects `st_nlink > 1` for all
-  file operations. Residual limitation (D1, documented): Rust `read-file` and
-  `file-exists` follow a hardlink inside `./sandbox` because stable `std` without
-  `unsafe` exposes no link count.
+- On Unix, generated Rust `read-file` and `file-exists` reject hardlinked files inside
+  `./sandbox` via `std::os::unix::fs::MetadataExt::nlink(&meta) > 1` (D1 closed on Unix,
+  symmetric with Python). On Windows `std::os::windows::fs::MetadataExt::number_of_links`
+  remains unstable in `std`, so safe-std generated Rust `read-file`/`file-exists` follow a
+  hardlink inside `./sandbox` (the remaining D1 residual). Generated Rust
+  `write-file`/`append-file` use atomic temp+rename so an outside hardlink target cannot be
+  overwritten; Python rejects `st_nlink > 1` for all file operations.
 
 ## 7. Python backend
 
@@ -309,5 +311,4 @@ and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 line
 OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) are tracked in
 `audit/JUDGE_REPORT_V09.md`; RT13 and RT26 were closed in Round 7
 (`require_os_sandbox: true` + `bwrap`/`sandbox_wrapper` + `env_clear()`; canonicalized
-`lib_dir`). The only residual documented limitation is D1 (Rust hardlink read/exists), tracked
-in `SECURITY.md`.
+`lib_dir`). The only residual documented limitation is D1 on Windows (Rust `read-file`/`file-exists` hardlink behavior; Unix D1 is closed via `std::os::unix::fs::MetadataExt::nlink()`), tracked in `SECURITY.md`.

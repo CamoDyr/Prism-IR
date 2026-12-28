@@ -188,24 +188,33 @@ fn prism_fs_atomic_write(path: &std::path::Path, bytes: &[u8]) -> bool {
 }
 "#;
 
-pub(crate) const READ_FILE: &str = r#"fn prism_read_file(rel: &str) -> &'static str {
+pub(crate) const READ_FILE: &str = r#"fn prism_read_file(rel: impl std::convert::AsRef<str>) -> std::borrow::Cow<'static, str> {
+    let rel: &str = rel.as_ref();
     let path = match prism_sandbox_path(rel) {
         Ok(path) => path,
-        Err(_) => return "",
+        Err(_) => return std::borrow::Cow::Borrowed(""),
     };
-    match std::fs::metadata(&path) {
-        Ok(meta) if meta.is_file() && meta.len() <= PRISM_MAX_FILE_BYTES as u64 => {}
-        _ => return "",
+    let meta = match std::fs::metadata(&path) {
+        Ok(meta) if meta.is_file() && meta.len() <= PRISM_MAX_FILE_BYTES as u64 => meta,
+        _ => return std::borrow::Cow::Borrowed(""),
+    };
+    #[cfg(unix)]
+    {
+        if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
+            return std::borrow::Cow::Borrowed("");
+        }
     }
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(_) => return "",
+        Err(_) => return std::borrow::Cow::Borrowed(""),
     };
-    Box::leak(text.into_boxed_str())
+    std::borrow::Cow::Owned(text)
 }
 "#;
 
-pub(crate) const WRITE_FILE: &str = r#"fn prism_write_file(rel: &str, content: &str) -> bool {
+pub(crate) const WRITE_FILE: &str = r#"fn prism_write_file(rel: impl std::convert::AsRef<str>, content: impl std::convert::AsRef<str>) -> bool {
+    let rel: &str = rel.as_ref();
+    let content: &str = content.as_ref();
     let bytes = content.as_bytes();
     if bytes.len() > PRISM_MAX_FILE_BYTES {
         return false;
@@ -221,7 +230,9 @@ pub(crate) const WRITE_FILE: &str = r#"fn prism_write_file(rel: &str, content: &
 }
 "#;
 
-pub(crate) const APPEND_FILE: &str = r#"fn prism_append_file(rel: &str, content: &str) -> bool {
+pub(crate) const APPEND_FILE: &str = r#"fn prism_append_file(rel: impl std::convert::AsRef<str>, content: impl std::convert::AsRef<str>) -> bool {
+    let rel: &str = rel.as_ref();
+    let content: &str = content.as_ref();
     let extra = content.as_bytes();
     if extra.len() > PRISM_MAX_FILE_BYTES {
         return false;
@@ -261,10 +272,22 @@ pub(crate) const APPEND_FILE: &str = r#"fn prism_append_file(rel: &str, content:
 }
 "#;
 
-pub(crate) const FILE_EXISTS: &str = r#"fn prism_file_exists(rel: &str) -> bool {
-    match prism_sandbox_path(rel) {
-        Ok(path) => path.is_file(),
-        Err(_) => false,
+pub(crate) const FILE_EXISTS: &str = r#"fn prism_file_exists(rel: impl std::convert::AsRef<str>) -> bool {
+    let rel: &str = rel.as_ref();
+    let path = match prism_sandbox_path(rel) {
+        Ok(path) => path,
+        Err(_) => return false,
+    };
+    let Ok(meta) = std::fs::metadata(&path) else { return false; };
+    if !meta.is_file() {
+        return false;
     }
+    #[cfg(unix)]
+    {
+        if std::os::unix::fs::MetadataExt::nlink(&meta) > 1 {
+            return false;
+        }
+    }
+    true
 }
 "#;

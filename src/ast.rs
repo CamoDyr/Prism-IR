@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn type_helpers_and_binops() {
         assert_eq!(Type::from_keyword("bool"), Some(Type::Bool));
-        assert_eq!(Type::Str.rust_type(), "&'static str");
+        assert_eq!(Type::Str.rust_type(), "std::borrow::Cow<'static, str>");
         assert!(Type::F64.is_numeric());
         assert!(!Type::Bool.is_numeric());
         assert_eq!(BinOp::from_symbol(">="), Some(BinOp::Ge));

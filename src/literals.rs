@@ -125,7 +125,7 @@ pub fn render_literal(lit: &Literal, ty: Type) -> String {
             _ => raw.clone(),
         },
         LitKind::Bool(b) => b.to_string(),
-        LitKind::Str(s) => rust_string_literal(s),
+        LitKind::Str(s) => format!("std::borrow::Cow::Borrowed({})", rust_string_literal(s)),
     }
 }
 
@@ -213,7 +213,10 @@ mod tests {
             line: 1,
             col: 1,
         };
-        assert_eq!(render_literal(&s, Type::Str), "\"a\\\"b\\n\"");
+        assert_eq!(
+            render_literal(&s, Type::Str),
+            "std::borrow::Cow::Borrowed(\"a\\\"b\\n\")"
+        );
         assert_eq!(prism_string_literal("x\ty"), "\"x\\ty\"");
     }
 
