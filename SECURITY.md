@@ -53,7 +53,7 @@ The six independent audit rounds and residual findings are recorded in
 
 ## 3. Honest limits and administrator responsibility
 
-### Известная граница allowlist (`RT13`: запуск интерпретаторов/тест-раннеров уровня ОС без AppContainer)
+### Known Allowlist Boundary (`RT13`: OS-level interpreters and test runners without AppContainer)
 
 `RT13` is an accepted, explicitly documented limitation: the `prism_exec_tool` allowlist is not an OS sandbox. An allowed `py -3.12 -m unittest` run executes user test code inside the sandbox with the user's OS permissions and can read/write outside the sandbox directory (for example `../outside/...`).
 
