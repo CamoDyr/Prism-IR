@@ -106,7 +106,7 @@ impl McpClient {
                 .and_then(|r| r.get("serverInfo"))
                 .and_then(|x| x.get("version"))
                 .and_then(Json::as_str),
-            Some("0.8.0")
+            Some("0.9.0")
         );
         client.notify("notifications/initialized");
         client

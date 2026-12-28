@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::diagnostics::Diagnostic;
 use crate::exec_guard::ToolConfig;
@@ -138,6 +138,9 @@ impl ShellSession {
         if !real.starts_with(root) {
             return Err(path_diag("escapes the sandbox root"));
         }
+        if is_protected_path_abs(&real) {
+            return Err(protected_diag(rel));
+        }
         if fs::symlink_metadata(&candidate).is_ok() {
             let target = fs::canonicalize(&candidate)
                 .map_err(|_| path_diag("cannot canonicalize target"))?;
@@ -149,12 +152,43 @@ impl ShellSession {
             }
             return Ok(target);
         }
-        Ok(candidate)
+        // Rebuild the not-yet-existing target from the canonical ancestor (long-name,
+        // real-case parent) so snapshot keys for aliases and 8.3 names stay identical.
+        let suffix = candidate.strip_prefix(ancestor).unwrap_or(Path::new(""));
+        let resolved = real.join(suffix);
+        if is_protected_path_abs(&resolved) {
+            return Err(protected_diag(rel));
+        }
+        Ok(resolved)
+    }
+
+    /// Canonical sandbox-relative key for session snapshots (case/alias normalised).
+    fn snapshot_key(&self, path: &Path) -> String {
+        let rel = path.strip_prefix(&self.sandbox_root).unwrap_or(path);
+        let mut out = String::new();
+        for comp in rel.components() {
+            if let Component::Normal(name) = comp {
+                if !out.is_empty() {
+                    out.push('/');
+                }
+                out.push_str(&name.to_string_lossy());
+            }
+        }
+        out
     }
 
     /// Snapshot the original bytes (or absence) of a file before its first session change.
     pub fn record_original(&mut self, rel: &str, path: &Path) -> Result<(), Diagnostic> {
-        if self.snapshots.contains_key(rel) {
+        let key = self.snapshot_key(path);
+        if key.is_empty() {
+            return Err(diag(
+                "E_SANDBOX",
+                rel,
+                format!("Shell path '{}' rejected", rel),
+                "Use sandbox-relative paths like notes/a.txt.",
+            ));
+        }
+        if self.snapshots.contains_key(&key) {
             return Ok(());
         }
         match fs::symlink_metadata(path) {
@@ -193,10 +227,10 @@ impl ShellSession {
                     ));
                 }
                 self.snapshot_bytes = new_total;
-                self.snapshots.insert(rel.to_string(), Some(bytes));
+                self.snapshots.insert(key, Some(bytes));
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                self.snapshots.insert(rel.to_string(), None);
+                self.snapshots.insert(key, None);
             }
             Err(e) => {
                 return Err(diag(

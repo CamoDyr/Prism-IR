@@ -91,16 +91,17 @@ the same state machine as a line-oriented JSON REPL (one `(step (...))` per stdi
   `E_SESSION_TAINT` until `(step (reset-taint))` (`--no-strict-taint` is an explicit CLI
   opt-out). `tainted` and `fuel_left` are always reported in the step JSON.
 - Fuel defaults to `500_000` (`read-file`/`write-file`/`append-file` 100, `exec` 1,000,
-  `run-ir` 2,000); exhaustion returns `E_FUEL_EXHAUSTED`. Writes are capped at 1 MiB/file
-  and 5 MiB per session (`E_WRITE_QUOTA`), are atomic temp+rename, reject hardlinks on
-  every platform via file-identity link count (`E_SANDBOX`), canonicalize existing paths
-  before the protected-path check (blocking Windows 8.3 aliases), and are snapshotted for
-  transactional `(step (undo-session))` rollback with preflight + mid-apply rollback
-  (`E_UNDO`). Invalid UTF-8 step lines return `E_STEP_SYNTAX` JSON and the session
+  `run-ir` 2,000); exhaustion returns `E_FUEL_EXHAUSTED`; reads above 1 MiB return
+  `E_READ_LIMIT` and non-zero `exec` exits return `E_TOOL_EXIT`. Writes are capped at
+  1 MiB/file and 5 MiB per session (`E_WRITE_QUOTA`), are atomic temp+rename, reject
+  hardlinks on every platform via file-identity link count (`E_SANDBOX`), canonicalize
+  existing paths before the protected-path check (blocking Windows 8.3 aliases), and are
+  snapshotted for transactional `(step (undo-session))` rollback with preflight + mid-apply
+  rollback (`E_UNDO`). Invalid UTF-8 step lines return `E_STEP_SYNTAX` JSON and the session
   continues; the GBNF string rule excludes raw control characters (`\x00-\x1f`).
 - Paths must be sandbox-relative (no `..`, absolute paths, backslashes, `:` or reparse
-  components); protected files (`Cargo.toml`, `.env*`, `.pem`, `.ssh`, `.git`,
-  `prism-tools.json`) return `E_PROTECTED_PATH`.
+  components); protected files (`Cargo.toml`, `package.json`, `.env*`, `.pem`, `.ssh`, `.git`,
+  `prism-tools.json`, `.prism_backup/`, `.prism_mcp/`) return `E_PROTECTED_PATH`.
 - `(step (exec "<tool>" "<arg>" ...))` reuses the `prism_exec_tool` allowlist, OS-sandbox
   and `env_clear()` policy, so it is disabled unless `--tools-config` was supplied.
 - `(step (run-ir "<code>"))` runs the normal `check -> explain -> compile -> tests` Python

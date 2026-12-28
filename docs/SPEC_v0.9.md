@@ -345,7 +345,7 @@ or as MCP `isError: true` results with the same code and a compact hint.
 ## 12. Verification requirements
 
 The release is accepted only when `cargo fmt --all -- --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (166 tests,
+`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (168 tests,
 including `tests/v09_prism_shell.rs`)
 and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 lines,
 `Cargo.toml` has zero external dependencies, and generated Rust compiles with

@@ -569,6 +569,145 @@ fn v09_shell_round8_undo_readonly_preflight_is_atomic() {
 }
 
 #[test]
+fn v09_shell_round9_repeated_overwrites_and_append_undo() {
+    let (sb, mut s) = session("r9_overwrite", true);
+    fs::create_dir_all(sb.join("notes")).unwrap();
+    fs::write(sb.join("notes/keep.txt"), "original").unwrap();
+    for v in ["v1", "v2", "v3", "v4", "v5"] {
+        let r = step(
+            &mut s,
+            &format!("(step (write-file \"notes/keep.txt\" \"{}\"))", v),
+        );
+        assert_eq!(status_of(&r), "ok", "{:?}", r);
+    }
+    let r = step(&mut s, "(step (append-file \"notes/keep.txt\" \"+tail\"))");
+    assert_eq!(status_of(&r), "ok");
+    for v in ["c1", "c2", "c3"] {
+        let r = step(
+            &mut s,
+            &format!("(step (write-file \"notes/created.txt\" \"{}\"))", v),
+        );
+        assert_eq!(status_of(&r), "ok");
+    }
+    assert_eq!(
+        fs::read_to_string(sb.join("notes/keep.txt")).unwrap(),
+        "v5+tail"
+    );
+    let r = step(&mut s, "(step (undo-session))");
+    assert_eq!(status_of(&r), "ok", "{:?}", r);
+    assert!(output_of(&r).contains("restored=1"));
+    assert!(output_of(&r).contains("removed=1"));
+    assert_eq!(
+        fs::read_to_string(sb.join("notes/keep.txt")).unwrap(),
+        "original"
+    );
+    assert!(!sb.join("notes/created.txt").exists());
+    let r = step(&mut s, "(step (undo-session))");
+    assert!(output_of(&r).contains("restored=0 removed=0"));
+}
+
+#[cfg(windows)]
+fn short_alias(dir: &Path, long: &str) -> Option<String> {
+    let out = Command::new("cmd")
+        .args(["/C", "dir", "/X", dir.to_str()?])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        if line
+            .to_ascii_lowercase()
+            .contains(&long.to_ascii_lowercase())
+        {
+            for tok in line.split_whitespace() {
+                if tok.contains('~') {
+                    return Some(tok.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn v09_shell_round9_alias_and_case_snapshot_consistency() {
+    let (sb, mut s) = session("r9_alias", true);
+    fs::create_dir_all(sb.join(".prism_backup").join("run-00000001")).unwrap();
+    fs::write(
+        sb.join(".prism_backup")
+            .join("run-00000001")
+            .join("meta.txt"),
+        "META_ORIGINAL",
+    )
+    .unwrap();
+    fs::create_dir_all(sb.join("notes")).unwrap();
+    fs::write(sb.join("notes/keep.txt"), "ORIGINAL").unwrap();
+
+    #[cfg(windows)]
+    {
+        let r = step(&mut s, "(step (write-file \"NOTES/KEEP.TXT\" \"upper\"))");
+        assert_eq!(status_of(&r), "ok");
+        let r = step(&mut s, "(step (write-file \"notes/keep.txt\" \"lower\"))");
+        assert_eq!(status_of(&r), "ok");
+        let r = step(&mut s, "(step (undo-session))");
+        assert_eq!(status_of(&r), "ok", "{:?}", r);
+        assert_eq!(
+            fs::read_to_string(sb.join("notes/keep.txt")).unwrap(),
+            "ORIGINAL"
+        );
+
+        if let Some(alias) = short_alias(&sb, ".prism_backup") {
+            for rel in [
+                format!("{}/new.txt", alias),
+                format!("{}/nested/new.txt", alias),
+            ] {
+                for cmd in ["write-file", "append-file"] {
+                    let r = step(&mut s, &format!("(step ({} \"{}\" \"PWN\"))", cmd, rel));
+                    assert_eq!(code_of(&r), "E_PROTECTED_PATH", "{} {}: {:?}", cmd, rel, r);
+                }
+            }
+            assert!(!sb.join(".prism_backup/new.txt").exists());
+            assert!(!sb.join(".prism_backup/nested").exists());
+        }
+
+        let long = "longfilename_r9.txt";
+        fs::write(sb.join("notes").join(long), "LONG_ORIGINAL").unwrap();
+        if let Some(alias) = short_alias(&sb.join("notes"), long) {
+            let r = step(
+                &mut s,
+                &format!("(step (write-file \"notes/{}\" \"via-alias\"))", alias),
+            );
+            assert_eq!(status_of(&r), "ok");
+            let r = step(
+                &mut s,
+                &format!("(step (write-file \"notes/{}\" \"via-long\"))", long),
+            );
+            assert_eq!(status_of(&r), "ok");
+            let r = step(&mut s, "(step (undo-session))");
+            assert_eq!(status_of(&r), "ok", "{:?}", r);
+            assert_eq!(
+                fs::read_to_string(sb.join("notes").join(long)).unwrap(),
+                "LONG_ORIGINAL"
+            );
+        }
+
+        let uni = "notes/café.txt";
+        fs::write(sb.join(uni), "UNI_ORIGINAL").unwrap();
+        let r = step(&mut s, "(step (write-file \"NOTES/CAFÉ.TXT\" \"upper\"))");
+        assert_eq!(status_of(&r), "ok");
+        let r = step(&mut s, "(step (write-file \"notes/café.txt\" \"lower\"))");
+        assert_eq!(status_of(&r), "ok");
+        let r = step(&mut s, "(step (undo-session))");
+        assert_eq!(status_of(&r), "ok", "{:?}", r);
+        assert_eq!(fs::read_to_string(sb.join(uni)).unwrap(), "UNI_ORIGINAL");
+    }
+    #[cfg(not(windows))]
+    {
+        let r = step(&mut s, "(step (status))");
+        assert_eq!(status_of(&r), "ok");
+    }
+}
+
+#[test]
 fn v09_shell_round8_invalid_utf8_and_grammar_controls() {
     let dir = workdir("r8_utf8");
     let sb = dir.join("sandbox");

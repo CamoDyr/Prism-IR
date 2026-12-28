@@ -103,7 +103,7 @@ fn dispatch(
                 ("capabilities", obj(vec![("tools", obj(vec![]))])),
                 (
                     "serverInfo",
-                    obj(vec![("name", s("prism-mcp")), ("version", s("0.8.0"))]),
+                    obj(vec![("name", s("prism-mcp")), ("version", s("0.9.0"))]),
                 ),
                 (
                     "instructions",

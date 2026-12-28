@@ -7,7 +7,7 @@
 > codebase (branch `feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7
 > (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26;
 > Round 8 (`prism shell` stress & red-team audit, `tests/v09_prism_shell.rs`) attacks the
-> persistent `prism shell` / `prism_shell_step` surface and brings the suite to 166/166 tests.
+> persistent `prism shell` / `prism_shell_step` surface and brings the suite to 168/168 tests (two additional shell edge-case tests from the final pre-publish adversarial pass).
 > Current v0.9.0 release binaries (source audit fixes below are not rebuilt/published here):
 >
 > | v0.9.0 artifact | Size | SHA-256 |
@@ -19,7 +19,7 @@
 > `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
 > GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-> PASS, `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
+> PASS, `cargo test --all-targets` **168/168 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
 > **Round 7 OS-sandbox & environment hardening:** RT13 and RT26 are closed by default —
 > `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
 > `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
@@ -622,15 +622,16 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 | Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
 | `dist\prism-v09.exe` | 1,316,352 B, SHA-256 `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
 | `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
-| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 166 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Shell extension + Round 8 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 12 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass |
+| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 168 passed; `scripts\verify.ps1` 22 checks / 0 failed |
+| Shell extension + Round 8 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 14 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass + final pre-publish adversarial pass |
 | Status | **PASS** for all 8 audit rounds; RT13 and RT26 closed in Round 7; Round 8 shell audit 24/24 checks contained after fixes; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
 
-No new defects were found after Round 6 in the audited codebase. Round 7 (Section 11:
-OS sandbox enforcement, env_clear whitelist and RT26 lib_dir confinement) is part of the
-eight-round v0.9.0 record (Round 8 in Section 12). The Spectrum Violet 14B v25 model and dataset are published on
-Hugging Face (`CamoDyr/spectrum-violet-14b-v25`, `CamoDyr/spectrum-violet-14b-v25-dataset`);
-metrics and limitations are reported in `README.md` and `docs/SPEC_v0.9.md`.
+Round 7 found no new compiler defects beyond closing RT13/RT26 (Section 11); Round 8 found
+and fixed D8.1–D8.4 in the shell extension (Section 12.5). Round 7 and Round 8 are part of
+the eight-round v0.9.0 record. The Spectrum Violet 14B v25 model and dataset are published
+on Hugging Face (`CamoDyr/spectrum-violet-14b-v25`, `CamoDyr/spectrum-violet-14b-v25-dataset`);
+model metrics are reported in `README.md` (and `eval_kit/results/`); security limitations
+are documented in `SECURITY.md` and `docs/SPEC_v0.9.md`.
 
 ---
 
@@ -659,8 +660,9 @@ Rounds 1–6 findings:
 - **RT26 closed:** `prism_run` canonicalizes `lib_dir` and rejects directories outside the
   sandbox or the configured library root with `E_LIB_IO`.
 
-Verification after Round 7: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-PASS, `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
+Verification after Round 7 (historical): `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
+PASS, `cargo test --all-targets` **151/151 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
+Current verification after the final pre-publish adversarial pass is **168/168 passed** with 99 `src/*.rs` files ≤ 300 lines (Section 12.6).
 New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
 leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
 escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`
@@ -692,16 +694,19 @@ This post-audit feature extension adds the persistent `ShellSession` (`src/shell
   file-identity link count (`E_SANDBOX`); transactional `(step (undo-session))` with preflight
   + mid-apply rollback (`E_UNDO`); `exec` reuses `exec_guard` OS sandbox + `env_clear()`;
   `run-ir` runs the normal compiler pipeline; invalid UTF-8 lines return `E_STEP_SYNTAX` JSON
-  and the session continues.
+  and the session continues. `read-file` targets above 1 MiB return `E_READ_LIMIT`; non-zero
+  `exec` exits return `E_TOOL_EXIT`.
 - GBNF: `prism shell --emit-gbnf` exports the compact step grammar (`src/shell_gbnf.rs` ==
   `docs/prism_shell.gbnf`, 659 bytes) with string rule
   `string ::= "\"" ("\\" ["\\nrt] | [^"\\\x00-\x1f])* "\""`.
-- Regression coverage: `tests/v09_prism_shell.rs` (12 integration tests: REPL round trip,
+- Regression coverage: `tests/v09_prism_shell.rs` (14 integration tests: REPL round trip,
   `E_SESSION_TAINT` gate + reset, fuel quota + 5 MiB write quota, protected paths + junction
   swap `E_SANDBOX`, transactional `undo-session`, `run-ir`, `--emit-gbnf`, persistent MCP
   `prism_shell_step`, non-strict taint/exec-disabled, plus Round 8 regression tests for
   protected aliases/hardlinks, ReadOnly undo preflight/retry, and invalid UTF-8/grammar
-  controls), plus unit tests in `shell_parse.rs` and `shell_gbnf.rs`.
+  controls), plus final pre-publish edge-case tests for repeated overwrite/append undo and
+  8.3/case-alias snapshot consistency, and unit tests in `shell_parse.rs` and
+  `shell_gbnf.rs`.
 
 ### 12.2. Stage 1 — Round 8.1 Red-Team (RS01..RS12)
 
@@ -776,14 +781,28 @@ shell` and `target\debug\prism-mcp.exe` against isolated sandboxes under
   control characters in strings. Regression
   `v09_shell_round8_invalid_utf8_and_grammar_controls`.
 
+- **Final pre-publish adversarial pass (D9.1/D9.2):** additional edge cases outside
+  Round 8 found two shell defects: (D9.1) an 8.3 alias to a protected directory
+  (`PRISM_~1/newfile.txt` for `.prism_backup`/`.prism_mcp`) bypassed protected checks for
+  not-yet-existing files; fixed in `src/shell_state.rs` by checking `is_protected_path_abs`
+  on the canonical existing ancestor and rebuilding the new target path from that canonical
+  ancestor. (D9.2) `undo-session` keyed snapshots by raw `rel`, so case/8.3 variants of the
+  same file produced duplicate snapshots and restored an intermediate version; fixed by a
+  canonical sandbox-relative `snapshot_key()` (final canonical case/alias). Regressions:
+  `v09_shell_round9_repeated_overwrites_and_append_undo` and
+  `v09_shell_round9_alias_and_case_snapshot_consistency`; `run-ir` audits confirmed no
+  escape outside `--sandbox`, strict session taint intact, exec OS-sandbox/`env_clear()`
+  behavior intact, and MCP TOCTOU rejected with `E_SANDBOX`.
+
 ### 12.6. Re-verification after fixes
 
 - Audit runner: **24/24** checks pass (Stage 1: 12/12 RS01–RS12; Stage 2: 8/8 RS13–RS20;
   Stage 3: 4/4 emit/docs/grammar/fuzz checks, 500/500 vectors).
 - `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings` PASS,
-  `cargo test --all-targets` **166/166 passed**, `scripts\verify.ps1` **22 checks / 0 failed**,
+  `cargo test --all-targets` **168/168 passed**, `scripts\verify.ps1` **22 checks / 0 failed**,
   all 99 `src/*.rs` files ≤ 300 lines, zero external crates, generated Rust remains
   `#![forbid(unsafe_code)]`.
-- `tests/v09_prism_shell.rs` now has 12 tests (9 baseline + 3 Round 8 regression tests).
+- `tests/v09_prism_shell.rs` now has 14 tests (9 baseline + 3 Round 8 regression tests + 2
+  final pre-publish adversarial edge-case tests).
   Changes are local/synced to `public` without push; release assets/`dist/` are not rebuilt in
   this audit stage.
