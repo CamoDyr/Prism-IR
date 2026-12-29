@@ -7,19 +7,19 @@
 > codebase (branch `feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7
 > (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26;
 > Round 8 (`prism shell` stress & red-team audit, `tests/v09_prism_shell.rs`) attacks the
-> persistent `prism shell` / `prism_shell_step` surface and brings the suite to 168/168 tests (two additional shell edge-case tests from the final pre-publish adversarial pass).
-> Current v0.9.0 release binaries (rebuilt and published for Round 9):
+> persistent `prism shell` / `prism_shell_step` surface and brings the suite to 170/170 tests (two additional shell edge-case tests from the final pre-publish adversarial pass plus two Host vs. Model reset-taint boundary tests).
+> Current v0.9.0 release binaries (rebuilt and published for Round 9 + reset-taint boundary hardening):
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
-> | `dist\prism-v09.exe` | 1,657,344 B | `cc7f06f57f2c23c9686ad815ea0a18b57ecfb3b1c869d2098c868338cd192093` |
-> | `dist\prism-mcp.exe` | 1,470,976 B | `90ba8d4c5f11ab4e208c6fb48ae60de25677ac96fb5342defb37e68eec86afb8` |
+> | `dist\prism-v09.exe` | 1,661,952 B | `a4538d97757dcbd70691f81ab5c9c3822f8e23f7d5081a94a39f8afae04797f0` |
+> | `dist\prism-mcp.exe` | 1,474,560 B | `6ed5a6e22a4dc8ab09689210910f142b95e2c1f885b549d9317800d91b65cc34` |
 >
-> Public release: branches `public` / `main`, tag `v0.9.0`; release commit
-> `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`,
+> Public release: branches `public` / `main`, tag `v0.9.0`; release includes Round 9
+> (`6d31621`) and post-publish Host vs. Model reset-taint boundary hardening; tag `v0.9.0` tracks the latest published release commit,
 > GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
-> PASS, `cargo test --all-targets` **168/168 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
+> PASS, `cargo test --all-targets` **170/170 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 100 `src/*.rs` files ≤ 300 lines).
 > **Round 7 OS-sandbox & environment hardening:** RT13 and RT26 are closed by default —
 > `prism_exec_tool` requires `require_os_sandbox: true` (auto `bwrap` on Unix, explicit
 > `sandbox_wrapper` on Windows, `env_clear()` minimal base environment) and `prism_run`
@@ -619,11 +619,11 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 |---|---|
 | Release | Prism-IR v0.9.0 (Latest, Round 9 published) |
 | Audited codebase | Eight audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure; Round 8 `prism shell` stress & red-team audit adds `src/shell_undo.rs` and shell path/hardlink/undo/UTF-8 hardening (Section 12) |
-| Public commit | release code `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`; tag `v0.9.0` tracks the latest published `public`/`main` commit (release metadata refresh) |
-| `dist\prism-v09.exe` | 1,657,344 B, SHA-256 `cc7f06f57f2c23c9686ad815ea0a18b57ecfb3b1c869d2098c868338cd192093` |
-| `dist\prism-mcp.exe` | 1,470,976 B, SHA-256 `90ba8d4c5f11ab4e208c6fb48ae60de25677ac96fb5342defb37e68eec86afb8` |
-| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 168 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Shell extension + Round 8 + Round 9 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 14 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass + final pre-publish adversarial pass (D9.1/D9.2) |
+| Public commit | release includes Round 9 (`6d31621`) and post-publish Host vs. Model reset-taint hardening; tag `v0.9.0` tracks the latest published `public`/`main` commit |
+| `dist\prism-v09.exe` | 1,661,952 B, SHA-256 `a4538d97757dcbd70691f81ab5c9c3822f8e23f7d5081a94a39f8afae04797f0` |
+| `dist\prism-mcp.exe` | 1,474,560 B, SHA-256 `6ed5a6e22a4dc8ab09689210910f142b95e2c1f885b549d9317800d91b65cc34` |
+| Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 170 passed; `scripts\verify.ps1` 22 checks / 0 failed |
+| Shell extension + Round 8 + Round 9 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `src/mcp_cli.rs`, `tests/v09_prism_shell.rs` 16 tests, `docs/prism_shell.gbnf`, `docs/prism_shell_untrusted.gbnf`); Round 8 audit 24/24 checks pass + final pre-publish adversarial pass (D9.1/D9.2) + Host vs. Model reset-taint boundary |
 | Status | **PASS** for all 8 audit rounds; RT13 and RT26 closed in Round 7; Round 8 shell audit 24/24 checks contained after fixes; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
 
 Round 7 found no new compiler defects beyond closing RT13/RT26 (Section 11); Round 8 found
@@ -663,7 +663,7 @@ Rounds 1–6 findings:
 
 Verification after Round 7 (historical): `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
 PASS, `cargo test --all-targets` **151/151 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 91 `src/*.rs` files ≤ 300 lines).
-Current verification after the final pre-publish adversarial pass is **168/168 passed** with 99 `src/*.rs` files ≤ 300 lines (Section 12.6).
+Current verification after reset-taint boundary hardening is **170/170 passed** with 100 `src/*.rs` files ≤ 300 lines (Section 12.6/12.7).
 New regression tests in `tests/v08_round7_hardening.rs` cover env_clear (secret/PYTHONPATH not
 leaked), default `require_os_sandbox` enforcement, custom `sandbox_wrapper`, and RT26 lib_dir
 escape rejection. `SECURITY.md`, `README.md`, `docs/OPENCODE_MCP.md` and `docs/SPEC_v0.9.md`
@@ -700,7 +700,7 @@ This post-audit feature extension adds the persistent `ShellSession` (`src/shell
 - GBNF: `prism shell --emit-gbnf` exports the compact step grammar (`src/shell_gbnf.rs` ==
   `docs/prism_shell.gbnf`, 659 bytes) with string rule
   `string ::= "\"" ("\\" ["\\nrt] | [^"\\\x00-\x1f])* "\""`.
-- Regression coverage: `tests/v09_prism_shell.rs` (14 integration tests: REPL round trip,
+- Regression coverage: `tests/v09_prism_shell.rs` (16 integration tests: REPL round trip,
   `E_SESSION_TAINT` gate + reset, fuel quota + 5 MiB write quota, protected paths + junction
   swap `E_SANDBOX`, transactional `undo-session`, `run-ir`, `--emit-gbnf`, persistent MCP
   `prism_shell_step`, non-strict taint/exec-disabled, plus Round 8 regression tests for
@@ -800,11 +800,27 @@ shell` and `target\debug\prism-mcp.exe` against isolated sandboxes under
 - Audit runner: **24/24** checks pass (Stage 1: 12/12 RS01–RS12; Stage 2: 8/8 RS13–RS20;
   Stage 3: 4/4 emit/docs/grammar/fuzz checks, 500/500 vectors).
 - `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings` PASS,
-  `cargo test --all-targets` **168/168 passed**, `scripts\verify.ps1` **22 checks / 0 failed**,
-  all 99 `src/*.rs` files ≤ 300 lines, zero external crates, generated Rust remains
+  `cargo test --all-targets` **170/170 passed**, `scripts\verify.ps1` **22 checks / 0 failed**,
+  all 100 `src/*.rs` files ≤ 300 lines, zero external crates, generated Rust remains
   `#![forbid(unsafe_code)]`.
-- `tests/v09_prism_shell.rs` now has 14 tests (9 baseline + 3 Round 8 regression tests + 2
-  final pre-publish adversarial edge-case tests).
+- `tests/v09_prism_shell.rs` now has 16 tests (9 baseline + 3 Round 8 regression tests + 2 final
+  pre-publish adversarial edge-case tests + 2 reset-taint boundary tests).
   Changes are pushed to `public`/`main` (release code `6d31621`, tag `v0.9.0` tracking the latest published release commit);
   `dist/` binaries/archive and GitHub Release `v0.9.0` assets were rebuilt and republished
   (archive `dist/Prism-IR-v0.9.0-windows-x64.zip`, binaries and `SHA256SUMS.txt`).
+
+### 12.7. Host vs. Model trust boundary ? `reset-taint` and untrusted GBNF
+
+Post-publish hardening closes the model-controlled taint-reset boundary:
+
+- `ShellSession.allow_model_reset_taint` is `true` by default for the human CLI `prism shell`
+  but **`false` by default for `prism-mcp`** (`prism_shell_step`, model-generated steps).
+- When false, `(step (reset-taint))` returns `E_TAINT_RESET_DENIED` and `session.tainted`
+  remains `true`; model-initiated steps cannot clear the barrier. The host may opt in
+  explicitly with `prism-mcp --allow-model-reset-taint` (`src/mcp_cli.rs`).
+- `prism shell --emit-gbnf --no-reset-taint` exports `docs/prism_shell_untrusted.gbnf`,
+  a GBNF grammar that omits `reset-taint` entirely so constrained models cannot generate the
+  boundary-crossing command. `docs/prism_shell.gbnf` / `--emit-gbnf` remain the host grammar.
+- Regression tests: `v09_shell_mcp_reset_taint_denied_by_default` and
+  `v09_shell_mcp_allow_model_reset_taint_and_untrusted_gbnf` (2 new tests; total **170/170**,
+  `tests/v09_prism_shell.rs` 16 tests, 100 `src/*.rs` files <= 300 lines).

@@ -210,6 +210,10 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
   `run-ir` 2,000; exhaustion is `E_FUEL_EXHAUSTED`. `read-file`, `exec` and `run-ir` set
   `tainted = true`; with `strict_taint = true`, `write-file`, `append-file` and `exec`
   return `E_SESSION_TAINT` until `(step (reset-taint))` (CLI opt-out `--no-strict-taint`).
+  `ShellSession.allow_model_reset_taint` is `true` by default for the human CLI `prism shell`
+  but `false` by default for MCP `prism-mcp` (`--allow-model-reset-taint` is the explicit
+  host opt-in); when false, `(step (reset-taint))` returns `E_TAINT_RESET_DENIED` and leaves
+  `tainted = true` (Host vs. Model trust boundary).
   Paths are sandbox-relative; traversal/absolute/backslash/colon/reparse paths return
   `E_SANDBOX`; protected files return `E_PROTECTED_PATH`; writes are limited to 1 MiB/file
   and 5 MiB/session (`E_WRITE_QUOTA`), use atomic temp+rename, reject hardlinks on every
@@ -241,10 +245,13 @@ persistent `ShellSession` (Section 8) and returns the same JSON object in
 ### 9.1. `prism shell` CLI and GBNF
 
 `prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>]
-[--no-strict-taint] [--emit-gbnf]` reads one `(step (...))` command per stdin line and
-prints one deterministic JSON result per line. `--emit-gbnf` prints the compact GBNF
-grammar (also stored in `docs/prism_shell.gbnf`) restricting LLM output to valid
-`(step (...))` forms for the eight commands above.
+[--no-strict-taint] [--no-reset-taint] [--emit-gbnf]` reads one `(step (...))` command per
+stdin line and prints one deterministic JSON result per line. `--emit-gbnf` prints the
+compact host GBNF grammar (also stored in `docs/prism_shell.gbnf`) restricting output to
+valid `(step (...))` forms for the eight commands above; `--emit-gbnf --no-reset-taint`
+prints the untrusted model grammar (`docs/prism_shell_untrusted.gbnf`) which omits the
+`reset-taint` rule entirely. `prism-mcp` accepts `--allow-model-reset-taint` (default false)
+to opt into model-initiated resets; otherwise model steps get `E_TAINT_RESET_DENIED`.
 
 ## 10. CLI, manifest and exit codes
 
@@ -257,8 +264,8 @@ prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <pa
 prism undo
 prism catalog --lib-dir <dir> [--compact]
 prism emit-gbnf
-prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf]
-prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>]
+prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--no-reset-taint] [--emit-gbnf]
+prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>] [--allow-model-reset-taint]
 ```
 
 Flags may appear in any order; missing/duplicate/unknown options are `E_USAGE`
@@ -332,7 +339,8 @@ Tooling, sandbox, backup and MCP diagnostics:
 | `E_TEST` | MCP `prism_run` generated example tests failed |
 | `E_TIMEOUT` | MCP `prism_run` Python/Rust execution timed out (30 s / 60 s) |
 | `E_STEP_SYNTAX` | Malformed `prism shell` `(step (...))` command |
-| `E_SESSION_TAINT` | `write-file`/`append-file`/`exec` blocked by strict session taint; call `(step (reset-taint))` |
+| `E_SESSION_TAINT` | `write-file`/`append-file`/`exec` blocked by strict session taint; host must call `(step (reset-taint))` |
+| `E_TAINT_RESET_DENIED` | Model-initiated `(step (reset-taint))` denied by the Host vs. Model trust boundary (MCP default; opt in with `prism-mcp --allow-model-reset-taint`) |
 | `E_FUEL_EXHAUSTED` | Persistent shell session fuel exhausted |
 | `E_WRITE_QUOTA` | Shell file >1 MiB, session writes >5 MiB, or undo snapshot quota exceeded |
 | `E_READ_LIMIT` | Shell `read-file` target exceeds 1 MiB |
@@ -345,7 +353,7 @@ or as MCP `isError: true` results with the same code and a compact hint.
 ## 12. Verification requirements
 
 The release is accepted only when `cargo fmt --all -- --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (168 tests,
+`cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (170 tests,
 including `tests/v09_prism_shell.rs`)
 and `scripts/verify.ps1` (22 checks) pass, all `src/*.rs` files are ≤ 300 lines,
 `Cargo.toml` has zero external dependencies, and generated Rust compiles with

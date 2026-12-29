@@ -65,10 +65,7 @@ impl ShellSession {
         }
         match cmd {
             StepCmd::Status => self.step_status(),
-            StepCmd::ResetTaint => {
-                self.tainted = false;
-                self.ok_json("tainted reset")
-            }
+            StepCmd::ResetTaint => self.step_reset_taint(),
             StepCmd::UndoSession => self.step_undo(),
             StepCmd::ReadFile(rel) => self.step_read(&rel),
             StepCmd::WriteFile(rel, content) => self.step_write(&rel, &content, false),
@@ -76,6 +73,17 @@ impl ShellSession {
             StepCmd::Exec { tool, args } => self.step_exec(&tool, &args),
             StepCmd::RunIr(code) => self.step_run_ir(&code),
         }
+    }
+
+    fn step_reset_taint(&mut self) -> String {
+        if !self.allow_model_reset_taint {
+            return self.err_json(
+                "E_TAINT_RESET_DENIED",
+                "reset-taint is a Host vs. Model trust boundary; model-initiated reset is disabled (host CLI `prism shell` allows it; enable explicitly with `prism-mcp --allow-model-reset-taint`)",
+            );
+        }
+        self.tainted = false;
+        self.ok_json("tainted reset")
     }
 
     fn step_status(&self) -> String {

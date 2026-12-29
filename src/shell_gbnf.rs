@@ -16,8 +16,29 @@ ws ::= [ \t\r\n]*
 ws1 ::= [ \t\r\n]+
 "#;
 
+/// Host-only reset grammar: `reset-taint` is intentionally absent so untrusted
+/// model output cannot even generate the host/trust-boundary command.
+pub const UNTRUSTED_GRAMMAR: &str = r#"root ::= ws step ws
+step ::= "(" ws "step" ws command ws ")"
+command ::= read-file | write-file | append-file | exec | run-ir | status | undo-session
+read-file ::= "(" ws "read-file" ws string ws ")"
+write-file ::= "(" ws "write-file" ws string ws1 string ws ")"
+append-file ::= "(" ws "append-file" ws string ws1 string ws ")"
+exec ::= "(" ws "exec" ws1 string (ws1 string)* ws ")"
+run-ir ::= "(" ws "run-ir" ws1 string ws ")"
+status ::= "(" ws "status" ws ")"
+undo-session ::= "(" ws "undo-session" ws ")"
+string ::= "\"" ("\\" ["\\nrt] | [^"\\\x00-\x1f])* "\""
+ws ::= [ \t\r\n]*
+ws1 ::= [ \t\r\n]+
+"#;
+
 pub fn grammar() -> &'static str {
     GRAMMAR
+}
+
+pub fn grammar_no_reset_taint() -> &'static str {
+    UNTRUSTED_GRAMMAR
 }
 
 #[cfg(test)]

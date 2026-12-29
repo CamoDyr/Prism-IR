@@ -88,8 +88,12 @@ the same state machine as a line-oriented JSON REPL (one `(step (...))` per stdi
   `FileId`); a junction/symlink swap between steps returns `E_SANDBOX`.
 - Strict session taint is on by default: `read-file`, `exec` and `run-ir` set
   `tainted: true`; subsequent `write-file`, `append-file` and `exec` steps fail with
-  `E_SESSION_TAINT` until `(step (reset-taint))` (`--no-strict-taint` is an explicit CLI
-  opt-out). `tainted` and `fuel_left` are always reported in the step JSON.
+  `E_SESSION_TAINT` until the host-side `(step (reset-taint))` (`--no-strict-taint` is an
+  explicit CLI opt-out). **Host vs. Model trust boundary:** `prism-mcp` denies
+  model-initiated `(step (reset-taint))` with `E_TAINT_RESET_DENIED` and keeps
+  `tainted: true`; only the host can opt in explicitly with
+  `prism-mcp --allow-model-reset-taint`. Human CLI `prism shell` allows reset-taint by
+  default. `tainted` and `fuel_left` are always reported in the step JSON.
 - Fuel defaults to `500_000` (`read-file`/`write-file`/`append-file` 100, `exec` 1,000,
   `run-ir` 2,000); exhaustion returns `E_FUEL_EXHAUSTED`; reads above 1 MiB return
   `E_READ_LIMIT` and non-zero `exec` exits return `E_TOOL_EXIT`. Writes are capped at
@@ -106,8 +110,10 @@ the same state machine as a line-oriented JSON REPL (one `(step (...))` per stdi
   and `env_clear()` policy, so it is disabled unless `--tools-config` was supplied.
 - `(step (run-ir "<code>"))` runs the normal `check -> explain -> compile -> tests` Python
   pipeline inside the session; `(step (status))` reports session state.
-- `prism shell --emit-gbnf` (and `docs/prism_shell.gbnf`) provides the GBNF grammar
-  restricting LLM output to valid `(step (...))` forms.
+- `prism shell --emit-gbnf` (and `docs/prism_shell.gbnf`) provides the host GBNF grammar
+- restricting LLM output to valid `(step (...))` forms; `prism shell --emit-gbnf
+- `--no-reset-taint` (and `docs/prism_shell_untrusted.gbnf`) exports the untrusted model
+- grammar without the `reset-taint` rule so a constrained model cannot emit a taint reset.
 
 ## Sandbox Security (Poka-Yoke)
 
@@ -152,7 +158,8 @@ Example `opencode.json` / `opencode.jsonc`:
 }
 ```
 
-`--tools-config` may be omitted — then `prism_exec_tool` is completely disabled.
+`--allow-model-reset-taint` is an explicit host opt-in; without it `prism_shell_step`
+denies model-initiated `reset-taint` with `E_TAINT_RESET_DENIED`. `--tools-config` may be omitted — then `prism_exec_tool` is completely disabled.
 `--sandbox` must be a separate working folder (not a root/system folder, not a
 UNC/device path and not a symlink/junction, with no `.env`/`.ssh`/`*.pem`). Remember:
 `--sandbox` and `current_dir` remain path-resolution guards; with the default

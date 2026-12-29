@@ -29,6 +29,7 @@ pub mod lel;
 pub mod lexer;
 pub mod literals;
 pub mod loop_check;
+pub mod mcp_cli;
 pub mod mcp_exec;
 pub mod mcp_exec_tool;
 pub mod mcp_json;

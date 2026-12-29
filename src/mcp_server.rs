@@ -1,7 +1,6 @@
 //! Std-only Prism MCP server (`prism-mcp`): newline-delimited JSON-RPC 2.0 over stdio.
 
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
 use std::process::exit;
 
 use crate::exec_guard;
@@ -161,67 +160,11 @@ fn handle_line(ctx: &ToolContext, shell: &mut ShellSession, line: &str) -> Optio
     }
 }
 
-fn parse_cli() -> (PathBuf, String, Option<PathBuf>) {
-    let mut args: Vec<String> = Vec::new();
-    for arg in std::env::args_os().skip(1) {
-        match arg.into_string() {
-            Ok(value) => args.push(value),
-            Err(_) => {
-                eprintln!("prism-mcp: argument is not valid Unicode");
-                exit(2);
-            }
-        }
-    }
-    let mut sandbox: Option<PathBuf> = None;
-    let mut lib_dir = "stdlib".to_string();
-    let mut tools_config: Option<PathBuf> = None;
-    let mut i = 0usize;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--sandbox" => {
-                if i + 1 >= args.len() {
-                    eprintln!("prism-mcp: missing value for --sandbox");
-                    exit(2);
-                }
-                i += 1;
-                sandbox = Some(PathBuf::from(&args[i]));
-            }
-            "--lib-dir" => {
-                if i + 1 >= args.len() {
-                    eprintln!("prism-mcp: missing value for --lib-dir");
-                    exit(2);
-                }
-                i += 1;
-                lib_dir = args[i].clone();
-            }
-            "--tools-config" => {
-                if i + 1 >= args.len() {
-                    eprintln!("prism-mcp: missing value for --tools-config");
-                    exit(2);
-                }
-                i += 1;
-                tools_config = Some(PathBuf::from(&args[i]));
-            }
-            other => {
-                eprintln!("prism-mcp: unknown argument '{}'", other);
-                exit(2);
-            }
-        }
-        i += 1;
-    }
-    let raw =
-        sandbox.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    match sandbox_guard::validate_sandbox_dir(&raw) {
-        Ok(canon) => (canon, lib_dir, tools_config),
-        Err(d) => {
-            eprintln!("prism-mcp: {}: {}", d.code, d.message);
-            exit(2);
-        }
-    }
-}
-
 pub fn run_cli() -> ! {
-    let (sandbox_root, default_lib, tools_config) = parse_cli();
+    let cli = crate::mcp_cli::parse_cli();
+    let allow_model_reset_taint = cli.allow_model_reset_taint;
+    let sandbox_root = cli.sandbox_root;
+    let default_lib = cli.lib_dir;
     let sandbox_id = match sandbox_guard::capture_sandbox_identity(&sandbox_root) {
         Ok(id) => id,
         Err(d) => {
@@ -229,7 +172,7 @@ pub fn run_cli() -> ! {
             exit(2);
         }
     };
-    let exec_tools = match tools_config {
+    let exec_tools = match cli.tools_config {
         None => None,
         Some(path) => match exec_guard::load_config(&path, &sandbox_root) {
             Ok(config) => Some(config),
@@ -253,6 +196,7 @@ pub fn run_cli() -> ! {
         ctx.default_lib.clone(),
         ctx.exec_tools.clone(),
     );
+    shell.allow_model_reset_taint = allow_model_reset_taint;
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();

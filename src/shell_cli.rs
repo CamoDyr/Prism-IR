@@ -10,7 +10,7 @@ use crate::sandbox_guard;
 use crate::shell_gbnf;
 use crate::shell_state::ShellSession;
 
-const USAGE: &str = "Usage: prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf]";
+const USAGE: &str = "Usage: prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--no-reset-taint] [--emit-gbnf]";
 
 fn fail(code: &str, node: &str, message: impl Into<String>, hint: &str) -> ! {
     let d = Diagnostic::new(code, node, 1, 1, message, hint);
@@ -49,6 +49,7 @@ pub fn run_shell(args: &[String]) -> ! {
     let mut lib_dir = "stdlib".to_string();
     let mut tools_config: Option<String> = None;
     let mut strict_taint = true;
+    let mut no_reset_taint = false;
     let mut emit_gbnf = false;
     let mut i = 0usize;
     while i < args.len() {
@@ -56,6 +57,7 @@ pub fn run_shell(args: &[String]) -> ! {
             "--lib-dir" => lib_dir = value_at(args, &mut i, "--lib-dir"),
             "--tools-config" => tools_config = Some(value_at(args, &mut i, "--tools-config")),
             "--no-strict-taint" => strict_taint = false,
+            "--no-reset-taint" => no_reset_taint = true,
             "--emit-gbnf" => emit_gbnf = true,
             other => fail(
                 "E_USAGE",
@@ -67,7 +69,11 @@ pub fn run_shell(args: &[String]) -> ! {
         i += 1;
     }
     if emit_gbnf {
-        print!("{}", shell_gbnf::grammar());
+        if no_reset_taint {
+            print!("{}", shell_gbnf::grammar_no_reset_taint());
+        } else {
+            print!("{}", shell_gbnf::grammar());
+        }
         exit(0);
     }
     let cwd = normalize_cwd(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
@@ -87,6 +93,7 @@ pub fn run_shell(args: &[String]) -> ! {
         Err(d) => fail(&d.code, &d.node, d.message, &d.hint),
     };
     let mut session = ShellSession::new(root, sandbox_id, strict_taint, lib_dir, tools);
+    session.allow_model_reset_taint = !no_reset_taint;
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut reader = stdin.lock();

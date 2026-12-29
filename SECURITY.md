@@ -6,7 +6,7 @@ Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
 `tests/v08_round7_hardening.rs`, and Round 8 `prism shell` stress & red-team audit,
 `tests/v09_prism_shell.rs`) and audit findings are recorded in
 [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v0.9.0 compiler:
-`cargo test --all-targets` **168/168 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
+`cargo test --all-targets` **170/170 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
@@ -70,8 +70,14 @@ Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
   (`Cargo.toml`, `package.json`, `.env*`, `.pem`, `.ssh`, `.git`, `prism-tools.json`,
   `.prism_backup/`, `.prism_mcp/`) return `E_PROTECTED_PATH`. Strict session taint is on by default: `read-file`, `exec` and
   `run-ir` mark the session tainted (`tainted: true`), and subsequent `write-file`,
-  `append-file` and `exec` steps fail with `E_SESSION_TAINT` until the explicit
-  `(step (reset-taint))` (or `--no-strict-taint` opt-out at launch). Fuel is `500_000`
+  `append-file` and `exec` steps fail with `E_SESSION_TAINT` until the explicit host-side
+  `(step (reset-taint))` (or `--no-strict-taint` opt-out at launch). **Host vs. Model trust
+  boundary:** human CLI `prism shell` allows `(step (reset-taint))` by default, while the
+  MCP server (`prism_shell_step`, model-generated steps) denies it with
+  `E_TAINT_RESET_DENIED` unless the host explicitly starts `prism-mcp` with
+  `--allow-model-reset-taint`; `prism shell --emit-gbnf --no-reset-taint` exports
+  `docs/prism_shell_untrusted.gbnf` without the reset-taint rule so constrained models cannot
+  even generate the boundary-crossing command. Fuel is `500_000`
   units (`read-file`/`write-file`/`append-file` 100, `exec` 1,000, `run-ir` 2,000);
   exhaustion returns `E_FUEL_EXHAUSTED`; reads above 1 MiB return `E_READ_LIMIT` and
   non-zero `exec` exits return `E_TOOL_EXIT`. Writes are capped at 1 MiB/file and 5 MiB per

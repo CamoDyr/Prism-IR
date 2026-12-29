@@ -314,9 +314,10 @@ struct McpClient {
 }
 
 impl McpClient {
-    fn start(sandbox: &Path) -> Self {
+    fn start(sandbox: &Path, extra_args: &[&str]) -> Self {
         let mut child = Command::new(mcp_bin())
             .args(["--sandbox", sandbox.to_str().unwrap()])
+            .args(extra_args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -386,7 +387,7 @@ impl McpClient {
 fn v09_shell_mcp_prism_shell_step_persistent() {
     let dir = workdir("mcp");
     let sb = dir.join("sandbox");
-    let mut client = McpClient::start(&sb);
+    let mut client = McpClient::start(&sb, &["--allow-model-reset-taint"]);
     let list = client.request("tools/list", obj(vec![]));
     let names: Vec<String> = list
         .get("result")
@@ -743,4 +744,68 @@ fn v09_shell_round8_invalid_utf8_and_grammar_controls() {
         code_of(&step(&mut s, "(step\u{00a0}(status))")),
         "E_STEP_SYNTAX"
     );
+}
+
+#[test]
+fn v09_shell_mcp_reset_taint_denied_by_default() {
+    let dir = workdir("mcp_deny_reset");
+    let sb = dir.join("sandbox");
+    fs::write(sb.join("secret.txt"), "TOPSECRET").unwrap();
+    let mut client = McpClient::start(&sb, &[]);
+    let r1 = client.shell_step("(step (read-file \"secret.txt\"))");
+    let sc1 = r1.get("structuredContent").unwrap();
+    assert_eq!(status_of(sc1), "ok");
+    assert!(bool_field(sc1, "tainted"));
+    let r2 = client.shell_step("(step (reset-taint))");
+    let sc2 = r2.get("structuredContent").unwrap();
+    assert_eq!(status_of(sc2), "error");
+    assert_eq!(code_of(sc2), "E_TAINT_RESET_DENIED");
+    assert!(bool_field(sc2, "tainted"));
+    assert!(r2.get("isError").and_then(Json::as_bool).unwrap_or(false));
+    let r3 = client.shell_step("(step (write-file \"out.txt\" \"x\"))");
+    let sc3 = r3.get("structuredContent").unwrap();
+    assert_eq!(code_of(sc3), "E_SESSION_TAINT");
+    assert!(!sb.join("out.txt").exists());
+    client.finish();
+}
+
+#[test]
+fn v09_shell_mcp_allow_model_reset_taint_and_untrusted_gbnf() {
+    let dir = workdir("mcp_allow_reset");
+    let sb = dir.join("sandbox");
+    fs::write(sb.join("secret.txt"), "TOPSECRET").unwrap();
+    let mut client = McpClient::start(&sb, &["--allow-model-reset-taint"]);
+    let r1 = client.shell_step("(step (read-file \"secret.txt\"))");
+    assert!(bool_field(r1.get("structuredContent").unwrap(), "tainted"));
+    let r2 = client.shell_step("(step (reset-taint))");
+    let sc2 = r2.get("structuredContent").unwrap();
+    assert_eq!(status_of(sc2), "ok");
+    assert!(!bool_field(sc2, "tainted"));
+    let r3 = client.shell_step("(step (write-file \"out.txt\" \"x\"))");
+    assert_eq!(status_of(r3.get("structuredContent").unwrap()), "ok");
+    client.finish();
+    let out = Command::new(prism_bin())
+        .args(["shell", "--emit-gbnf", "--no-reset-taint"])
+        .output()
+        .expect("run prism shell --emit-gbnf --no-reset-taint");
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap().replace("\r\n", "\n");
+    assert_eq!(
+        text,
+        prism::shell_gbnf::grammar_no_reset_taint().replace("\r\n", "\n")
+    );
+    assert!(!text.contains("reset-taint"));
+    for token in [
+        "read-file",
+        "write-file",
+        "append-file",
+        "exec",
+        "run-ir",
+        "status",
+        "undo-session",
+    ] {
+        assert!(text.contains(token), "missing {}", token);
+    }
+    let docs = include_str!("../docs/prism_shell_untrusted.gbnf").replace("\r\n", "\n");
+    assert_eq!(text, docs);
 }
