@@ -619,7 +619,7 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 |---|---|
 | Release | Prism-IR v0.9.0 (Latest, Round 9 published) |
 | Audited codebase | Eight audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure; Round 8 `prism shell` stress & red-team audit adds `src/shell_undo.rs` and shell path/hardlink/undo/UTF-8 hardening (Section 12) |
-| Public commit | `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`, tag `v0.9.0` (peeled `6d31621`) |
+| Public commit | release code `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`; tag `v0.9.0` tracks the latest published `public`/`main` commit (release metadata refresh) |
 | `dist\prism-v09.exe` | 1,657,344 B, SHA-256 `cc7f06f57f2c23c9686ad815ea0a18b57ecfb3b1c869d2098c868338cd192093` |
 | `dist\prism-mcp.exe` | 1,470,976 B, SHA-256 `90ba8d4c5f11ab4e208c6fb48ae60de25677ac96fb5342defb37e68eec86afb8` |
 | Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 168 passed; `scripts\verify.ps1` 22 checks / 0 failed |
@@ -656,7 +656,7 @@ Rounds 1–6 findings:
     `PATH`, `HOME`, `TMPDIR`, `LANG`. `RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD` and parent
     secrets are never forwarded.
   - New compact module `src/mcp_sandbox.rs` holds config parsing and wrapper routing; all
-    `src/*.rs` files remain ? 300 lines with zero external crates; generated Rust retains
+    `src/*.rs` files remain ≤ 300 lines with zero external crates; generated Rust retains
     `#![forbid(unsafe_code)]` (the compiler uses the audited Win32 FFI shim in `src/fs_identity.rs`).
 - **RT26 closed:** `prism_run` canonicalizes `lib_dir` and rejects directories outside the
   sandbox or the configured library root with `E_LIB_IO`.
@@ -805,6 +805,6 @@ shell` and `target\debug\prism-mcp.exe` against isolated sandboxes under
   `#![forbid(unsafe_code)]`.
 - `tests/v09_prism_shell.rs` now has 14 tests (9 baseline + 3 Round 8 regression tests + 2
   final pre-publish adversarial edge-case tests).
-  Changes are pushed to `public`/`main` at `6d31621` (tag `v0.9.0` force-updated to `6d31621`);
+  Changes are pushed to `public`/`main` (release code `6d31621`, tag `v0.9.0` tracking the latest published release commit);
   `dist/` binaries/archive and GitHub Release `v0.9.0` assets were rebuilt and republished
   (archive `dist/Prism-IR-v0.9.0-windows-x64.zip`, binaries and `SHA256SUMS.txt`).
