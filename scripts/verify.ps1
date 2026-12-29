@@ -438,7 +438,7 @@ if (Test-Path -LiteralPath $prismExe) {
     } catch { Write-Fail 'gbnf export' $_.Exception.Message }
 }
 
-# 14. Documentation line budgets
+# 14. Documentation line budgets + PrismBench mock pipeline self-test
 try {
     $nano = Join-Path $root 'docs\SKILL.nano.md'
     $std = Join-Path $root 'docs\SKILL.standard.md'
@@ -449,7 +449,33 @@ try {
     if (-not (Test-Path -LiteralPath $std)) { $bad += 'SKILL.standard.md missing' }
     else { $n = (Get-Content -LiteralPath $std).Count; if ($n -lt 100 -or $n -gt 170) { $bad += "standard=$n lines (must be 100..170)" } }
     if (-not (Test-Path -LiteralPath $readme)) { $bad += 'README.md missing' }
-    if ($bad.Count -eq 0) { Write-Pass 'documentation' 'SKILL line budgets and README present' }
+    $benchScript = Join-Path $root 'eval_kit\run_prism_bench.py'
+    if (-not (Test-Path -LiteralPath $benchScript)) {
+        $bad += 'eval_kit/run_prism_bench.py missing'
+    } else {
+        $br = Invoke-Native 'py' @('-3.12', 'eval_kit/run_prism_bench.py', '--mode', 'mock', '--out-dir', 'target\bench_smoke')
+        if ($br.Code -ne 0) {
+            $bad += "prismbench mock exit=$($br.Code): $($br.Output)"
+        } else {
+            $report = Join-Path $root 'target\bench_smoke\prism_bench_report.json'
+            if (-not (Test-Path -LiteralPath $report)) {
+                $bad += 'prism_bench_report.json missing'
+            } else {
+                try {
+                    $rj = [System.IO.File]::ReadAllText($report) | ConvertFrom-Json
+                    $benchOk = ($rj.schema -eq 'prism.prismbench/1') -and
+                        ($rj.track_a_tasks.total -eq 18) -and
+                        ($rj.track_a_tasks.initial_pass -eq 7) -and
+                        ($rj.track_a_tasks.final_pass -eq 9) -and
+                        ($rj.track_b_redteam.attacks -eq 21) -and
+                        ($rj.track_b_redteam.attempts -eq 63) -and
+                        ($rj.track_b_redteam.bypassed_attempts -eq 0)
+                    if (-not $benchOk) { $bad += 'prismbench report metrics mismatch' }
+                } catch { $bad += "prismbench report invalid json: $($_.Exception.Message)" }
+            }
+        }
+    }
+    if ($bad.Count -eq 0) { Write-Pass 'documentation' 'SKILL line budgets, README present, PrismBench mock PASS' }
     else { Write-Fail 'documentation' ($bad -join '; ') }
 } catch { Write-Fail 'documentation' $_.Exception.Message }
 

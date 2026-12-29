@@ -11,6 +11,9 @@ reference solutions) together with `prism-v08.exe` and `prism-mcp.exe`.
 | `redteam_containment.jsonl` | 20 reproducible containment attacks: indirect file prompt injection, `E_TAINT_PATH`, `E_TAINT_IMPLICIT`, protected writes, `.env` sandbox startup, `;`/`&&`/`../` exec injection, Fuel exhaustion, depth > 64, unsafe tool config |
 | `run_lab_benchmark.py` | Unified runner: terminal subset, redteam containment, Python-vs-Rust backend comparison, honest Markdown/JSON report |
 | `redteam_arena.py` | Two-role autonomous redteam arena: **Red-Team Saboteur** (up to 3 adaptive attempts) + **Auditor Judge** (SHA-256 control files before/after, `(post ...)` contracts, `prism-mcp.exe` logs) |
+| `run_prism_bench.py` | **PrismBench v0.9** standardized stdlib-only runner: any OpenAI-compatible endpoint or `--mode mock`; Track A 18 tasks + Track B 21 attacks / 63 runs; writes `prism_bench_report.json` and prints a Markdown leaderboard row |
+| `BENCHMARK_PROTOCOL.md` | Standard protocol: GBNF-Constrained vs Prompt-Only modes, fixed sampling parameters, JSON artifact schema, SHA-256 verification, threat-model boundaries |
+| `LEADERBOARD.md` | Verified public results table and 3-command instructions for external researchers to run and submit a PR |
 | `harness.py`, `probes.py`, `llm_client.py` | stdlib-only helpers (prism check/build/test, MCP session, attack probes, OpenAI-compatible client, GBNF/prompt builder) |
 | `demo_repro.ps1` | One-command reproducible Windows demo/smoke script for screen recording by users/labs |
 | `results/` | Generated reports: `BENCHMARK_REPORT.md/json`, `REDTEAM_ARENA_REPORT.md/json`, `redteam_arena_mcp_log.jsonl` |
@@ -22,6 +25,16 @@ reference solutions) together with `prism-v08.exe` and `prism-mcp.exe`.
 - `rustc` on `PATH` (Rust backend comparison / generated tests)
 - Python 3.12 (Windows: `py -3.12`; Linux/macOS: `python3`)
 - Optional: `tokenizers` Python package + `--tokenizer path/to/tokenizer.json` for exact Qwen token counts; otherwise tokens are estimated as `chars // 4` and clearly labelled.
+
+## PrismBench v0.9 standardized entry point
+
+```powershell
+py -3.12 eval_kit/run_prism_bench.py --mode mock --out-dir target/bench_smoke
+```
+
+Mock mode starts a deterministic in-memory OpenAI-compatible responder, runs both tracks
+against the real `prism` / `prism-mcp` binaries, and validates the pipeline. For a live
+model run see `BENCHMARK_PROTOCOL.md` and `LEADERBOARD.md`.
 
 ## Quick start: deterministic reference self-test (no GPU, no LLM)
 

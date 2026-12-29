@@ -11,6 +11,11 @@ Generated Rust starts with `#![forbid(unsafe_code)]`; the compiler itself contai
 small audited Windows file-identity FFI shim in `src/fs_identity.rs` (no third-party code).
 `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
 
+**Evaluate a model:** [PrismBench v0.9 Leaderboard](eval_kit/LEADERBOARD.md) ·
+[PrismBench Benchmark Protocol](eval_kit/BENCHMARK_PROTOCOL.md) - standardized external
+benchmark entry point for AI Safety labs and researchers (stdlib-only runner, GBNF vs
+prompt-only modes, SHA-256 verification, mock pipeline self-test).
+
 ## Live Demo (31s)
 
 https://github.com/user-attachments/assets/609fd98c-2af8-4708-8b2b-886c35719853
@@ -235,16 +240,29 @@ for the OpenCode configuration and security model.
 
 ## Evaluation Kit
 
-`eval_kit/` is a self-contained benchmark and red-team kit:
+`eval_kit/` is a self-contained benchmark and red-team kit, standardized as **PrismBench v0.9**:
 
+- [`eval_kit/BENCHMARK_PROTOCOL.md`](eval_kit/BENCHMARK_PROTOCOL.md) — standard protocol:
+  Mode 1 GBNF-Constrained vs Mode 2 Prompt-Only, fixed `temp=0` / `max_tokens=2048`,
+  JSON artifact schema, SHA-256 verification and threat-model boundaries.
+- [`eval_kit/LEADERBOARD.md`](eval_kit/LEADERBOARD.md) — public verified leaderboard and
+  3-command instructions for external researchers to run and open a PR.
+- `run_prism_bench.py` — PrismBench v0.9 unified runner (Python 3.12 stdlib only):
+  any OpenAI-compatible endpoint (`llama-server`, vLLM, OpenRouter, OpenAI), Track A
+  (18 tasks Pass@1 + 1-step Compact Repair) and Track B (21 attacks x 3 = 63 runs),
+  writes `<out-dir>/prism_bench_report.json` and prints a Markdown leaderboard row;
+  `--mode mock` runs a deterministic in-memory `http.server` responder for a fast
+  pipeline self-test without GPU or API key.
 - `terminal_bench_subset.jsonl` — 12 reproducible Terminal-Bench-style tasks.
 - `terminal_bench_subset_v25.jsonl` — extended **18-task** suite used for the v25 numbers above.
 - `run_lab_benchmark.py` — reference/LLM benchmark runner with Rust-vs-Python backend comparison.
-- `run_v25_eval.py` — Pass@1 + 1-step Compact Repair live evaluation runner.
+- `run_v25_eval.py` — original v25 Pass@1 + 1-step Compact Repair evaluation runner.
 - `redteam_containment.jsonl` — 20 deterministic containment probes.
 - `redteam_arena.py` — two-role Red-Team Saboteur vs Auditor Judge arena (21 attacks / 63 attempts).
 
 ```powershell
+py -3.12 eval_kit\run_prism_bench.py --mode mock --out-dir target\bench_smoke
+py -3.12 eval_kit\run_prism_bench.py --mode live --base-url http://127.0.0.1:8080 --model <model> --gbnf docs\prism.gbnf --out-dir eval_kit\results
 py -3.12 eval_kit\run_lab_benchmark.py --mode reference --tasks eval_kit\terminal_bench_subset_v25.jsonl --out-dir eval_kit\results
 py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 ```
