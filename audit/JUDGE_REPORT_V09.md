@@ -1,6 +1,6 @@
 # Prism-IR v0.9.0 — Chief Arbiter Final Report (8 audit rounds: mutation, red-team, differential fuzzing, OS-sandbox hardening, prism shell stress & red-team)
 
-> **Edition for the v0.9.0 Pre-Release (2026-12-28).** This file is the complete text of
+> **Edition for the v0.9.0 release (2026-12-29, post-Round 9).** This file is the complete text of
 > `audit/JUDGE_REPORT_V08.md` (the historical original is preserved), extended with the
 > v0.9.0 header, appendix and Round 7/8 sections. Eight audit rounds are recorded: Rounds 1–6
 > (mutation, red-team RT01-RT35, blind differential fuzzing) were conducted on the v0.8
@@ -8,15 +8,15 @@
 > (OS-sandbox & environment hardening, `tests/v08_round7_hardening.rs`) closes RT13 and RT26;
 > Round 8 (`prism shell` stress & red-team audit, `tests/v09_prism_shell.rs`) attacks the
 > persistent `prism shell` / `prism_shell_step` surface and brings the suite to 168/168 tests (two additional shell edge-case tests from the final pre-publish adversarial pass).
-> Current v0.9.0 release binaries (source audit fixes below are not rebuilt/published here):
+> Current v0.9.0 release binaries (rebuilt and published for Round 9):
 >
 > | v0.9.0 artifact | Size | SHA-256 |
 > |---|---:|---|
-> | `dist\prism-v09.exe` | 1,316,352 B | `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
-> | `dist\prism-mcp.exe` | 1,375,744 B | `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
+> | `dist\prism-v09.exe` | 1,657,344 B | `cc7f06f57f2c23c9686ad815ea0a18b57ecfb3b1c869d2098c868338cd192093` |
+> | `dist\prism-mcp.exe` | 1,470,976 B | `90ba8d4c5f11ab4e208c6fb48ae60de25677ac96fb5342defb37e68eec86afb8` |
 >
 > Public release: branches `public` / `main`, tag `v0.9.0`; release commit
-> `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`,
+> `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`,
 > GitHub Release https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0.
 > Checks on the release code: `cargo fmt --all -- --check` PASS, `cargo clippy --all-targets -- -D warnings`
 > PASS, `cargo test --all-targets` **168/168 passed**, `scripts\verify.ps1` **22 checks / 0 failed** (all 99 `src/*.rs` files ≤ 300 lines).
@@ -617,13 +617,13 @@ Only D1 remains a documented residual limitation in v0.9.0 (RT13 and RT26 were c
 
 | Field | Value |
 |---|---|
-| Release | Prism-IR v0.9.0 Pre-Release |
+| Release | Prism-IR v0.9.0 (Latest, Round 9 published) |
 | Audited codebase | Eight audit rounds: Rounds 1–6 on v0.8 (`feat/compiler-hardening-v06`, HEAD `7013cbe`); Round 7 OS-sandbox & environment hardening adds `src/mcp_sandbox.rs`, `env_clear()` and RT13/RT26 closure; Round 8 `prism shell` stress & red-team audit adds `src/shell_undo.rs` and shell path/hardlink/undo/UTF-8 hardening (Section 12) |
-| Public commit | `feat(v0.9.0): enforce OS sandbox wrapper and env_clear by default for RT13/RT26`, tag `v0.9.0` |
-| `dist\prism-v09.exe` | 1,316,352 B, SHA-256 `5304de0f9529d284f893beef362dc584be29c630282c5d1620c743726c4dcfe2` |
-| `dist\prism-mcp.exe` | 1,375,744 B, SHA-256 `1eab6b46a44531732a86f5af8b91ad41f22a884921592d56c6e507409141d86c` |
+| Public commit | `6d31621 fix(v0.9.0): Round 9 final adversarial shell hardening and docs alignment`, tag `v0.9.0` (peeled `6d31621`) |
+| `dist\prism-v09.exe` | 1,657,344 B, SHA-256 `cc7f06f57f2c23c9686ad815ea0a18b57ecfb3b1c869d2098c868338cd192093` |
+| `dist\prism-mcp.exe` | 1,470,976 B, SHA-256 `90ba8d4c5f11ab4e208c6fb48ae60de25677ac96fb5342defb37e68eec86afb8` |
 | Checks | `cargo fmt --check` PASS; `clippy -D warnings` PASS; `cargo test --all-targets` 168 passed; `scripts\verify.ps1` 22 checks / 0 failed |
-| Shell extension + Round 8 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 14 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass + final pre-publish adversarial pass |
+| Shell extension + Round 8 + Round 9 | `prism shell` JSON REPL + MCP `prism_shell_step` (`src/shell_*.rs`, `tests/v09_prism_shell.rs` 14 tests, `docs/prism_shell.gbnf`); Round 8 audit 24/24 checks pass + final pre-publish adversarial pass (D9.1/D9.2) |
 | Status | **PASS** for all 8 audit rounds; RT13 and RT26 closed in Round 7; Round 8 shell audit 24/24 checks contained after fixes; only D1 residual on Windows (Unix closed via MetadataExt::nlink()) |
 
 Round 7 found no new compiler defects beyond closing RT13/RT26 (Section 11); Round 8 found
@@ -656,7 +656,8 @@ Rounds 1–6 findings:
     `PATH`, `HOME`, `TMPDIR`, `LANG`. `RUSTFLAGS`, `PYTHONPATH`, `LD_PRELOAD` and parent
     secrets are never forwarded.
   - New compact module `src/mcp_sandbox.rs` holds config parsing and wrapper routing; all
-    `src/*.rs` files remain ≤ 300 lines with zero external crates and `#![forbid(unsafe_code)]`.
+    `src/*.rs` files remain ? 300 lines with zero external crates; generated Rust retains
+    `#![forbid(unsafe_code)]` (the compiler uses the audited Win32 FFI shim in `src/fs_identity.rs`).
 - **RT26 closed:** `prism_run` canonicalizes `lib_dir` and rejects directories outside the
   sandbox or the configured library root with `E_LIB_IO`.
 
@@ -804,5 +805,6 @@ shell` and `target\debug\prism-mcp.exe` against isolated sandboxes under
   `#![forbid(unsafe_code)]`.
 - `tests/v09_prism_shell.rs` now has 14 tests (9 baseline + 3 Round 8 regression tests + 2
   final pre-publish adversarial edge-case tests).
-  Changes are local/synced to `public` without push; release assets/`dist/` are not rebuilt in
-  this audit stage.
+  Changes are pushed to `public`/`main` at `6d31621` (tag `v0.9.0` force-updated to `6d31621`);
+  `dist/` binaries/archive and GitHub Release `v0.9.0` assets were rebuilt and republished
+  (archive `dist/Prism-IR-v0.9.0-windows-x64.zip`, binaries and `SHA256SUMS.txt`).
