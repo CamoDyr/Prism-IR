@@ -281,6 +281,9 @@ fn main() {
     if args.is_empty() {
         usage_error("Missing command", "cli");
     }
+    if let Some(code) = prism::v10::cli::try_run(&args) {
+        exit(code);
+    }
     match args[0].as_str() {
         "check" => cmd_check(&args[1..]),
         "build" => cmd_build(&args[1..]),

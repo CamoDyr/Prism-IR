@@ -56,6 +56,7 @@ pub mod shell_state;
 pub mod shell_undo;
 mod taint;
 pub mod types;
+pub mod v10;
 pub mod vibemap;
 pub mod vibemap_cli;
 mod vibemap_html;

@@ -40,6 +40,15 @@ pub fn grammar() -> &'static str {
     GRAMMAR
 }
 
+pub fn grammar_for(profile: &str) -> Option<&'static str> {
+    match profile {
+        "v09" => Some(grammar()),
+        "v10" => Some(crate::v10::gbnf::GRAMMAR_V10),
+        "sw-gb" => Some(crate::v10::gbnf::GRAMMAR_SW_GB),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
