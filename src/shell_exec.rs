@@ -55,6 +55,15 @@ impl ShellSession {
     }
 
     /// Parse and execute one `(step (...))` command; always returns deterministic JSON.
+    pub fn step_with_profile(
+        &mut self,
+        input: &str,
+        profile: crate::v10::profile::Profile,
+    ) -> String {
+        self.profile = profile;
+        self.step(input)
+    }
+
     pub fn step(&mut self, input: &str) -> String {
         let cmd = match parse_step(input) {
             Ok(cmd) => cmd,

@@ -122,7 +122,7 @@ impl ToolContext {
     }
 }
 
-fn explain_summary(report: &crate::explain::ExplainReport) -> Json {
+pub(crate) fn explain_summary(report: &crate::explain::ExplainReport) -> Json {
     let static_n = report.contracts.iter().filter(|c| c.static_proven).count();
     let runtime_n = report.contracts.len().saturating_sub(static_n);
     let passed = report.rules.iter().filter(|r| r.status == "pass").count();
@@ -172,15 +172,15 @@ pub fn tool_run(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
     if let Err(d) = ctx.verify_sandbox() {
         return Ok(error_outcome("sandbox", &[d]));
     }
-    check_keys(args, &["code", "target", "lib_dir"])?;
+    check_keys(args, &["code", "target", "lib_dir", "profile"])?;
     let code = get_code(args)?;
-    let target = optional_str(args, "target", "python")?;
-    let lib_input = optional_str(args, "lib_dir", &ctx.default_lib)?;
-    let backend = match target.as_str() {
-        "python" => Backend::Python,
-        "rust" => Backend::Rust,
-        _ => return Err("argument 'target' must be 'python' or 'rust'".into()),
+    let profile_s = optional_str(args, "profile", "v09")?;
+    let Some(profile) = crate::v10::profile::Profile::parse(&profile_s) else {
+        return Err("argument 'profile' must be 'v09', 'v10', or 'sw-gb'".into());
     };
+    let default_target = if profile.is_sw_gb() { "rust" } else { "python" };
+    let target = optional_str(args, "target", default_target)?;
+    let lib_input = optional_str(args, "lib_dir", &ctx.default_lib)?;
     let explicit_lib = args
         .get("lib_dir")
         .is_some_and(|v| !matches!(v, Json::Null));
@@ -192,6 +192,14 @@ pub fn tool_run(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
     ) {
         Ok(dir) => dir,
         Err(d) => return Ok(error_outcome("lib_dir", &[d])),
+    };
+    if !profile.is_v09() {
+        return crate::mcp_v10_tools::run_v10(ctx, profile, &code, &target, lib.as_deref());
+    }
+    let backend = match target.as_str() {
+        "python" => Backend::Python,
+        "rust" => Backend::Rust,
+        _ => return Err("argument 'target' must be 'python' or 'rust'".into()),
     };
     if let Err(errors) = crate::check_source_with_mode(&code, lib.as_deref(), DiagMode::Compact) {
         return Ok(error_outcome("check", &errors));

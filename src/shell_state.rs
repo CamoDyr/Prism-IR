@@ -9,6 +9,7 @@ use crate::exec_guard::ToolConfig;
 use crate::fs_identity::{self, FileId};
 use crate::sandbox_guard;
 use crate::shell_fs::{is_protected_path_abs, MAX_UNDO_BYTES};
+use crate::v10::profile::Profile;
 
 pub const DEFAULT_FUEL: u64 = 500_000;
 
@@ -26,6 +27,7 @@ pub struct ShellSession {
     pub snapshot_bytes: u64,
     pub default_lib: String,
     pub tools: Option<ToolConfig>,
+    pub profile: Profile,
 }
 
 fn diag(code: &str, node: &str, message: impl Into<String>, hint: &str) -> Diagnostic {
@@ -62,6 +64,7 @@ impl ShellSession {
             snapshot_bytes: 0,
             default_lib,
             tools,
+            profile: Profile::V09,
         }
     }
 

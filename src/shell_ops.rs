@@ -82,7 +82,16 @@ impl ShellSession {
             default_lib: self.default_lib.clone(),
             exec_tools: self.tools.clone(),
         };
-        let args = obj(vec![("code", s(code)), ("target", s("python"))]);
+        let target = if self.profile.is_sw_gb() {
+            "rust-nostd"
+        } else {
+            "python"
+        };
+        let args = obj(vec![
+            ("code", s(code)),
+            ("target", s(target)),
+            ("profile", s(self.profile.as_str())),
+        ]);
         match mcp_tools::tool_run(&ctx, &args) {
             Ok(out) if out.is_error => {
                 let (code_name, message) = extract_error(&out.structured)
@@ -101,14 +110,18 @@ impl ShellSession {
 
 /// MCP wrapper for `prism_shell_step(step)` backed by the connection's `ShellSession`.
 pub fn tool_shell_step(session: &mut ShellSession, args: &Json) -> Result<ToolOutcome, String> {
-    mcp_tools::check_keys(args, &["step"])?;
+    mcp_tools::check_keys(args, &["step", "profile"])?;
     let step = match args.get("step") {
         Some(Json::Str(value)) if !value.trim().is_empty() => value.clone(),
         Some(Json::Str(_)) => return Err("argument 'step' must be a non-empty string".into()),
         Some(_) => return Err("argument 'step' must be a string".into()),
         None => return Err("missing required argument 'step'".into()),
     };
-    let text = session.step(&step);
+    let profile_s = mcp_tools::optional_str(args, "profile", "v09")?;
+    let Some(profile) = crate::v10::profile::Profile::parse(&profile_s) else {
+        return Err("argument 'profile' must be 'v09', 'v10', or 'sw-gb'".into());
+    };
+    let text = session.step_with_profile(&step, profile);
     let structured = mcp_json::parse(&text)
         .map_err(|_| "internal shell JSON serialization error".to_string())?;
     let is_error = structured.get("status").and_then(Json::as_str) == Some("error");

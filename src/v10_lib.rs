@@ -1,12 +1,12 @@
-//! Library loading for v1.0 `(use ...)` imports.
+//! Library loading and LEL merging for v1.0 modules.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
 use crate::diagnostics::Diagnostic;
-use crate::v10::ast::VModule;
-use crate::v10::check::FuncSig;
+use crate::v10::ast::{VFunc, VModule, VUseItem};
+use crate::v10::merge::rewrite_func;
 use crate::v10::profile::Profile;
 
 fn lib_diag(code: &str, node: &str, msg: String, hint: &str) -> Diagnostic {
@@ -21,148 +21,206 @@ fn valid_lib_name(name: &str) -> bool {
         && !name.contains("..")
 }
 
-struct LoadedLib {
-    funcs: HashMap<String, FuncSig>,
-    exports: Vec<String>,
+fn prefix(lib: &str, name: &str) -> String {
+    format!("{}__{}", lib.replace('-', "_"), name)
 }
 
-pub fn load_imports(
+struct Loader<'a> {
     profile: Profile,
-    module: &VModule,
-    lib_dir: Option<&Path>,
-    diags: &mut Vec<Diagnostic>,
-) -> HashMap<String, FuncSig> {
-    let mut imports = HashMap::new();
-    if module.uses.is_empty() {
-        return imports;
-    }
-    let mut cache: HashMap<String, Option<LoadedLib>> = HashMap::new();
-    for use_decl in &module.uses {
-        let lib = &use_decl.lib;
+    lib_dir: Option<&'a Path>,
+    diags: &'a mut Vec<Diagnostic>,
+    cache: HashMap<String, Vec<VFunc>>,
+    exports: HashMap<String, Vec<String>>,
+    visiting: Vec<String>,
+    order: Vec<String>,
+}
+
+impl<'a> Loader<'a> {
+    fn ensure(&mut self, lib: &str) -> bool {
+        if self.cache.contains_key(lib) {
+            return true;
+        }
+        if self.visiting.iter().any(|x| x == lib) {
+            self.diags.push(lib_diag(
+                "E_IMPORT",
+                lib,
+                format!("Cyclic library import involving '{}'", lib),
+                "Remove the cycle between library imports.",
+            ));
+            return false;
+        }
         if !valid_lib_name(lib) {
-            diags.push(lib_diag(
+            self.diags.push(lib_diag(
                 "E_IMPORT",
                 lib,
                 format!("Invalid library name '{}'", lib),
-                "Use a simple identifier name without path separators.",
+                "Use a simple identifier without path separators.",
             ));
-            continue;
+            return false;
         }
-        if !cache.contains_key(lib) {
-            let mut loaded = None;
-            if let Some(dir) = lib_dir {
-                let path = dir.join(format!("{}.prism", lib));
-                match fs::read_to_string(&path) {
-                    Ok(src) => {
-                        let lexed = crate::v10::lex::lex(&src);
-                        let (lib_mod, mut perrs) = if lexed.errors.is_empty() {
-                            crate::v10::parse::parse(&lexed.tokens, Profile::V10)
-                        } else {
-                            (VModule::empty(), lexed.errors)
-                        };
-                        if !perrs.is_empty() {
-                            let first = perrs.remove(0);
-                            diags.push(lib_diag(
-                                "E_IMPORT",
-                                lib,
-                                format!("Library '{}' has parse errors: {}", lib, first.message),
-                                "Fix the library module before importing it.",
-                            ));
-                        } else if lib_mod.lib.as_ref().map(|l| l.name.as_str())
-                            != Some(lib.as_str())
-                        {
-                            diags.push(lib_diag(
-                                "E_IMPORT",
-                                lib,
-                                format!("Library '{}' does not declare (lib {} ...)", lib, lib),
-                                "Add the matching (lib <name> (export ...)) declaration.",
-                            ));
-                        } else {
-                            let mut funcs = HashMap::new();
-                            for f in &lib_mod.functions {
-                                funcs.insert(
-                                    f.name.clone(),
-                                    FuncSig {
-                                        name: f.name.clone(),
-                                        params: f.params.iter().map(|p| p.ty.clone()).collect(),
-                                        ret: f.ret.clone(),
-                                        cap: f.cap.clone().unwrap_or_else(|| "none".into()),
-                                        is_imported: true,
-                                        line: f.line,
-                                        col: f.col,
-                                    },
-                                );
-                            }
-                            let exports = lib_mod
-                                .lib
-                                .as_ref()
-                                .map(|l| l.exports.clone())
-                                .unwrap_or_default();
-                            loaded = Some(LoadedLib { funcs, exports });
-                        }
-                    }
-                    Err(_) => {
-                        diags.push(lib_diag(
-                            "E_LIB_IO",
-                            lib,
-                            format!("Library '{}' could not be read from --lib-dir", lib),
-                            "Pass an existing --lib-dir containing <name>.prism.",
-                        ));
-                    }
-                }
-            } else {
-                diags.push(lib_diag(
+        let Some(dir) = self.lib_dir else {
+            self.diags.push(lib_diag(
+                "E_LIB_IO",
+                lib,
+                "Using (use ...) requires --lib-dir".into(),
+                "Pass --lib-dir <dir> for imported libraries.",
+            ));
+            return false;
+        };
+        let path = dir.join(format!("{}.prism", lib));
+        let src = match fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(_) => {
+                self.diags.push(lib_diag(
                     "E_LIB_IO",
                     lib,
-                    "Using (use ...) requires --lib-dir".into(),
-                    "Pass --lib-dir <dir> for imported libraries.",
+                    format!("Library '{}' could not be read from --lib-dir", lib),
+                    "Pass an existing --lib-dir containing <name>.prism.",
                 ));
+                return false;
             }
-            cache.insert(lib.clone(), loaded);
-        }
-        let Some(loaded) = cache.get(lib).and_then(|x| x.as_ref()) else {
-            continue;
         };
-        for item in &use_decl.items {
-            if !loaded.exports.iter().any(|e| e == &item.name) {
-                diags.push(Diagnostic::new(
-                    "E_IMPORT",
-                    &item.name,
-                    item.line,
-                    item.col,
-                    format!("Library '{}' does not export '{}'", lib, item.name),
-                    "Import only functions listed in the library export clause.",
-                ));
+        self.visiting.push(lib.to_string());
+        let lexed = crate::v10::lex::lex(&src);
+        let had_lex = !lexed.errors.is_empty();
+        self.diags.extend(lexed.errors);
+        let (mut module, parse_diags) = if had_lex {
+            (VModule::empty(), Vec::new())
+        } else {
+            crate::v10::parse::parse(&lexed.tokens, self.profile)
+        };
+        self.diags.extend(parse_diags);
+        if module.lib.as_ref().map(|l| l.name.as_str()) != Some(lib) {
+            self.diags.push(lib_diag(
+                "E_IMPORT",
+                lib,
+                format!("Library '{}' does not declare (lib {} ...)", lib, lib),
+                "Add the matching (lib <name> (export ...)) declaration.",
+            ));
+            self.visiting.pop();
+            return false;
+        }
+        let mut map: HashMap<String, String> = HashMap::new();
+        for f in &module.functions {
+            map.insert(f.name.clone(), prefix(lib, &f.name));
+        }
+        let uses = module.uses.clone();
+        let mut aliases: HashSet<String> = HashSet::new();
+        for u in &uses {
+            if !self.ensure(&u.lib) {
                 continue;
             }
-            let Some(sig) = loaded.funcs.get(&item.name) else {
-                diags.push(Diagnostic::new(
-                    "E_IMPORT",
-                    &item.name,
-                    item.line,
-                    item.col,
-                    format!("Library '{}' defines no function '{}'", lib, item.name),
-                    "Import only exported library functions.",
-                ));
-                continue;
-            };
-            if imports.contains_key(&item.alias) {
-                diags.push(Diagnostic::new(
+            for item in &u.items {
+                self.bind_import(&mut map, &mut aliases, &u.lib, item);
+            }
+        }
+        for f in &mut module.functions {
+            rewrite_func(f, &map, true);
+        }
+        let exports = module
+            .lib
+            .as_ref()
+            .map(|l| l.exports.clone())
+            .unwrap_or_default();
+        self.exports.insert(lib.to_string(), exports);
+        self.cache.insert(lib.to_string(), module.functions);
+        self.order.push(lib.to_string());
+        self.visiting.pop();
+        true
+    }
+
+    fn bind_import(
+        &mut self,
+        map: &mut HashMap<String, String>,
+        aliases: &mut HashSet<String>,
+        lib: &str,
+        item: &VUseItem,
+    ) {
+        let exported = self
+            .exports
+            .get(lib)
+            .map(|v| v.iter().any(|e| e == &item.name))
+            .unwrap_or(false);
+        if !exported {
+            self.diags.push(Diagnostic::new(
+                "E_IMPORT",
+                &item.name,
+                item.line,
+                item.col,
+                format!("Library '{}' does not export '{}'", lib, item.name),
+                "Import only functions listed in the library export clause.",
+            ));
+            return;
+        }
+        if !aliases.insert(item.alias.clone()) {
+            self.diags.push(Diagnostic::new(
+                "E_IMPORT",
+                &item.alias,
+                item.line,
+                item.col,
+                format!("Duplicate import alias '{}'", item.alias),
+                "Use unique aliases for imported functions.",
+            ));
+            return;
+        }
+        map.insert(item.alias.clone(), prefix(lib, &item.name));
+    }
+}
+
+pub fn merge_libraries(
+    profile: Profile,
+    mut module: VModule,
+    lib_dir: Option<&Path>,
+    diags: &mut Vec<Diagnostic>,
+) -> VModule {
+    if module.uses.is_empty() {
+        return module;
+    }
+    let mut loader = Loader {
+        profile,
+        lib_dir,
+        diags,
+        cache: HashMap::new(),
+        exports: HashMap::new(),
+        visiting: Vec::new(),
+        order: Vec::new(),
+    };
+    let mut map: HashMap<String, String> = HashMap::new();
+    let mut aliases: HashSet<String> = HashSet::new();
+    let local_names: HashSet<String> = module.functions.iter().map(|f| f.name.clone()).collect();
+    let uses = module.uses.clone();
+    for u in &uses {
+        if !loader.ensure(&u.lib) {
+            continue;
+        }
+        for item in &u.items {
+            if local_names.contains(&item.alias) {
+                loader.diags.push(Diagnostic::new(
                     "E_IMPORT",
                     &item.alias,
                     item.line,
                     item.col,
-                    format!("Duplicate import alias '{}'", item.alias),
-                    "Use unique aliases for imported functions.",
+                    format!(
+                        "Import alias '{}' collides with a local function",
+                        item.alias
+                    ),
+                    "Use a unique alias for the imported function.",
                 ));
                 continue;
             }
-            let mut s = sig.clone();
-            s.is_imported = true;
-            s.name = item.alias.clone();
-            imports.insert(item.alias.clone(), s);
+            loader.bind_import(&mut map, &mut aliases, &u.lib, item);
         }
     }
-    let _ = profile;
-    imports
+    for f in &mut module.functions {
+        rewrite_func(f, &map, false);
+    }
+    let mut all = module.functions;
+    for lib in loader.order {
+        if let Some(mut funcs) = loader.cache.remove(&lib) {
+            all.append(&mut funcs);
+        }
+    }
+    module.functions = all;
+    module.uses.clear();
+    module
 }

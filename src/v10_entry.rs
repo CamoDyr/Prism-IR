@@ -58,15 +58,15 @@ fn contract_rows(module: &VModule) -> Vec<ContractRow> {
 
 pub fn check_source(profile: Profile, src: &str, lib_dir: Option<&Path>) -> Checked {
     let lexed = crate::v10::lex::lex(src);
-    let mut module = VModule::empty();
     let mut diags = lexed.errors;
-    if diags.is_empty() {
-        let (m, pd) = crate::v10::parse::parse(&lexed.tokens, profile);
-        module = m;
-        diags.extend(pd);
-    }
-    let imports = crate::v10::lib::load_imports(profile, &module, lib_dir, &mut diags);
-    let mut sigs: HashMap<String, FuncSig> = imports;
+    let mut module = if diags.is_empty() {
+        let (m, mut pd) = crate::v10::parse::parse(&lexed.tokens, profile);
+        diags.append(&mut pd);
+        crate::v10::lib::merge_libraries(profile, m, lib_dir, &mut diags)
+    } else {
+        VModule::empty()
+    };
+    let mut sigs: HashMap<String, FuncSig> = HashMap::new();
     for f in &module.functions {
         let sig = FuncSig {
             name: f.name.clone(),

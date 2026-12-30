@@ -40,6 +40,7 @@ pub mod mcp_sandbox;
 pub mod mcp_schema;
 pub mod mcp_server;
 pub mod mcp_tools;
+pub mod mcp_v10_tools;
 pub mod parser;
 mod proof;
 mod rules;

@@ -20,8 +20,9 @@ fn run_tool() -> Json {
             schema_obj(
                 vec![
                     ("code", obj(vec![("type", s("string")), ("description", s("Prism-IR S-expression module source."))])),
-                    ("target", obj(vec![("type", s("string")), ("enum", arr(vec![s("python"), s("rust")])), ("default", s("python"))])),
+                    ("target", obj(vec![("type", s("string")), ("enum", arr(vec![s("python"), s("rust"), s("rust-nostd")])), ("default", s("python"))])),
                     ("lib_dir", obj(vec![("type", s("string")), ("default", s("stdlib"))])),
+                    ("profile", obj(vec![("type", s("string")), ("enum", arr(vec![s("v09"), s("v10"), s("sw-gb")])), ("default", s("v09")), ("description", s("Profile: v09 default, v10, or sw-gb."))])),
                 ],
                 vec!["code"],
             ),
@@ -78,13 +79,24 @@ fn shell_tool() -> Json {
         (
             "inputSchema",
             schema_obj(
-                vec![(
-                    "step",
-                    obj(vec![
-                        ("type", s("string")),
-                        ("description", s("One (step (...)) S-expression command matching prism shell --emit-gbnf.")),
-                    ]),
-                )],
+                vec![
+                    (
+                        "step",
+                        obj(vec![
+                            ("type", s("string")),
+                            ("description", s("One (step (...)) S-expression command matching prism shell --emit-gbnf.")),
+                        ]),
+                    ),
+                    (
+                        "profile",
+                        obj(vec![
+                            ("type", s("string")),
+                            ("enum", arr(vec![s("v09"), s("v10"), s("sw-gb")])),
+                            ("default", s("v09")),
+                            ("description", s("Profile for run-ir steps: v09 default, v10, or sw-gb.")),
+                        ]),
+                    ),
+                ],
                 vec!["step"],
             ),
         ),

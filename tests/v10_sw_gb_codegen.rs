@@ -262,3 +262,114 @@ fn v10_rust_and_python_codegen_collectively_compile_and_run() {
     assert!(pout.contains("OK"), "{pout}");
     let _ = fs::remove_dir_all(&py_dir);
 }
+
+#[test]
+fn v10_and_sw_gb_imported_callbacks_and_transitive_libs() {
+    let dir = temp_dir("lelcg");
+    let libs = dir.join("libs");
+    fs::create_dir_all(&libs).unwrap();
+    fs::write(
+        libs.join("base.prism"),
+        r#"(lib base (export inc))
+(fn inc ((x u32)) -> u32
+  (cap none) (pre true) (post true)
+  (example (x 1) => 2) (example (x 2) => 3)
+  (+ x 1))
+"#,
+    )
+    .unwrap();
+    fs::write(
+        libs.join("calc.prism"),
+        r#"(lib calc (export twice is_even addp))
+(use "base" (inc))
+(fn twice ((x u32)) -> u32
+  (cap none) (pre true) (post true)
+  (example (x 1) => 2) (example (x 2) => 4)
+  (+ (call inc x) (- x 1)))
+(fn is_even ((x u32)) -> bool
+  (cap none) (pre true) (post true)
+  (example (x 2) => true) (example (x 3) => false)
+  (== (* (/ x 2) 2) x))
+(fn addp ((acc u32) (x u32)) -> u32
+  (cap none) (pre true) (post true)
+  (example (acc 0) (x 5) => 5) (example (acc 7) (x 8) => 15)
+  (+ acc x))
+"#,
+    )
+    .unwrap();
+    // twice(x) = (x+1)+(x-1) = 2x; for even [2,4] => [4,8] => sum 12.
+    let src = r#"
+(use "calc" (twice as dbl) (is_even) (addp))
+(fn use_arr ((a (arr u32 8))) -> u32
+  (cap none) (pre true) (post true)
+  (example (a (array-cap 8 1 2 3 4)) => 12) (example (a (array-cap 8)) => 0)
+  (fold addp 0 (map dbl (filter is_even a))))
+"#;
+    for (profile, target, out_file) in [
+        ("sw-gb", "rust-nostd", "out.rs"),
+        ("v10", "rust", "out.rs"),
+        ("v10", "python", "out.py"),
+    ] {
+        let d = dir.join(format!("{}_{}", profile, target));
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("m.prism"), src).unwrap();
+        let lib_arg = libs.to_str().unwrap();
+        let out = prism(
+            &[
+                "build",
+                "m.prism",
+                "--profile",
+                profile,
+                "--target",
+                target,
+                "--lib-dir",
+                lib_arg,
+                "-o",
+                out_file,
+            ],
+            &d,
+        );
+        assert_ok(&out, &format!("LEL build {} {}", profile, target));
+        if target == "python" {
+            let py = if cfg!(windows) {
+                run_open(&["py", "-3.12", out_file], &d)
+            } else {
+                run_open(&["python3", out_file], &d)
+            };
+            assert_ok(&py, "LEL python tests");
+            assert!(String::from_utf8_lossy(&py.stderr).contains("OK"));
+        } else {
+            if profile == "sw-gb" {
+                let code = fs::read_to_string(d.join(out_file)).unwrap();
+                assert!(
+                    code.contains("calc__twice_with_fuel"),
+                    "prefixed lib function missing"
+                );
+                assert!(
+                    code.contains("base__inc_with_fuel"),
+                    "transitive lib function missing"
+                );
+            }
+            let tc = run_open(
+                &[
+                    "rustc",
+                    "--edition",
+                    "2021",
+                    "--test",
+                    "-D",
+                    "warnings",
+                    out_file,
+                    "-o",
+                    "tests.exe",
+                ],
+                &d,
+            );
+            assert_ok(&tc, &format!("LEL rustc test {}", profile));
+            let exe = d.join("tests.exe");
+            let rr = run_open(&[exe.to_str().unwrap()], &d);
+            assert_ok(&rr, "LEL rust tests run");
+            assert!(String::from_utf8_lossy(&rr.stdout).contains("test result: ok."));
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

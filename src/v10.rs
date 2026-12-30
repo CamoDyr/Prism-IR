@@ -14,6 +14,8 @@ pub mod gbnf;
 pub mod lex;
 #[path = "v10_lib.rs"]
 mod lib;
+#[path = "v10_merge.rs"]
+mod merge;
 #[path = "v10_parse.rs"]
 pub mod parse;
 #[path = "v10_profile.rs"]
