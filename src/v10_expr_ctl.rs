@@ -85,7 +85,12 @@ impl Checker {
             (tty, ety)
         } else {
             let tty = self.check_expr(t, expected, scope, branch_cond);
-            let ety = self.check_expr(el, Some(&tty), scope, branch_cond);
+            let else_expected = if tty == Ty::Never {
+                expected
+            } else {
+                Some(&tty)
+            };
+            let ety = self.check_expr(el, else_expected, scope, branch_cond);
             (tty, ety)
         };
         let rty = if tty == Ty::Never {

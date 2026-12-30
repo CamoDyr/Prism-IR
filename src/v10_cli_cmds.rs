@@ -62,26 +62,19 @@ fn check_target(profile: Profile, target: Option<Target>) -> Result<Option<Targe
     Ok(effective)
 }
 
-fn build_stub(
+fn make_manifest(
     profile: Profile,
     target: Target,
     source: &str,
-    functions: usize,
+    code: &str,
     tests: usize,
-) -> (String, String, String, String) {
-    let head = match (profile, target) {
-        (Profile::SwGb, Target::RustNostd) => "#![no_std]\n#![forbid(unsafe_code)]\n// Prism-IR v1.0 codegen stub (Phase 3) profile=sw-gb target=rust-nostd\n",
-        (_, Target::Python) => "# Prism-IR v1.0 codegen stub (Phase 3) profile=v10 target=python\n",
-        _ => "#![forbid(unsafe_code)]\n// Prism-IR v1.0 codegen stub (Phase 3) profile=v10 target=rust\n",
-    };
+) -> String {
     let src_hash = crate::sha256::sha256_hex(source.as_bytes());
-    let body_hash = crate::sha256::sha256_hex(head.as_bytes());
-    let manifest = format!(
+    let code_hash = crate::sha256::sha256_hex(code.as_bytes());
+    format!(
         "{{\"schema_version\":\"1.1\",\"compiler_version\":\"{}\",\"profile\":\"{}\",\"target\":\"{}\",\"source_sha256\":\"{}\",\"rust_sha256\":\"{}\",\"libraries\":[],\"functions\":[],\"test_count\":{}}}",
-        crate::COMPILER_VERSION, profile.as_str(), target.as_str(), src_hash, body_hash, tests
-    );
-    let _ = functions;
-    (head.to_string(), manifest, src_hash, body_hash)
+        crate::COMPILER_VERSION, profile.as_str(), target.as_str(), src_hash, code_hash, tests
+    )
 }
 
 pub(crate) fn run_check(o: &Opts) -> i32 {
@@ -169,11 +162,16 @@ pub(crate) fn run_build(o: &Opts) -> i32 {
         println!("{}", error_json(&checked.diagnostics));
         return 1;
     }
-    let (stub, manifest, _, _) = build_stub(p, target, &src, checked.functions, checked.tests);
+    let code = if target == Target::Python {
+        crate::v10::cg::py::generate(&checked.module)
+    } else {
+        crate::v10::cg::rust::generate(p, &checked.module)
+    };
+    let manifest = make_manifest(p, target, &src, &code, checked.tests);
     let ob = PathBuf::from(out_path);
     let mb = PathBuf::from(&man_path);
     if let Err(d) = backup::write_outputs_code(
-        &[(&ob, stub.as_bytes()), (&mb, manifest.as_bytes())],
+        &[(&ob, code.as_bytes()), (&mb, manifest.as_bytes())],
         o.force,
         "E_IO",
     ) {

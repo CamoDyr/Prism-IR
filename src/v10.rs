@@ -2,6 +2,8 @@
 
 #[path = "v10_ast.rs"]
 pub mod ast;
+#[path = "v10_cg.rs"]
+pub mod cg;
 #[path = "v10_check.rs"]
 pub mod check;
 #[path = "v10_cli.rs"]
