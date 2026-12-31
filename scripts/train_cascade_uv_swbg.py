@@ -752,6 +752,18 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         ensure_disk_space(merged_dir, 12 * GIB, "student merged export")
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(merged_dir))
+        try:
+            import gc
+            import torch  # type: ignore
+            if hasattr(model, "to"):
+                model.to("cpu")
+            if hasattr(merged, "to"):
+                merged.to("cpu")
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception as exc:
+            log(f"cuda cache release skipped: {type(exc).__name__}: {exc}")
         ensure_disk_space(out, 16 * GIB, "student F16 GGUF")
         run_checked([sys.executable, convert, str(merged_dir), "--outfile", str(f16), "--outtype", "f16"])
         ensure_disk_space(out, 20 * GIB, "student imatrix and quants")
@@ -1055,6 +1067,18 @@ def run_teacher_export(
         temp_dir.mkdir(parents=True, exist_ok=True)
         merged.save_pretrained(str(temp_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(temp_dir))
+        try:
+            import gc
+            import torch  # type: ignore
+            if hasattr(model, "to"):
+                model.to("cpu")
+            if hasattr(merged, "to"):
+                merged.to("cpu")
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception as exc:
+            log(f"cuda cache release skipped: {type(exc).__name__}: {exc}")
         ensure_disk_space(out, 64 * GIB, "teacher F16 GGUF conversion with temporary source")
         run_checked([sys.executable, convert, str(temp_dir), "--outfile", str(f16), "--outtype", "f16"], timeout=7200)
         shutil.rmtree(temp_dir, ignore_errors=True)
