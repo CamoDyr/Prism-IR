@@ -187,3 +187,8 @@ pub fn write_outputs_code(
 pub fn undo_last() -> Result<(String, usize, usize), Diagnostic> {
     backup_undo::undo_last()
 }
+
+/// Restore the most recent snapshot for an explicitly rooted project/sandbox.
+pub fn undo_last_in(root: &Path) -> Result<(String, usize, usize), Diagnostic> {
+    backup_undo::undo_last_in(root)
+}

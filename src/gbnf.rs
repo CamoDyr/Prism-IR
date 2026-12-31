@@ -1,13 +1,14 @@
 //! Static GBNF grammar export for Prism-IR v0.1.
 
 pub const GRAMMAR: &str = r#"root ::= ws module ws
-module ::= top-form (ws1 top-form)*
+module ::= top-form (ws top-form)*
 top-form ::= function | lib-decl | use-decl
-function ::= "(" ws "fn" ws1 identifier ws1 "(" ws params? ws ")" ws "->" ws1 type ws1 cap-clause (ws1 pre-clause)+ (ws1 post-clause)+ (ws1 example-clause)+ ws1 expression ws ")"
+function ::= "(" ws "fn" ws1 identifier ws "(" ws params? ws ")" ws "->" ws1 type ws clause (ws clause)* ws expression ws ")"
+clause ::= cap-clause | pre-clause | post-clause | example-clause
 lib-decl ::= "(" ws "lib" ws1 identifier ws1 "(" ws "export" ws1 identifier (ws1 identifier)* ws ")" ws ")"
-use-decl ::= "(" ws "use" ws1 string (ws1 use-item)* ws ")"
-use-item ::= "(" ws identifier (ws1 "as" ws1 identifier)? ws ")"
-params ::= param (ws1 param)*
+use-decl ::= "(" ws "use" ws1 string (ws use-item)* ws ")"
+use-item ::= "(" ws identifier (ws "as" ws1 identifier)? ws ")"
+params ::= param (ws param)*
 param ::= "(" ws identifier ws1 type ws ")"
 type ::= "u32" | "i64" | "f64" | "bool" | "str"
 cap-clause ::= "(" ws "cap" ws1 capability ws ")"
@@ -17,11 +18,11 @@ post-clause ::= "(" ws "post" ws1 expression ws ")"
 example-clause ::= "(" ws "example" (ws1 example-args)? ws1 "=>" ws1 literal ws ")"
 example-args ::= example-arg (ws1 example-arg)*
 example-arg ::= "(" ws identifier ws1 literal ws ")"
-expression ::= literal | identifier | "(" ws "let" ws1 "(" ws (binding (ws1 binding)*)? ws ")" ws1 expression ws ")" | "(" ws "if" ws1 expression ws1 expression ws1 expression ws ")" | "(" ws "ret" ws1 expression ws ")" | "(" ws "and" ws1 expression ws1 expression ws ")" | "(" ws "or" ws1 expression ws1 expression ws ")" | "(" ws "not" ws1 expression ws ")" | "(" ws arithmetic ws1 expression ws1 expression ws ")" | "(" ws comparison ws1 expression ws1 expression ws ")" | "(" ws "to-f64" ws1 expression ws ")" | "(" ws "read-file" ws1 expression ws ")" | "(" ws "write-file" ws1 expression ws1 expression ws ")" | "(" ws "append-file" ws1 expression ws1 expression ws ")" | "(" ws "file-exists" ws1 expression ws ")" | "(" ws "call" ws1 identifier (ws1 expression)* ws ")" | "(" ws "loop_bounded" ws1 loop-index ws1 loop-acc ws1 loop-max ws1 step-expression ws ")"
-step-expression ::= literal | identifier | "(" ws "let" ws1 "(" ws (step-binding (ws1 step-binding)*)? ws ")" ws1 step-expression ws ")" | "(" ws "if" ws1 step-expression ws1 step-expression ws1 step-expression ws ")" | "(" ws "ret" ws1 step-expression ws ")" | "(" ws "and" ws1 step-expression ws1 step-expression ws ")" | "(" ws "or" ws1 step-expression ws1 step-expression ws ")" | "(" ws "not" ws1 step-expression ws ")" | "(" ws arithmetic ws1 step-expression ws1 step-expression ws ")" | "(" ws comparison ws1 step-expression ws1 step-expression ws ")" | "(" ws "to-f64" ws1 step-expression ws ")" | "(" ws "read-file" ws1 step-expression ws ")" | "(" ws "write-file" ws1 step-expression ws1 step-expression ws ")" | "(" ws "append-file" ws1 step-expression ws1 step-expression ws ")" | "(" ws "file-exists" ws1 step-expression ws ")" | "(" ws "call" ws1 identifier (ws1 step-expression)* ws ")"
-loop-index ::= "(" ws "(" ws identifier ws1 loop-index-type ws ")" ws1 step-expression ws1 step-expression ws ")"
+expression ::= literal | identifier | "(" ws "let" ws1 "(" ws (binding (ws1 binding)*)? ws ")" ws expression ws ")" | "(" ws "if" ws1 expression ws1 expression ws1 expression ws ")" | "(" ws "ret" ws1 expression ws ")" | "(" ws "and" ws1 expression ws1 expression ws ")" | "(" ws "or" ws1 expression ws1 expression ws ")" | "(" ws "not" ws1 expression ws ")" | "(" ws arithmetic ws1 expression ws1 expression ws ")" | "(" ws comparison ws1 expression ws1 expression ws ")" | "(" ws "to-f64" ws1 expression ws ")" | "(" ws "read-file" ws1 expression ws ")" | "(" ws "write-file" ws1 expression ws1 expression ws ")" | "(" ws "append-file" ws1 expression ws1 expression ws ")" | "(" ws "file-exists" ws1 expression ws ")" | "(" ws "call" ws1 identifier (ws1 expression)* ws ")" | "(" ws "loop_bounded" ws1 loop-index ws loop-acc ws loop-max ws step-expression ws ")"
+step-expression ::= literal | identifier | "(" ws "let" ws1 "(" ws (step-binding (ws1 step-binding)*)? ws ")" ws step-expression ws ")" | "(" ws "if" ws1 step-expression ws1 step-expression ws1 step-expression ws ")" | "(" ws "ret" ws1 step-expression ws ")" | "(" ws "and" ws1 step-expression ws1 step-expression ws ")" | "(" ws "or" ws1 step-expression ws1 step-expression ws ")" | "(" ws "not" ws1 step-expression ws ")" | "(" ws arithmetic ws1 step-expression ws1 step-expression ws ")" | "(" ws comparison ws1 step-expression ws1 step-expression ws ")" | "(" ws "to-f64" ws1 step-expression ws ")" | "(" ws "read-file" ws1 step-expression ws ")" | "(" ws "write-file" ws1 step-expression ws1 step-expression ws ")" | "(" ws "append-file" ws1 step-expression ws1 step-expression ws ")" | "(" ws "file-exists" ws1 step-expression ws ")" | "(" ws "call" ws1 identifier (ws1 step-expression)* ws ")"
+loop-index ::= "(" ws "(" ws identifier ws1 loop-index-type ws ")" ws step-expression ws1 step-expression ws ")"
 loop-index-type ::= "u32" | "i64"
-loop-acc ::= "(" ws "(" ws identifier ws1 type ws ")" ws1 step-expression ws ")"
+loop-acc ::= "(" ws "(" ws identifier ws1 type ws ")" ws step-expression ws ")"
 loop-max ::= "(" ws "max_steps" ws1 loop-bound ws ")"
 loop-bound ::= "100000" | [1-9] [0-9]? [0-9]? [0-9]? [0-9]?
 step-binding ::= "(" ws identifier ws1 type ws1 step-expression ws ")"
@@ -32,8 +33,9 @@ literal ::= number | "true" | "false" | string
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
 number ::= "-"? [0-9]+ ("." [0-9]+)?
 string ::= "\"" ("\\" ["\\ntr] | [^"\\\n\r])* "\""
-ws ::= [ \t\r\n]*
-ws1 ::= [ \t\r\n]+
+comment ::= ";" [^\r\n]*
+ws ::= ([ \t\r\n] | comment)*
+ws1 ::= ([ \t\r\n] | comment)+
 "#;
 
 pub fn grammar() -> &'static str {

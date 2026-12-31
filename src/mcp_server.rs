@@ -77,11 +77,17 @@ fn handle_tools_call(
         "prism_inspect_map" => crate::mcp_map_tool::tool_inspect_map(ctx, &args),
         "prism_exec_tool" => crate::mcp_exec_tool::tool_exec(ctx, &args),
         "prism_shell_step" => shell_ops::tool_shell_step(shell, &args),
+        "prism_undo" => crate::mcp_undo_tool::tool_undo(ctx, &args),
         other => return Err(rpc_err(-32602, format!("Unknown tool '{}'", other))),
     };
     match outcome {
         Ok(out) => Ok(tool_result(out)),
-        Err(msg) => Err(rpc_err(-32602, format!("Invalid params: {}", msg))),
+        Err(msg) => Ok(tool_result(mcp_tools::simple_error(
+            "args",
+            "E_TOOL_ARGS",
+            &msg,
+            "Fix the tool arguments to match the tool inputSchema.",
+        ))),
     }
 }
 
@@ -102,11 +108,11 @@ fn dispatch(
                 ("capabilities", obj(vec![("tools", obj(vec![]))])),
                 (
                     "serverInfo",
-                    obj(vec![("name", s("prism-mcp")), ("version", s("0.9.0"))]),
+                    obj(vec![("name", s("prism-mcp")), ("version", s(crate::PRODUCT_VERSION))]),
                 ),
                 (
                     "instructions",
-                    s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, and prism_shell_step for persistent taint-tracked prism shell steps."),
+                    s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for v09 dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, prism_shell_step for persistent taint-tracked prism shell steps, and prism_undo for sandbox-scoped snapshot rollback."),
                 ),
             ]))
         }

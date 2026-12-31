@@ -11,6 +11,8 @@ use crate::v10::cg::runtime_cast::RUNTIME_CAST;
 use crate::v10::cg::runtime_std::RUNTIME_STD;
 use crate::v10::cg::util::{rust_const, rust_ty};
 
+pub(crate) const V10_DEFAULT_FUEL: u64 = 100_010;
+
 pub struct RustGen {
     pub(crate) profile: Profile,
     pub(crate) counter: usize,
@@ -152,7 +154,7 @@ impl RustGen {
                 params.join(", "),
                 ret_ty
             ));
-            out.push_str("    let mut fuel: u64 = 100_000;\n");
+            out.push_str(&format!("    let mut fuel: u64 = {};\n", V10_DEFAULT_FUEL));
             out.push_str(&format!("    {}({})\n}}\n", with_fuel, call_args));
         } else {
             let mut sig = params.clone();
@@ -163,10 +165,14 @@ impl RustGen {
                 sig.join(", "),
                 ret_ty
             ));
+            let call = if param_names.is_empty() {
+                format!("{}(fuel, 0)", with_fuel)
+            } else {
+                format!("{}({}, fuel, 0)", with_fuel, param_names.join(", "))
+            };
             out.push_str(&format!(
-                "    match {}({}, fuel, 0) {{\n        Ok(v) => v,\n        Err(e) => prism_panic(e),\n    }}\n}}\n",
-                with_fuel,
-                param_names.join(", ")
+                "    match {} {{\n        Ok(v) => v,\n        Err(e) => prism_panic(e),\n    }}\n}}\n",
+                call
             ));
         }
         out.push_str(&format!(
@@ -217,13 +223,17 @@ impl RustGen {
                         exp
                     ));
                 } else {
-                    let all = args;
+                    let call = if args.is_empty() {
+                        format!("{}(&mut __prism_test_fuel)", public)
+                    } else {
+                        format!("{}({}, &mut __prism_test_fuel)", public, args.join(", "))
+                    };
                     body.push_str(&format!(
-                        "    #[test]\n    fn test_{}_{}( ) {{\n        let mut fuel: u64 = 100_000;\n        assert_eq!({}({}, &mut fuel), {});\n    }}\n",
+                        "    #[test]\n    fn test_{}_{}( ) {{\n        let mut __prism_test_fuel: u64 = {};\n        assert_eq!({}, {});\n    }}\n",
                         public,
                         idx + 1,
-                        public,
-                        all.join(", "),
+                        V10_DEFAULT_FUEL,
+                        call,
                         exp
                     ));
                 }

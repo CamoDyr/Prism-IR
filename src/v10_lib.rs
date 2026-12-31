@@ -9,21 +9,7 @@ use crate::v10::ast::{VFunc, VModule, VUseItem};
 use crate::v10::merge::{collect_func_refs, rewrite_func};
 use crate::v10::profile::Profile;
 
-fn lib_diag(code: &str, node: &str, msg: String, hint: &str) -> Diagnostic {
-    Diagnostic::new(code, node, 1, 1, msg, hint)
-}
-
-fn valid_lib_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-        && !name.contains("..")
-}
-
-fn prefix(lib: &str, name: &str) -> String {
-    format!("{}__{}", lib.replace('-', "_"), name)
-}
+use super::lib_util::{lib_diag, prefix, valid_lib_name};
 
 struct Loader<'a> {
     profile: Profile,
@@ -102,8 +88,23 @@ impl<'a> Loader<'a> {
             return false;
         }
         let mut map: HashMap<String, String> = HashMap::new();
+        let func_names: HashSet<String> = module.functions.iter().map(|f| f.name.clone()).collect();
         for f in &module.functions {
             map.insert(f.name.clone(), prefix(lib, &f.name));
+        }
+        if let Some(decl) = module.lib.as_ref() {
+            for exp in &decl.exports {
+                if !func_names.contains(exp) {
+                    self.diags.push(Diagnostic::new(
+                        "E_IMPORT",
+                        exp,
+                        decl.line,
+                        decl.col,
+                        format!("Library '{}' exports undefined function '{}'", lib, exp),
+                        "Export only functions defined in the library.",
+                    ));
+                }
+            }
         }
         let uses = module.uses.clone();
         let mut aliases: HashSet<String> = HashSet::new();
@@ -161,7 +162,12 @@ impl<'a> Loader<'a> {
             .get(lib)
             .map(|v| v.iter().any(|e| e == &item.name))
             .unwrap_or(false);
-        if !exported {
+        let defined = self
+            .cache
+            .get(lib)
+            .map(|fs| fs.iter().any(|f| f.name == prefix(lib, &item.name)))
+            .unwrap_or(false);
+        if !exported || !defined {
             self.diags.push(Diagnostic::new(
                 "E_IMPORT",
                 &item.name,
@@ -169,6 +175,20 @@ impl<'a> Loader<'a> {
                 item.col,
                 format!("Library '{}' does not export '{}'", lib, item.name),
                 "Import only functions listed in the library export clause.",
+            ));
+            return;
+        }
+        if crate::literals::is_reserved(&item.alias) {
+            self.diags.push(Diagnostic::new(
+                "E_RESERVED_IDENT",
+                &item.alias,
+                item.line,
+                item.col,
+                format!(
+                    "Reserved identifier '{}' cannot be used as an import alias",
+                    item.alias
+                ),
+                "Choose a non-reserved alias.",
             ));
             return;
         }

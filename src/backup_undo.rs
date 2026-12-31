@@ -65,9 +65,13 @@ pub(super) fn undo_last() -> Result<(String, usize, usize), Diagnostic> {
             format!("Cannot determine current directory: {}", e),
         )
     })?;
-    let root_canon = canonical_path(&cwd)
-        .map_err(|e| undo_diag(&cwd, format!("Cannot resolve project directory: {}", e)))?;
-    let backup_dir = cwd.join(BACKUP_DIR);
+    undo_last_in(&cwd)
+}
+
+pub(super) fn undo_last_in(root: &Path) -> Result<(String, usize, usize), Diagnostic> {
+    let root_canon = canonical_path(root)
+        .map_err(|e| undo_diag(root, format!("Cannot resolve project directory: {}", e)))?;
+    let backup_dir = root.join(BACKUP_DIR);
     let backup_canon = match fs::symlink_metadata(&backup_dir) {
         Ok(m) => {
             if !m.is_dir() || is_reparse_point(&backup_dir) {

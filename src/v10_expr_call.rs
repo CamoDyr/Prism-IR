@@ -54,21 +54,9 @@ impl Checker {
     ) -> (Ty, bool) {
         let sig = self.sigs.get(name).cloned();
         let mut arg_taint = false;
+        let mut arg_escape = false;
         let callee_writes = self.taint.writes.get(name).copied().unwrap_or(false);
-        if cond && callee_writes {
-            self.diag(
-                "E_TAINT_IMPLICIT",
-                node,
-                line,
-                col,
-                format!(
-                    "File write in called function '{}' is controlled by tainted data",
-                    name
-                ),
-                "Do not call effectful functions under a branch controlled by read-file data.",
-            );
-        }
-        if let Some(s) = &sig {
+        let result = if let Some(s) = &sig {
             if !s.is_imported {
                 self.add_edge(name);
             }
@@ -113,7 +101,7 @@ impl Checker {
             }
             for (i, a) in args.iter_mut().enumerate() {
                 let exp = s.params.get(i).cloned();
-                let at = self.check_expr(a, exp.as_ref(), scope, cond);
+                let at = self.check_expr(a, exp.as_ref(), scope, cond || arg_escape);
                 if let Some(e) = exp {
                     if at != e && at != Ty::Never {
                         self.diag(
@@ -133,9 +121,10 @@ impl Checker {
                     }
                 }
                 arg_taint |= a.taint;
+                arg_escape |= a.escape;
             }
             let ret_taint = self.taint.ret.get(name).copied().unwrap_or(false);
-            (s.ret.clone(), arg_taint || ret_taint)
+            (s.ret.clone(), arg_taint || ret_taint || arg_escape)
         } else {
             self.diag(
                 "E_UNKNOWN_FN",
@@ -146,11 +135,29 @@ impl Checker {
                 "Declare the function or import it via (use ...).",
             );
             for a in args.iter_mut() {
-                let _ = self.check_expr(a, None, scope, cond);
+                let _ = self.check_expr(a, None, scope, cond || arg_escape);
                 arg_taint |= a.taint;
+                arg_escape |= a.escape;
             }
-            (expected.cloned().unwrap_or(Ty::U32), arg_taint)
+            (
+                expected.cloned().unwrap_or(Ty::U32),
+                arg_taint || arg_escape,
+            )
+        };
+        if (cond || arg_escape) && callee_writes {
+            self.diag(
+                "E_TAINT_IMPLICIT",
+                node,
+                line,
+                col,
+                format!(
+                    "File write in called function '{}' is controlled by tainted data",
+                    name
+                ),
+                "Do not call effectful functions under a branch controlled by read-file data.",
+            );
         }
+        result
     }
 
     fn cap_allows(&self, need: &str) -> bool {
@@ -210,6 +217,16 @@ impl Checker {
                 "Match the accumulator type.",
             );
         }
+        if l.index == l.acc || scope.contains_key(&l.index) || scope.contains_key(&l.acc) {
+            self.diag(
+                "E_DUPLICATE_BINDING",
+                "loop_bounded",
+                l.start.line,
+                l.start.col,
+                "Loop index and accumulator must be fresh, distinct bindings",
+                "Rename the loop index or accumulator to a unique name.",
+            );
+        }
         let mut inner = scope.clone();
         inner.insert(
             l.index.clone(),
@@ -225,7 +242,13 @@ impl Checker {
                 taint: l.init.taint,
             },
         );
-        let step_cond = cond || l.start.taint || l.end.taint || l.init.taint;
+        let step_cond = cond
+            || l.start.taint
+            || l.end.taint
+            || l.init.taint
+            || l.start.escape
+            || l.end.escape
+            || l.init.escape;
         let step_ty = self.check_expr(&mut l.step, Some(&l.acc_ty), &mut inner, step_cond);
         if step_ty != l.acc_ty && step_ty != Ty::Never {
             self.diag(
@@ -239,42 +262,14 @@ impl Checker {
         }
         (
             l.acc_ty.clone(),
-            l.init.taint || l.start.taint || l.end.taint || l.step.taint,
+            l.init.taint
+                || l.start.taint
+                || l.end.taint
+                || l.step.taint
+                || l.start.escape
+                || l.end.escape
+                || l.init.escape
+                || l.step.escape,
         )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn check_file_exists(
-        &mut self,
-        arg: &mut VExpr,
-        scope: &mut HashMap<String, VarInfo>,
-        cond_tainted: bool,
-        line: usize,
-        col: usize,
-        node: &str,
-    ) -> (Ty, bool) {
-        let ty = self.check_expr(arg, Some(&Ty::Str), scope, cond_tainted);
-        if ty != Ty::Str && ty != Ty::Never {
-            self.diag(
-                "E_TYPE",
-                node,
-                arg.line,
-                arg.col,
-                "file-exists path must be str",
-                "Pass a string path.",
-            );
-        }
-        if arg.taint {
-            self.diag(
-                "E_TAINT_PATH",
-                node,
-                arg.line,
-                arg.col,
-                "Tainted data may not flow into a file-exists path",
-                "Use a fixed trusted path.",
-            );
-        }
-        self.check_io_cap("fs_read", line, col, node);
-        (Ty::Bool, arg.taint)
     }
 }

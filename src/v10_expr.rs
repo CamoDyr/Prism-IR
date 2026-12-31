@@ -11,6 +11,35 @@ mod bin;
 mod call;
 #[path = "v10_expr_ctl.rs"]
 mod ctl;
+#[path = "v10_expr_io.rs"]
+mod io;
+
+fn expr_escape(e: &VExpr, cond: bool) -> bool {
+    match &e.kind {
+        VExprKind::Ret(x) => cond || x.escape,
+        VExprKind::Let(bs, body) => bs.iter().any(|b| b.init.escape) || body.escape,
+        VExprKind::If(c, t, el) => c.escape || t.escape || el.escape,
+        VExprKind::Not(x)
+        | VExprKind::Cast(_, x)
+        | VExprKind::ReadFile(x)
+        | VExprKind::FileExists(x)
+        | VExprKind::BytesLen(x)
+        | VExprKind::Len(x) => x.escape,
+        VExprKind::Bin(_, a, b) | VExprKind::WriteFile(a, b) | VExprKind::AppendFile(a, b) => {
+            a.escape || b.escape
+        }
+        VExprKind::Call(_, xs) | VExprKind::Array(xs) | VExprKind::ArrayCap(_, xs) => {
+            xs.iter().any(|x| x.escape)
+        }
+        VExprKind::ByteAtOr(a, b, c) | VExprKind::GetOr(a, b, c) | VExprKind::SetOr(a, b, c) => {
+            a.escape || b.escape || c.escape
+        }
+        VExprKind::Map(_, x) | VExprKind::Filter(_, x) => x.escape,
+        VExprKind::Fold(_, i, a) => i.escape || a.escape,
+        VExprKind::Loop(l) => l.start.escape || l.end.escape || l.init.escape || l.step.escape,
+        VExprKind::Lit(_) | VExprKind::Ident(_) => false,
+    }
+}
 
 impl Checker {
     pub(crate) fn check_expr(
@@ -105,6 +134,7 @@ impl Checker {
                 self.check_fold(cb, init, a, scope, cond_tainted, line, col)
             }
         };
+        e.escape = expr_escape(e, cond_tainted);
         if let Some(exp) = expected {
             if &ty != exp && ty != Ty::Never {
                 self.diag(

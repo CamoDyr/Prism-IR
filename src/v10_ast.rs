@@ -112,6 +112,7 @@ pub struct VExpr {
     pub node: String,
     pub ty: Option<Ty>,
     pub taint: bool,
+    pub escape: bool,
 }
 
 impl VExpr {
@@ -123,6 +124,7 @@ impl VExpr {
             node,
             ty: None,
             taint: false,
+            escape: false,
         }
     }
     pub fn ty_label(&self) -> String {

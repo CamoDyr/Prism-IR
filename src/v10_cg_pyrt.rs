@@ -40,6 +40,13 @@ class _PrismArr:
         self.default = default
         self.data = list(data) + [default] * (cap - len(data))
 
+    def __eq__(self, other):
+        return (isinstance(other, _PrismArr) and self.len == other.len
+                and self.cap == other.cap and self.data == other.data)
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
 
 def _prism_array(items, cap, default):
     return _PrismArr(items, cap, default)
@@ -96,7 +103,9 @@ def _prism_fold(f, init, a, fuel):
     return acc
 
 
-def _prism_loop(start, end, init, step, fuel):
+def _prism_loop(start, end, init, step, max_steps, fuel):
+    if end > start and end - start > max_steps:
+        raise RuntimeError("Loop bound exceeded")
     _prism_charge(fuel, 1, "loop")
     i = start
     acc = init
@@ -147,7 +156,8 @@ def _prism_bin(op, a, b, ty):
         if b == 0.0:
             if a == 0.0 or math.isnan(a):
                 return float("nan")
-            return float("inf") if (a > 0) == (b >= 0) else float("-inf")
+            same = math.copysign(1.0, a) == math.copysign(1.0, b)
+            return float("inf") if same else float("-inf")
         return a / b
     if op == "+":
         r = a + b

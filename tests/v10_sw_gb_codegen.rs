@@ -171,7 +171,8 @@ fn edge_cases() {
     assert_eq!(cast_u8(f64::INFINITY), Err(PrismError::Overflow));
     assert_eq!(pre_fail(0), Err(PrismError::Precondition));
     assert_eq!(post_fail(11), Err(PrismError::Postcondition));
-    assert_eq!(fuel_fn(100000), Err(PrismError::FuelExhausted));
+    assert_eq!(fuel_fn(100000), Ok(0));
+    assert_eq!(fuel_fn(100001), Err(PrismError::LoopBound));
 }
 "#;
     fs::write(dir.join("harness.rs"), harness).unwrap();

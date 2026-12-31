@@ -4,18 +4,27 @@ use crate::diagnostics::DiagMode;
 use crate::mcp_exec;
 use crate::mcp_json::{arr, b, n, obj, s, Json};
 use crate::mcp_tools::{
-    check_keys, error_outcome, get_code, optional_str, ToolContext, ToolOutcome,
+    check_keys, error_outcome, get_code, optional_str, simple_error, ToolContext, ToolOutcome,
 };
 
 pub fn tool_inspect_map(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
     if let Err(d) = ctx.verify_sandbox() {
         return Ok(error_outcome("sandbox", &[d]));
     }
-    check_keys(args, &["code", "format"])?;
+    check_keys(args, &["code", "format", "profile"])?;
     let code = get_code(args)?;
     let format = optional_str(args, "format", "mermaid")?;
     if !matches!(format.as_str(), "mermaid" | "json" | "html") {
         return Err("argument 'format' must be 'mermaid', 'json', or 'html'".into());
+    }
+    let profile = optional_str(args, "profile", "v09")?;
+    if profile != "v09" {
+        return Ok(simple_error(
+            "profile",
+            "E_PROFILE_TARGET",
+            &format!("prism_inspect_map does not support profile '{}'", profile),
+            "Use prism_inspect_map with profile 'v09', or prism_run/prism explain for v10/sw-gb.",
+        ));
     }
     let lib = mcp_exec::resolve_lib_dir(&ctx.default_lib, &ctx.sandbox_root);
     let map = match crate::vibemap::build_map(&code, lib.as_deref(), DiagMode::Compact) {

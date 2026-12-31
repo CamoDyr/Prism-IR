@@ -26,12 +26,14 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-VERSION = "1.0-r10"
+VERSION = "1.0-r11"
 SYSTEM_PROMPT = (
-    "You are Spectrum UV, a compiler-verified Prism-IR S&W:GB assistant. "
-    "Follow the requested task exactly. When emitting Prism-IR code, begin with "
-    "one to three compact `; plan:` comment lines, use cap none and explicit "
-    "non-trivial contracts and examples for sw-gb, and never include long hidden reasoning."
+    "You are Spectrum UV, a compiler-verified Prism-IR assistant for the v10 and S&W:GB profiles. "
+    "Follow the requested task exactly and target the profile named in the task. When emitting "
+    "Prism-IR code, begin with one to three compact `; plan:` comment lines, include explicit "
+    "(cap ...) clauses, non-trivial contracts and literal examples required by the profile "
+    "(sw-gb requires cap none with explicit pre/post and examples), and never include long "
+    "hidden reasoning."
 )
 STUDENT_MODEL = "Nanbeige/Nanbeige4.3-3B"
 TEACHER_MODELS = ("Qwen/Qwen2.5-Coder-32B-Instruct", "Qwen/Qwen3-32B")
@@ -65,6 +67,67 @@ def ensure_disk_space(path: str | Path, required_bytes: int, label: str) -> None
             f"(total {usage.total / GIB:.2f} GiB)"
         )
     log(f"disk guard OK [{label}]: need {required_bytes / GIB:.2f} GiB, free {usage.free / GIB:.2f} GiB")
+
+
+def validate_sft_corpus(corpus_path: str | Path, limit: int | None = None) -> int:
+    """Validate the SFT JSONL shape before loading any model or tokenizer."""
+    path = Path(corpus_path)
+    if not path.is_file():
+        raise RuntimeError(f"SFT corpus not found: {path}")
+    seen: set[str] = set()
+    count = 0
+    with path.open("r", encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, 1):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f"invalid JSON in {path} line {lineno}: {exc}") from exc
+            if not isinstance(rec, dict):
+                raise RuntimeError(f"{path} line {lineno}: record must be a JSON object")
+            for key in ("id", "task", "response"):
+                val = rec.get(key)
+                if not isinstance(val, str) or not val.strip():
+                    raise RuntimeError(f"{path} line {lineno}: missing non-empty string field '{key}'")
+            rid = str(rec["id"])
+            if rid in seen:
+                raise RuntimeError(f"{path} line {lineno}: duplicate record id '{rid}'")
+            seen.add(rid)
+            if rec.get("profile") not in ("v10", "sw-gb"):
+                raise RuntimeError(f"{path} line {lineno}: unsupported profile {rec.get('profile')!r}")
+            source = rec.get("source")
+            if source not in ("compiler-verified-distilled", "compiler-verified-synthetic"):
+                raise RuntimeError(f"{path} line {lineno}: unsupported corpus source {source!r}")
+            count += 1
+            if limit and count >= limit:
+                break
+    if count == 0:
+        raise RuntimeError(f"no SFT records loaded from {path}")
+    return count
+
+
+def validate_grpo_file(grpo_path: str | Path) -> int:
+    path = Path(grpo_path)
+    if not path.is_file():
+        raise RuntimeError(f"GRPO corpus not found: {path}")
+    count = 0
+    with path.open("r", encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, 1):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f"invalid JSON in {path} line {lineno}: {exc}") from exc
+            if not isinstance(rec, dict) or not str(rec.get("task", "")).strip():
+                raise RuntimeError(f"{path} line {lineno}: GRPO record requires a non-empty task")
+            if rec.get("profile") not in ("v10", "sw-gb"):
+                raise RuntimeError(f"{path} line {lineno}: unsupported GRPO profile {rec.get('profile')!r}")
+            count += 1
+    if count == 0:
+        raise RuntimeError(f"no GRPO prompts in {path}")
+    return count
 
 
 def run_checked(cmd: Sequence[str], cwd: str | Path | None = None, timeout: int = 300) -> subprocess.CompletedProcess:
@@ -281,10 +344,18 @@ def make_completion_collator(tokenizer: Any):
     return DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=-100, return_tensors="pt")
 
 
-def load_tokenizer_and_model(model_id: str, attn_implementation: str, trust_remote_code: bool = True):
+def load_tokenizer_and_model(
+    model_id: str,
+    attn_implementation: str,
+    trust_remote_code: bool = True,
+    cache_dir: str | None = None,
+):
     import torch  # type: ignore
     from transformers import AutoModelForCausalLM, AutoTokenizer  # type: ignore
-    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=trust_remote_code)
+    tok_kwargs: dict[str, Any] = {"trust_remote_code": trust_remote_code}
+    if cache_dir:
+        tok_kwargs["cache_dir"] = cache_dir
+    tokenizer = AutoTokenizer.from_pretrained(model_id, **tok_kwargs)
     tokenizer.padding_side = "right"
     if tokenizer.pad_token_id is None and tokenizer.eos_token_id is not None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -294,6 +365,8 @@ def load_tokenizer_and_model(model_id: str, attn_implementation: str, trust_remo
         "device_map": {"": 0},
         "attn_implementation": attn_implementation,
     }
+    if cache_dir:
+        kwargs["cache_dir"] = cache_dir
     try:
         model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype, **kwargs)
     except TypeError:
@@ -364,6 +437,10 @@ def make_sft_config(args: Any, output_dir: Path, stage: str) -> Any:
 
 
 def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
+    validate_sft_corpus(args.corpus, args.max_examples)
+    if stage == "student" and not getattr(args, "skip_grpo", False):
+        validate_grpo_file(args.grpo_file)
+        _resolve_prism_paths(getattr(args, "prism_bin", None), getattr(args, "lib_dir", None))
     import torch  # type: ignore
     from trl import SFTTrainer  # type: ignore
     model_id = args.model or (STUDENT_MODEL if stage == "student" else TEACHER_MODELS[0])
@@ -382,10 +459,12 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     out = Path(args.output_dir)
     base_budget = (16 * GIB) if stage == "student" else (80 * GIB)
     ensure_disk_space(out, base_budget, f"{stage} training setup")
-    ensure_disk_space(args.hf_cache_dir or out, base_budget, f"{stage} HF cache/model load")
+    ensure_disk_space(resolve_hf_cache_dir(args.hf_cache_dir), base_budget, f"{stage} HF cache/model load")
     attn = resolve_attention_implementation(args.attn_implementation)
     log(f"attention implementation: {attn}; trust_remote_code=True")
-    tokenizer, base_model = load_tokenizer_and_model(model_id, attn, trust_remote_code=True)
+    tokenizer, base_model = load_tokenizer_and_model(
+        model_id, attn, trust_remote_code=True, cache_dir=getattr(args, "hf_cache_dir", None)
+    )
     if stage == "student":
         probe = apply_chat_template_checked(tokenizer, [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "hi"}], True)
         if "你是南北阁" in probe:
@@ -414,10 +493,25 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     return adapter_dir, model, tokenizer
 
 
+def _resolve_prism_paths(prism_bin: str | Path | None = None, lib_dir: str | Path | None = None) -> tuple[Path, Path]:
+    default_prism = Path(__file__).resolve().parent.parent / "target" / "release" / ("prism.exe" if os.name == "nt" else "prism")
+    raw_prism = prism_bin or os.environ.get("PRISM_BIN") or shutil.which("prism") or default_prism
+    raw_lib = lib_dir or os.environ.get("PRISM_STDLIB") or (Path(__file__).resolve().parent.parent / "stdlib")
+    prism = Path(raw_prism).expanduser().resolve()
+    lib = Path(raw_lib).expanduser().resolve()
+    if not prism.is_file():
+        raise FileNotFoundError(f"prism binary not found: {prism}")
+    if not lib.is_dir():
+        raise FileNotFoundError(f"stdlib dir not found: {lib}")
+    return prism, lib
+
+
 def prism_check_reward(completions: Iterable[Any], **kwargs: Any) -> list[float]:
-    """Live reward: run prism check --profile sw-gb on each completion."""
-    prism = Path(os.environ.get("PRISM_BIN", kwargs.get("prism_bin", shutil.which("prism") or "bin/prism.exe")))
-    lib_dir = Path(os.environ.get("PRISM_STDLIB", kwargs.get("lib_dir", "stdlib")))
+    """Live reward: run prism check on each completion using absolute tool paths."""
+    prism, lib_dir = _resolve_prism_paths(kwargs.get("prism_bin"), kwargs.get("lib_dir"))
+    profile = str(kwargs.get("profile", "sw-gb"))
+    if profile not in ("v10", "sw-gb"):
+        raise ValueError(f"unsupported reward profile: {profile}")
     scores: list[float] = []
     for completion in completions:
         text = completion if isinstance(completion, str) else str(completion)
@@ -427,14 +521,11 @@ def prism_check_reward(completions: Iterable[Any], **kwargs: Any) -> list[float]
         with tempfile.TemporaryDirectory(prefix="prism_grpo_") as td:
             src = Path(td) / "candidate.prism"
             src.write_text(text, encoding="utf-8", newline="\n")
-            try:
-                cp = subprocess.run(
-                    [str(prism), "check", src, "--profile", "sw-gb", "--lib-dir", str(lib_dir), "--diag-mode", "compact"],
-                    cwd=td, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
-                )
-                scores.append(1.0 if cp.returncode == 0 else 0.0)
-            except Exception:
-                scores.append(0.0)
+            cp = subprocess.run(
+                [str(prism), "check", src, "--profile", profile, "--lib-dir", str(lib_dir), "--diag-mode", "compact"],
+                cwd=td, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            scores.append(1.0 if cp.returncode == 0 else 0.0)
     return scores
 
 
@@ -462,6 +553,8 @@ def make_grpo_config(args: Any, out: Path) -> Any:
 
 
 def run_grpo_student(args: Any, adapter_dir: Path, model: Any, tokenizer: Any) -> None:
+    validate_grpo_file(args.grpo_file)
+    _resolve_prism_paths(getattr(args, "prism_bin", None), getattr(args, "lib_dir", None))
     from datasets import Dataset  # type: ignore
     from trl import GRPOTrainer  # type: ignore
     ensure_disk_space(args.output_dir, 6 * GIB, "student GRPO")
@@ -476,11 +569,19 @@ def run_grpo_student(args: Any, adapter_dir: Path, model: Any, tokenizer: Any) -
         raise RuntimeError(f"no sw-gb GRPO prompts in {args.grpo_file}")
     dataset = Dataset.from_list(prompts)
     config = make_grpo_config(args, Path(args.output_dir) / "grpo_checkpoints")
+    def reward_fn(completions: Iterable[Any], **reward_kwargs: Any) -> list[float]:
+        return prism_check_reward(
+            completions,
+            prism_bin=getattr(args, "prism_bin", None),
+            lib_dir=getattr(args, "lib_dir", None),
+            **reward_kwargs,
+        )
+
     kwargs = {
         "model": model,
         "args": config,
         "train_dataset": dataset,
-        "reward_funcs": [prism_check_reward],
+        "reward_funcs": [reward_fn],
         "tokenizer": tokenizer,
         "processing_class": tokenizer,
     }
@@ -493,16 +594,35 @@ def run_grpo_student(args: Any, adapter_dir: Path, model: Any, tokenizer: Any) -
 
 
 def find_llama_tool(name: str, llama_cpp_dir: str | None) -> str | None:
+    variants = [name]
+    if os.name == "nt" and not name.lower().endswith((".py", ".exe", ".bat", ".cmd")):
+        variants.insert(0, name + ".exe")
     if llama_cpp_dir:
         root = Path(llama_cpp_dir)
-        for candidate in (root / name, root / "build" / "bin" / name, root / "build" / "bin" / "Release" / name):
-            if candidate.is_file():
-                return str(candidate)
-    return shutil.which(name)
+        for base in (root, root / "build" / "bin", root / "build" / "bin" / "Release"):
+            for variant in variants:
+                candidate = base / variant
+                if candidate.is_file():
+                    return str(candidate)
+    for variant in variants:
+        found = shutil.which(variant)
+        if found:
+            return found
+    return None
+
+
+def resolve_hf_cache_dir(cache_dir: str | None) -> Path:
+    if cache_dir:
+        return Path(cache_dir)
+    if os.environ.get("HF_HUB_CACHE"):
+        return Path(os.environ["HF_HUB_CACHE"])
+    if os.environ.get("HF_HOME"):
+        return Path(os.environ["HF_HOME"]) / "hub"
+    return Path.home() / ".cache" / "huggingface" / "hub"
 
 
 def remove_hf_cache_for_model(model_id: str, cache_dir: str | None) -> None:
-    root = Path(cache_dir) if cache_dir else Path.home() / ".cache" / "huggingface" / "hub"
+    root = resolve_hf_cache_dir(cache_dir)
     slug = "models--" + model_id.replace("/", "--")
     target = root / slug
     if target.exists():
@@ -510,54 +630,96 @@ def remove_hf_cache_for_model(model_id: str, cache_dir: str | None) -> None:
         shutil.rmtree(target, ignore_errors=True)
 
 
+def prepare_imatrix_text(corpus_path: Path, out_path: Path) -> Path:
+    if corpus_path.suffix.lower() != ".jsonl":
+        return corpus_path
+    lines: list[str] = []
+    with corpus_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            task = str(rec.get("task", "")).strip()
+            response = str(rec.get("response", "")).strip()
+            if task or response:
+                lines.append(task)
+                lines.append(response)
+    if not lines:
+        raise RuntimeError(f"imatrix corpus {corpus_path} has no text records")
+    out_path.write_text("\n\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return out_path
+
+
 def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: Any, model_id: str) -> dict[str, Any]:
     out = Path(args.output_dir) / "quantized"
     out.mkdir(parents=True, exist_ok=True)
     ensure_disk_space(out, 28 * GIB, "student merge/convert/quantize")
-    merged_dir = Path(args.output_dir) / "merged_f16_tmp"
-    if args.run_quantize:
+    merged_dir = Path(args.output_dir) / "student_export_tmp"
+    f16 = out / "student-f16.gguf"
+    manifest: dict[str, Any] = {"model_id": model_id, "quants": {}, "imatrix": None}
+    try:
+        if not args.run_quantize:
+            manifest["planned_quants"] = list(QUANT_TYPES)
+            manifest["status"] = "dry-run (pass --run-quantize with llama.cpp tools to execute)"
+            return manifest
+        convert = find_llama_tool("convert_hf_to_gguf.py", args.llama_cpp_dir)
+        quantize = find_llama_tool("llama-quantize", args.llama_cpp_dir)
+        imatrix_tool = find_llama_tool("llama-imatrix", args.llama_cpp_dir)
+        if not convert or not quantize:
+            raise RuntimeError("llama.cpp tools convert_hf_to_gguf.py and llama-quantize are required for --run-quantize")
+        if not imatrix_tool:
+            raise RuntimeError("llama-imatrix is required for imatrix-guided quantization")
+        imatrix_corpus = Path(args.imatrix_corpus)
+        if not imatrix_corpus.is_file():
+            raise RuntimeError(f"imatrix corpus not found: {imatrix_corpus}")
         merged = model.merge_and_unload()
+        shutil.rmtree(merged_dir, ignore_errors=True)
         ensure_disk_space(merged_dir, 12 * GIB, "student merged export")
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(merged_dir))
-    manifest: dict[str, Any] = {"model_id": model_id, "quants": {}, "imatrix": None}
-    convert = find_llama_tool("convert_hf_to_gguf.py", args.llama_cpp_dir)
-    quantize = find_llama_tool("llama-quantize", args.llama_cpp_dir)
-    imatrix_tool = find_llama_tool("llama-imatrix", args.llama_cpp_dir)
-    if not args.run_quantize:
-        manifest["planned_quants"] = list(QUANT_TYPES)
-        manifest["status"] = "dry-run (pass --run-quantize with llama.cpp tools to execute)"
-        return manifest
-    if not convert or not quantize:
-        raise RuntimeError("llama.cpp tools convert_hf_to_gguf.py and llama-quantize are required for --run-quantize")
-    f16 = out / "student-f16.gguf"
-    ensure_disk_space(out, 16 * GIB, "student F16 GGUF")
-    run_checked([sys.executable, convert, merged_dir, "--outfile", f16, "--outtype", "f16"])
-    ensure_disk_space(out, 20 * GIB, "student imatrix and quants")
-    imatrix = out / "student-imatrix.dat"
-    if imatrix_tool and Path(args.imatrix_corpus).is_file():
-        run_checked([imatrix_tool, "-m", f16, "-f", args.imatrix_corpus, "-o", imatrix], timeout=3600)
+        ensure_disk_space(out, 16 * GIB, "student F16 GGUF")
+        run_checked([sys.executable, convert, str(merged_dir), "--outfile", str(f16), "--outtype", "f16"])
+        ensure_disk_space(out, 20 * GIB, "student imatrix and quants")
+        imatrix = out / "student-imatrix.dat"
+        imatrix_text = prepare_imatrix_text(imatrix_corpus, out / "student-imatrix.txt")
+        run_checked([imatrix_tool, "-m", str(f16), "-f", str(imatrix_text), "-o", str(imatrix)], timeout=3600)
         manifest["imatrix"] = str(imatrix)
-    for quant in QUANT_TYPES:
-        qpath = out / f"student-{quant}.gguf"
-        ensure_disk_space(out, 8 * GIB, f"student quant {quant}")
-        cmd = [quantize, f16, qpath, quant]
-        if imatrix.exists():
-            cmd += ["--imatrix", str(imatrix)]
-        run_checked(cmd, timeout=3600)
-        manifest["quants"][quant] = {"path": str(qpath), "bytes": qpath.stat().st_size}
-    shutil.rmtree(merged_dir, ignore_errors=True)
-    return manifest
+        remaining_guard = len(QUANT_TYPES) * 8 * GIB
+        for quant in QUANT_TYPES:
+            ensure_disk_space(out, remaining_guard, f"student quant {quant} cumulative")
+            qpath = out / f"student-{quant}.gguf"
+            cmd = [quantize, str(f16), str(qpath), quant]
+            if imatrix.exists():
+                cmd += ["--imatrix", str(imatrix)]
+            run_checked(cmd, timeout=3600)
+            manifest["quants"][quant] = {"path": str(qpath), "bytes": qpath.stat().st_size}
+            remaining_guard = max(0, remaining_guard - 8 * GIB)
+        return manifest
+    finally:
+        shutil.rmtree(merged_dir, ignore_errors=True)
+        if args.run_quantize and f16.exists():
+            f16.unlink(missing_ok=True)
 
 
-def run_teacher_export(args: Any, adapter_dir: Path, model_id: str) -> dict[str, Any]:
-    """Teacher: save/keep LoRA adapter only and enforce disk guards before each conversion."""
+TEACHER_QUANT_EST_GIB = {"Q8_0": 33, "Q6_K": 25, "Q4_K_M": 19, "IQ4_XS": 17}
+
+
+def run_teacher_export(
+    args: Any,
+    adapter_dir: Path,
+    model_id: str,
+    model: Any = None,
+    tokenizer: Any = None,
+) -> dict[str, Any]:
+    """Teacher: keep LoRA adapter only; cache-safe export merges only a temporary copy."""
     out = Path(args.output_dir)
-    ensure_disk_space(out, 72 * GIB, "teacher base/model cache")
-    ensure_disk_space(out, 70 * GIB, "teacher conversion headroom without merged duplicate")
+    out.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, Any] = {
-        "model_id": model_id, "adapter_dir": str(adapter_dir), "merged_bf16_created": False,
-        "quantization_mode": args.teacher_quant_mode, "quants": {},
+        "model_id": model_id,
+        "adapter_dir": str(adapter_dir),
+        "merged_bf16_created": False,
+        "quantization_mode": args.teacher_quant_mode,
+        "quants": {},
     }
     if not args.run_quantize:
         manifest["status"] = "adapter-only saved (dry-run; no merged duplicate)"
@@ -566,30 +728,48 @@ def run_teacher_export(args: Any, adapter_dir: Path, model_id: str) -> dict[str,
     quantize = find_llama_tool("llama-quantize", args.llama_cpp_dir)
     if not convert or not quantize:
         raise RuntimeError("llama.cpp tools are required for teacher quantization")
-    f16 = out / "teacher-f16.gguf"
-    if args.teacher_quant_mode == "cache-safe":
-        ensure_disk_space(out, 65 * GIB + 5 * GIB, "teacher F16 GGUF conversion")
-        if not args.model_cache_path:
-            raise RuntimeError("--model-cache-path is required for teacher cache-safe conversion")
-        run_checked([sys.executable, convert, args.model_cache_path, "--outfile", f16, "--outtype", "f16"], timeout=7200)
-        remove_hf_cache_for_model(model_id, args.hf_cache_dir)
-        ensure_disk_space(out, 30 * GIB, "teacher quantize from F16")
-    elif args.teacher_quant_mode == "adapter-direct":
+    if args.teacher_quant_mode == "adapter-direct":
         lora_convert = find_llama_tool("convert_lora_to_gguf.py", args.llama_cpp_dir)
         if not lora_convert:
             raise RuntimeError("convert_lora_to_gguf.py not found; use --teacher-quant-mode cache-safe")
-        ensure_disk_space(out, 10 * GIB, "teacher direct adapter conversion")
-        run_checked([sys.executable, lora_convert, adapter_dir, "--outfile", out / "teacher-lora.gguf"], timeout=3600)
-        manifest["lora_gguf"] = str(out / "teacher-lora.gguf")
+        ensure_disk_space(out, 2 * GIB, "teacher direct adapter conversion")
+        lora_out = out / "teacher-lora.gguf"
+        run_checked([sys.executable, lora_convert, str(adapter_dir), "--outfile", str(lora_out)], timeout=3600)
+        manifest["lora_gguf"] = str(lora_out)
         return manifest
-    else:
+    if args.teacher_quant_mode != "cache-safe":
         raise ValueError(f"unsupported teacher quant mode: {args.teacher_quant_mode}")
-    for quant in QUANT_TYPES:
-        ensure_disk_space(out, 24 * GIB, f"teacher quant {quant}")
-        qpath = out / f"teacher-{quant}.gguf"
-        run_checked([quantize, f16, qpath, quant], timeout=7200)
-        manifest["quants"][quant] = {"path": str(qpath), "bytes": qpath.stat().st_size}
-    return manifest
+    if not args.model_cache_path:
+        raise RuntimeError("--model-cache-path is required for teacher cache-safe conversion")
+    if model is None or tokenizer is None:
+        raise RuntimeError("cache-safe teacher export requires the trained PEFT model/tokenizer")
+    temp_dir = out / "teacher_export_tmp"
+    f16 = out / "teacher-f16.gguf"
+    try:
+        merged = model.merge_and_unload()
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        remove_hf_cache_for_model(model_id, args.hf_cache_dir)
+        ensure_disk_space(out, 64 * GIB, "teacher temporary merged source")
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        merged.save_pretrained(str(temp_dir), safe_serialization=True)
+        tokenizer.save_pretrained(str(temp_dir))
+        ensure_disk_space(out, 64 * GIB, "teacher F16 GGUF conversion with temporary source")
+        run_checked([sys.executable, convert, str(temp_dir), "--outfile", str(f16), "--outtype", "f16"], timeout=7200)
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        planned = {q: TEACHER_QUANT_EST_GIB[q] * GIB for q in QUANT_TYPES}
+        remaining = sum(planned.values())
+        ensure_disk_space(out, remaining, "teacher quantized exports cumulative")
+        for quant in QUANT_TYPES:
+            qpath = out / f"teacher-{quant}.gguf"
+            ensure_disk_space(out, remaining, f"teacher quant {quant} cumulative")
+            run_checked([quantize, str(f16), str(qpath), quant], timeout=7200)
+            manifest["quants"][quant] = {"path": str(qpath), "bytes": qpath.stat().st_size}
+            remaining = max(0, remaining - planned[quant])
+        return manifest
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        if f16.exists():
+            f16.unlink(missing_ok=True)
 
 
 def cmd_verify(args: Any) -> int:
@@ -602,22 +782,31 @@ def cmd_verify(args: Any) -> int:
             rec = json.loads(line)
             if args.sample_id and rec.get("id") != args.sample_id:
                 continue
-            if rec.get("profile") == "sw-gb":
+            if rec.get("profile") in ("v10", "sw-gb"):
                 record = rec
-                if not args.sample_id or rec.get("id") == args.sample_id:
-                    break
+                break
     if record is None:
-        raise RuntimeError(f"no sw-gb example found in {corpus} (sample id: {args.sample_id})")
+        raise RuntimeError(f"no v10/sw-gb example found in {corpus} (sample id: {args.sample_id})")
     res = verify_with_prism_and_rustc(record, args.prism_bin, args.lib_dir)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res.get("ok") else 1
+
+
+def positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a positive integer") from exc
+    if n < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return n
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Spectrum UV S&W:GB cascade training (student 3B / teacher 32B)")
     p.add_argument("--stage", choices=("student", "teacher", "verify"), default="student")
     p.add_argument("--model", default=None, help="Override stage model id")
-    p.add_argument("--corpus", default="corpus/spectrum_uv_sft_2000.jsonl", help="SFT corpus JSONL")
+    p.add_argument("--corpus", default="corpus/spectrum_uv_sft_3500.jsonl", help="SFT corpus JSONL")
     p.add_argument("--grpo-file", default="corpus/spectrum_uv_grpo_600.jsonl", help="GRPO prompts JSONL")
     p.add_argument("--output-dir", default="runs/spectrum_uv_swbg_student", help="Output directory")
     p.add_argument("--prism-bin", default=str(Path(__file__).resolve().parent.parent / "target" / "release" / "prism.exe"))
@@ -626,11 +815,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sft-steps", type=int, default=800)
     p.add_argument("--grpo-steps", type=int, default=120)
     p.add_argument("--max-length", type=int, default=2048)
-    p.add_argument("--max-examples", type=int, default=None)
+    p.add_argument("--max-examples", type=positive_int, default=None)
     p.add_argument("--attn-implementation", default="auto", choices=("auto", "flash_attention_2", "sdpa", "eager"))
     p.add_argument("--hf-cache-dir", default=None)
     p.add_argument("--llama-cpp-dir", default=None)
-    p.add_argument("--imatrix-corpus", default="corpus/spectrum_uv_sft_2000.jsonl")
+    p.add_argument("--imatrix-corpus", default="corpus/spectrum_uv_sft_3500.jsonl")
     p.add_argument("--run-quantize", action="store_true", help="Run llama.cpp conversion/quantization after training")
     p.add_argument("--teacher-quant-mode", choices=("adapter-direct", "cache-safe"), default="adapter-direct")
     p.add_argument("--model-cache-path", default=None, help="Local HF snapshot path for teacher cache-safe quantize")
@@ -649,9 +838,12 @@ def main(argv: list[str] | None = None) -> int:
             if not args.skip_grpo:
                 run_grpo_student(args, adapter_dir, model, tokenizer)
                 manifest["grpo"] = "completed"
+                manifest["grpo_adapter"] = str(adapter_dir / "grpo_adapter")
             manifest["quantization"] = export_student_quants(args, adapter_dir, model, tokenizer, args.model or STUDENT_MODEL)
         else:
-            manifest["quantization"] = run_teacher_export(args, adapter_dir, args.model or TEACHER_MODELS[0])
+            manifest["quantization"] = run_teacher_export(
+                args, adapter_dir, args.model or TEACHER_MODELS[0], model, tokenizer
+            )
             manifest["note"] = "teacher keeps LoRA adapter only; no merged_bf16 duplicate is created"
         out_manifest = Path(args.output_dir) / "train_manifest.json"
         out_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

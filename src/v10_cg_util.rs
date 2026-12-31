@@ -91,19 +91,24 @@ pub fn rust_bytes_lit(bytes: &[u8], cap: usize) -> String {
     format!("PrismBytes::<{}>::new(&[{}])", cap, bytes_values(bytes))
 }
 
-fn is_negative_zero_int(raw: &str) -> bool {
-    raw.starts_with('-')
-        && !raw.contains('.')
-        && raw[1..].bytes().all(|b| b == b'0')
-        && raw.len() > 1
+fn canon_int(raw: &str) -> String {
+    raw.parse::<i128>()
+        .map(|v| v.to_string())
+        .unwrap_or_else(|_| raw.to_string())
+}
+
+fn canon_float(raw: &str) -> String {
+    raw.parse::<f64>()
+        .map(|v| format!("{:?}", v))
+        .unwrap_or_else(|_| raw.to_string())
 }
 
 pub fn rust_number(raw: &str, ty: &Ty) -> String {
     let is_float = raw.contains('.');
-    let clean = if is_negative_zero_int(raw) {
-        "0".to_string()
+    let clean = if is_float {
+        canon_float(raw)
     } else {
-        raw.to_string()
+        canon_int(raw)
     };
     match ty {
         Ty::U8 => format!("{}u8", clean),
@@ -201,10 +206,12 @@ pub fn py_lit(lit: &VLit, ty: &Ty) -> String {
         VLit::Bool(b) => if *b { "True" } else { "False" }.into(),
         VLit::Str(s) => format!("'{}'", escape_py_str(s)),
         VLit::Number(raw) => {
-            if *ty == Ty::F64 && !raw.contains('.') {
-                format!("{}.0", raw)
+            if raw.contains('.') {
+                canon_float(raw)
+            } else if *ty == Ty::F64 {
+                format!("{}.0", canon_int(raw))
             } else {
-                raw.clone()
+                canon_int(raw)
             }
         }
         VLit::Bytes(bytes) => format!("bytes([{}])", bytes_values(bytes)),

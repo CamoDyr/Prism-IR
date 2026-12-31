@@ -208,7 +208,7 @@ fn runtime_edges() {
     assert_eq!(loop_u8(2), Err(PrismError::Overflow));
     assert_eq!(loop_u8(1), Ok(200));
     assert_eq!(loop_u8(0), Ok(0));
-    assert_eq!(big_loop(u32::MAX), Err(PrismError::FuelExhausted));
+    assert_eq!(big_loop(u32::MAX), Err(PrismError::LoopBound));
 
     for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0, 256.0, -256.0] {
         assert_eq!(u8_from_f64(x), Err(PrismError::Overflow), "u8 {}", x);

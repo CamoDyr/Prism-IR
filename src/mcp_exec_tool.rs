@@ -136,7 +136,7 @@ pub fn tool_exec(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> 
                 ("truncated", b(out.truncated)),
             ]);
             Ok(ToolOutcome {
-                is_error: false,
+                is_error: !ok,
                 text: mcp_json::to_string(&structured),
                 structured,
             })

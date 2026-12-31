@@ -8,6 +8,8 @@ pub mod py;
 pub mod pyrt;
 #[path = "v10_cg_rexpr.rs"]
 pub mod rexpr;
+#[path = "v10_cg_rloop.rs"]
+mod rloop;
 #[path = "v10_cg_runtime.rs"]
 pub mod runtime;
 #[path = "v10_cg_runtime_cast.rs"]

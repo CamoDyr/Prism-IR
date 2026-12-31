@@ -14,8 +14,11 @@ impl Checker {
         scope: &mut HashMap<String, VarInfo>,
         cond_tainted: bool,
     ) -> (Ty, bool) {
+        let mut escaped = false;
         for b in binds.iter_mut() {
-            let ty = self.check_expr(&mut b.init, Some(&b.ty), scope, cond_tainted);
+            let bind_cond = cond_tainted || escaped;
+            let ty = self.check_expr(&mut b.init, Some(&b.ty), scope, bind_cond);
+            escaped |= b.init.escape;
             if ty != b.ty && ty != Ty::Never {
                 self.diag(
                     "E_TYPE",
@@ -49,8 +52,8 @@ impl Checker {
                 },
             );
         }
-        let bty = self.check_expr(body, expected, scope, cond_tainted);
-        (bty, body.taint)
+        let bty = self.check_expr(body, expected, scope, cond_tainted || escaped);
+        (bty, body.taint || escaped)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -77,7 +80,7 @@ impl Checker {
                 "Use a bool condition.",
             );
         }
-        let branch_cond = cond_tainted || c.taint;
+        let branch_cond = cond_tainted || c.taint || c.escape;
         let t_empty_cap = matches!(&t.kind, VExprKind::ArrayCap(_, elems) if elems.is_empty());
         let (tty, ety) = if expected.is_none() && t_empty_cap {
             let ety = self.check_expr(el, None, scope, branch_cond);
@@ -108,7 +111,10 @@ impl Checker {
                 "Make both branches return the same type.",
             );
         }
-        (rty, c.taint || t.taint || el.taint)
+        (
+            rty,
+            c.taint || t.taint || el.taint || t.escape || el.escape || c.escape,
+        )
     }
 
     pub(crate) fn check_ret(
@@ -119,7 +125,7 @@ impl Checker {
     ) -> (Ty, bool) {
         let ret = self.current_ret.clone();
         let _ = self.check_expr(inner, Some(&ret), scope, cond_tainted);
-        (Ty::Never, inner.taint)
+        (Ty::Never, inner.taint || cond_tainted || inner.escape)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -232,7 +238,8 @@ impl Checker {
         node: &str,
     ) -> (Ty, bool) {
         let aty = self.check_expr(a, Some(&Ty::Str), scope, cond_tainted);
-        let bty = self.check_expr(b, Some(&Ty::Str), scope, cond_tainted);
+        let bty = self.check_expr(b, Some(&Ty::Str), scope, cond_tainted || a.escape);
+        let write_cond = cond_tainted || a.escape || b.escape;
         if aty != Ty::Str && aty != Ty::Never {
             self.diag(
                 "E_TYPE",
@@ -263,7 +270,7 @@ impl Checker {
                 "Use a fixed trusted path.",
             );
         }
-        if cond_tainted {
+        if write_cond {
             self.diag(
                 "E_TAINT_IMPLICIT",
                 node,

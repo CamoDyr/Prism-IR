@@ -10,13 +10,49 @@ use crate::shell_state::ShellSession;
 pub const FUEL_READ: u64 = 100;
 pub const FUEL_WRITE: u64 = 100;
 
+fn code_hint(code: &str) -> &'static str {
+    match code {
+        "E_SESSION_TAINT" => "Call host-only (step (reset-taint)) before write/append/exec/undo.",
+        "E_STEP_SYNTAX" => "Send one valid (step (...)) form matching prism shell --emit-gbnf.",
+        "E_FUEL_EXHAUSTED" => "Start a new session or use smaller steps.",
+        "E_TOOL_DENIED" => "Launch prism-mcp with --tools-config containing an explicit whitelist.",
+        "E_WRITE_QUOTA" | "E_READ_LIMIT" => {
+            "Use smaller files within the 1 MiB per-file and 5 MiB session limits."
+        }
+        "E_PROTECTED_PATH" | "E_SANDBOX" => {
+            "Use a sandbox-relative path to a regular file inside the verified sandbox."
+        }
+        "E_UNDO" => "Inspect snapshots and permissions, then retry undo.",
+        "E_TAINT_RESET_DENIED" => {
+            "Reset-taint is a host trust boundary; enable --allow-model-reset-taint explicitly."
+        }
+        _ => "Inspect the deterministic shell error code and output, then retry with a valid step.",
+    }
+}
+
 fn step_json(ok: bool, code: Option<&str>, tainted: bool, fuel_left: u64, output: &str) -> String {
+    let hint = code.map(code_hint).unwrap_or("");
+    let errors = if ok {
+        Vec::new()
+    } else {
+        vec![obj(vec![
+            ("code", s(code.unwrap_or("E_STEP"))),
+            ("node", s("shell")),
+            ("line", n(1)),
+            ("col", n(1)),
+            ("message", s(output)),
+            ("hint", s(hint)),
+        ])]
+    };
     let fields = vec![
+        ("ok", b(ok)),
         ("status", s(if ok { "ok" } else { "error" })),
         ("code", code.map(s).unwrap_or(Json::Null)),
+        ("hint", s(hint)),
         ("tainted", b(tainted)),
         ("fuel_left", n(fuel_left.min(i64::MAX as u64) as i64)),
         ("output", s(output)),
+        ("errors", mcp_json::arr(errors)),
     ];
     mcp_json::to_string(&obj(fields))
 }
@@ -60,8 +96,12 @@ impl ShellSession {
         input: &str,
         profile: crate::v10::profile::Profile,
     ) -> String {
+        let cmd = match parse_step(input) {
+            Ok(cmd) => cmd,
+            Err(msg) => return self.err_json("E_STEP_SYNTAX", &msg),
+        };
         self.profile = profile;
-        self.step(input)
+        self.run_cmd(cmd)
     }
 
     pub fn step(&mut self, input: &str) -> String {
@@ -69,6 +109,10 @@ impl ShellSession {
             Ok(cmd) => cmd,
             Err(msg) => return self.err_json("E_STEP_SYNTAX", &msg),
         };
+        self.run_cmd(cmd)
+    }
+
+    fn run_cmd(&mut self, cmd: StepCmd) -> String {
         if let Err(d) = self.verify_sandbox() {
             return self.err_json(&d.code, &d.message);
         }
@@ -109,6 +153,9 @@ impl ShellSession {
     }
 
     fn step_undo(&mut self) -> String {
+        if let Some(err) = self.taint_gate() {
+            return err;
+        }
         match self.undo_session() {
             Ok((restored, removed)) => {
                 self.ok_json(&format!("restored={} removed={}", restored, removed))

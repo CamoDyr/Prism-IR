@@ -198,7 +198,8 @@ impl Checker {
     ) -> (Ty, bool) {
         if matches!(op, BinOp::And | BinOp::Or) {
             let lt = self.check_expr(l, Some(&Ty::Bool), scope, cond);
-            let rt = self.check_expr(r, Some(&Ty::Bool), scope, cond);
+            let right_cond = cond || l.taint || l.escape;
+            let rt = self.check_expr(r, Some(&Ty::Bool), scope, right_cond);
             if lt != Ty::Bool && lt != Ty::Never {
                 self.diag(
                     "E_TYPE",
@@ -219,7 +220,7 @@ impl Checker {
                     "Use a bool expression.",
                 );
             }
-            return (Ty::Bool, l.taint || r.taint);
+            return (Ty::Bool, l.taint || r.taint || l.escape || r.escape);
         }
         let is_cmp = matches!(
             op,
@@ -232,17 +233,18 @@ impl Checker {
         };
         let (lt, rt) = if let Some(e) = exp_num {
             let lt = self.check_expr(l, Some(e), scope, cond);
-            let rt = self.check_expr(r, Some(e), scope, cond);
+            let rt = self.check_expr(r, Some(e), scope, cond || l.escape);
             (lt, rt)
         } else if matches!(l.kind, VExprKind::Lit(_)) && !matches!(r.kind, VExprKind::Lit(_)) {
             let rt = self.check_expr(r, None, scope, cond);
-            let lt = self.check_expr(l, Some(&rt), scope, cond);
+            let lt = self.check_expr(l, Some(&rt), scope, cond || r.escape);
             (lt, rt)
         } else {
             let lt = self.check_expr(l, None, scope, cond);
-            let rt = self.check_expr(r, Some(&lt), scope, cond);
+            let rt = self.check_expr(r, Some(&lt), scope, cond || l.escape);
             (lt, rt)
         };
+        let flow = l.taint || r.taint || l.escape || r.escape;
         if lt != rt {
             self.diag(
                 "E_TYPE",
@@ -271,7 +273,7 @@ impl Checker {
                     "Compare numbers of the same type.",
                 );
             }
-            (Ty::Bool, l.taint || r.taint)
+            (Ty::Bool, flow)
         } else {
             if !lt.is_numeric() && lt != Ty::Never {
                 self.diag(
@@ -283,7 +285,7 @@ impl Checker {
                     "Use numeric types; no implicit numeric casts exist.",
                 );
             }
-            (lt, l.taint || r.taint)
+            (lt, flow)
         }
     }
 }

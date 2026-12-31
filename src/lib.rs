@@ -40,6 +40,7 @@ pub mod mcp_sandbox;
 pub mod mcp_schema;
 pub mod mcp_server;
 pub mod mcp_tools;
+pub mod mcp_undo_tool;
 pub mod mcp_v10_tools;
 pub mod parser;
 mod proof;
@@ -78,6 +79,7 @@ use ast::Module;
 use diagnostics::{DiagMode, Diagnostic};
 
 pub const COMPILER_VERSION: &str = "0.4.1";
+pub const PRODUCT_VERSION: &str = "1.0.0";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Backend {

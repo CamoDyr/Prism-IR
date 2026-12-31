@@ -9,6 +9,7 @@ pub fn prism_panic(e: PrismError) -> ! {
         PrismError::DepthExceeded => panic!("Prism-IR call depth exceeded"),
         PrismError::Precondition => panic!("Prism-IR precondition failed"),
         PrismError::Postcondition => panic!("Prism-IR postcondition failed"),
+        PrismError::LoopBound => panic!("Loop bound exceeded"),
     }
 }
 

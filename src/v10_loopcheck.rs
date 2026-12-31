@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use crate::diagnostics::Diagnostic;
 use crate::v10::ast::*;
 use crate::v10::check::FuncSig;
-
 fn contains_loop(e: &VExpr) -> bool {
     match &e.kind {
         VExprKind::Loop(_) => true,
@@ -258,7 +257,11 @@ pub fn check(
 ) {
     let mut has_loop: HashMap<String, bool> = HashMap::new();
     for f in &module.functions {
-        has_loop.insert(f.name.clone(), contains_loop(&f.body));
+        let in_examples = f
+            .examples
+            .iter()
+            .any(|ex| ex.args.iter().any(|(_, v)| contains_loop(v)) || contains_loop(&ex.expected));
+        has_loop.insert(f.name.clone(), contains_loop(&f.body) || in_examples);
     }
     loop {
         let mut changed = false;
@@ -287,5 +290,11 @@ pub fn check(
     for f in &module.functions {
         let cap = f.cap.clone().unwrap_or_else(|| "none".into());
         walk_loops(&f.body, false, &cap, sigs, &has_loop, diags);
+        for ex in &f.examples {
+            for (_, v) in &ex.args {
+                walk_loops(v, false, &cap, sigs, &has_loop, diags);
+            }
+            walk_loops(&ex.expected, false, &cap, sigs, &has_loop, diags);
+        }
     }
 }

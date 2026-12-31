@@ -372,14 +372,14 @@ fn r10_stack_alignment_and_boundary_budget() {
     assert_eq!(Ty::Arr(Box::new(Ty::U8), 7).size_bytes(), 7 + 12);
 
     let ok = r#"
-(fn boundary_ok ((b (bytes 32758))) -> u32
-  (cap none) (pre true) (post (<= result 32758))
+(fn boundary_ok ((b (bytes 32630))) -> u32
+  (cap none) (pre true) (post (<= result 32630))
   (example (b b"OK") => 2) (example (b b"") => 0)
   (bytes-len b))
 "#;
     let bad = r#"
-(fn boundary_bad ((b (bytes 32759))) -> u32
-  (cap none) (pre true) (post (<= result 32759))
+(fn boundary_bad ((b (bytes 32631))) -> u32
+  (cap none) (pre true) (post (<= result 32631))
   (example (b b"OK") => 2) (example (b b"") => 0)
   (bytes-len b))
 "#;

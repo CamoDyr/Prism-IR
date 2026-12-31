@@ -10,59 +10,9 @@ use crate::v10::cg::util::py_const;
 #[path = "v10_cg_pyexpr.rs"]
 mod pyexpr;
 
-fn py_reserved(name: &str) -> bool {
-    matches!(
-        name,
-        "False"
-            | "None"
-            | "True"
-            | "and"
-            | "as"
-            | "assert"
-            | "async"
-            | "await"
-            | "break"
-            | "class"
-            | "continue"
-            | "def"
-            | "del"
-            | "elif"
-            | "else"
-            | "except"
-            | "finally"
-            | "for"
-            | "from"
-            | "global"
-            | "if"
-            | "import"
-            | "in"
-            | "is"
-            | "lambda"
-            | "nonlocal"
-            | "not"
-            | "or"
-            | "pass"
-            | "raise"
-            | "return"
-            | "try"
-            | "while"
-            | "with"
-            | "yield"
-            | "match"
-            | "case"
-    )
-}
-
 fn py_ident(name: &str) -> String {
-    let mut chars = name.bytes();
-    let plain = matches!(chars.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_')
-        && chars.all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    if plain && !py_reserved(name) {
-        name.to_string()
-    } else {
-        let hex: String = name.bytes().map(|b| format!("{:02x}", b)).collect();
-        format!("prism_fn_{}", hex)
-    }
+    let hex: String = name.bytes().map(|b| format!("{:02x}", b)).collect();
+    format!("prism_u_{}", hex)
 }
 
 pub struct PyGen {
@@ -199,17 +149,28 @@ impl PyGen {
     }
 
     fn tests(&mut self, module: &VModule) -> String {
-        let mut out = String::from("\n\nclass TestPrism(unittest.TestCase):\n");
+        let mut methods = String::new();
         for f in &module.functions {
             let fname = self.py_name(&f.name);
             for (i, ex) in f.examples.iter().enumerate() {
                 let mut args = Vec::new();
+                let mut complete = true;
                 for p in &f.params {
-                    if let Some((_, val)) = ex.args.iter().find(|(n, _)| n == &p.name) {
-                        if let Some(c) = py_const(val, &p.ty) {
-                            args.push(c);
+                    let val = ex
+                        .args
+                        .iter()
+                        .find(|(n, _)| n == &p.name)
+                        .and_then(|(_, v)| py_const(v, &p.ty));
+                    match val {
+                        Some(c) => args.push(c),
+                        None => {
+                            complete = false;
+                            break;
                         }
                     }
+                }
+                if !complete {
+                    continue;
                 }
                 let Some(exp) = py_const(&ex.expected, &f.ret) else {
                     continue;
@@ -219,8 +180,8 @@ impl PyGen {
                 } else {
                     format!("{}({}, fuel)", fname, args.join(", "))
                 };
-                out.push_str(&format!(
-                    "    def test_{}_{}(self):\n        fuel = [100_000]\n        self.assertEqual({}, {})\n",
+                methods.push_str(&format!(
+                    "    def test_{}_{}(self):\n        fuel = [100_010]\n        self.assertEqual({}, {})\n",
                     fname,
                     i + 1,
                     call,
@@ -228,8 +189,13 @@ impl PyGen {
                 ));
             }
         }
-        out.push_str("\n\nif __name__ == '__main__':\n    unittest.main(verbosity=2)\n");
-        out
+        if methods.is_empty() {
+            return String::new();
+        }
+        format!(
+            "\n\nclass TestPrism(unittest.TestCase):\n{}\n\nif __name__ == '__main__':\n    unittest.main(verbosity=2)\n",
+            methods
+        )
     }
 
     pub fn generate(&mut self, module: &VModule) -> String {

@@ -277,23 +277,4 @@ impl RustGen {
             tname, x
         )
     }
-
-    fn emit_loop(&mut self, l: &VLoop, env: &HashMap<String, String>) -> String {
-        let start = self.expr(&l.start, env);
-        let end = self.expr(&l.end, env);
-        let init = self.expr(&l.init, env);
-        let idx = self.fresh("idx");
-        let acc = self.fresh("acc");
-        let next = self.fresh("next");
-        let mut inner = env.clone();
-        inner.insert(l.index.clone(), idx.clone());
-        inner.insert(l.acc.clone(), acc.clone());
-        let step = self.expr(&l.step, &inner);
-        let it = rust_ty(&l.index_ty, self.profile);
-        let at = rust_ty(&l.acc_ty, self.profile);
-        format!(
-            "{{ let mut {}: {} = {}; let __end: {} = {}; let mut {}: {} = {}; prism_charge(fuel, 1)?; while {} < __end {{ prism_charge(fuel, 1)?; let {}: {} = {}; {} = {}; {} = match {}.checked_add(1) {{ Some(v) => v, None => return Err(PrismError::Overflow) }}; }} {} }}",
-            idx, it, start, it, end, acc, at, init, idx, next, at, step, acc, next, idx, idx, acc
-        )
-    }
 }

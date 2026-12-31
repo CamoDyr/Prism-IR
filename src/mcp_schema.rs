@@ -33,16 +33,28 @@ fn run_tool() -> Json {
 fn map_tool() -> Json {
     obj(vec![
         ("name", s("prism_inspect_map")),
-        ("description", s("Inspect Prism-IR call/dependency map, capabilities, contracts and fuel limits as mermaid, json or html.")),
+        ("description", s("Inspect v09 Prism-IR call/dependency map, capabilities, contracts and fuel limits as mermaid, json or html. Profile v10/sw-gb is rejected explicitly.")),
         (
             "inputSchema",
             schema_obj(
                 vec![
                     ("code", obj(vec![("type", s("string")), ("description", s("Prism-IR S-expression module source."))])),
                     ("format", obj(vec![("type", s("string")), ("enum", arr(vec![s("mermaid"), s("json"), s("html")])), ("default", s("mermaid"))])),
+                    ("profile", obj(vec![("type", s("string")), ("enum", arr(vec![s("v09"), s("v10"), s("sw-gb")])), ("default", s("v09")), ("description", s("Only v09 is supported by prism_inspect_map; other profiles return E_PROFILE_TARGET."))])),
                 ],
                 vec!["code"],
             ),
+        ),
+    ])
+}
+
+fn undo_tool() -> Json {
+    obj(vec![
+        ("name", s("prism_undo")),
+        ("description", s("Restore the latest `.prism_backup/run-*` output snapshot inside the verified sandbox using the same transactional guards as `prism undo`.")),
+        (
+            "inputSchema",
+            schema_obj(vec![], vec![]),
         ),
     ])
 }
@@ -104,5 +116,11 @@ fn shell_tool() -> Json {
 }
 
 pub fn tools_schema() -> Json {
-    arr(vec![run_tool(), map_tool(), exec_tool(), shell_tool()])
+    arr(vec![
+        run_tool(),
+        map_tool(),
+        exec_tool(),
+        shell_tool(),
+        undo_tool(),
+    ])
 }

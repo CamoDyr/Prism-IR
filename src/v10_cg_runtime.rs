@@ -9,6 +9,7 @@ pub enum PrismError {
     DepthExceeded,
     Precondition,
     Postcondition,
+    LoopBound,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

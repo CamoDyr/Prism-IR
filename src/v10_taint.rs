@@ -18,6 +18,7 @@ struct Pass<'a> {
     changed: &'a mut bool,
     callees: HashSet<String>,
     direct_write: bool,
+    ret_tainted: bool,
 }
 
 impl<'a> Pass<'a> {
@@ -40,96 +41,124 @@ impl<'a> Pass<'a> {
         }
     }
 
-    fn taint_call(&mut self, name: &str, args: &[VExpr], env: &HashMap<String, bool>) -> bool {
+    fn call(
+        &mut self,
+        name: &str,
+        args: &[VExpr],
+        env: &HashMap<String, bool>,
+        cond: bool,
+    ) -> (bool, bool) {
         let mut arg_taint = false;
+        let mut escape = false;
         for (i, arg) in args.iter().enumerate() {
-            let t = self.taint(arg, env);
+            let (t, e) = self.taint_expr(arg, env, cond || escape);
             if t {
                 self.update_param(name, i);
             }
             arg_taint |= t;
+            escape |= e;
         }
         self.callees.insert(name.to_string());
-        arg_taint || self.ret.get(name).copied().unwrap_or(false)
+        let ret = self.ret.get(name).copied().unwrap_or(false);
+        (arg_taint || ret || escape, escape)
     }
 
-    fn taint(&mut self, e: &VExpr, env: &HashMap<String, bool>) -> bool {
+    fn taint_expr(&mut self, e: &VExpr, env: &HashMap<String, bool>, cond: bool) -> (bool, bool) {
         match &e.kind {
-            VExprKind::Lit(_) => false,
-            VExprKind::Ident(name) => env.get(name).copied().unwrap_or(false),
+            VExprKind::Lit(_) => (false, false),
+            VExprKind::Ident(name) => (env.get(name).copied().unwrap_or(false), false),
             VExprKind::Let(binds, body) => {
                 let mut local = env.clone();
+                let mut escape = false;
                 for b in binds {
-                    let t = self.taint(&b.init, &local);
+                    let (t, e2) = self.taint_expr(&b.init, &local, cond || escape);
                     local.insert(b.name.clone(), t);
+                    escape |= e2;
                 }
-                self.taint(body, &local)
+                let (bt, be) = self.taint_expr(body, &local, cond || escape);
+                (bt || escape, escape || be)
             }
             VExprKind::If(c, t, el) => {
-                let ct = self.taint(c, env);
-                let tt = self.taint(t, env);
-                let et = self.taint(el, env);
-                ct || tt || et
+                let (ct, ce) = self.taint_expr(c, env, cond);
+                let branch = cond || ct || ce;
+                let (tt, te) = self.taint_expr(t, env, branch);
+                let (et, ee) = self.taint_expr(el, env, branch);
+                (ct || tt || et || ce || te || ee, ce || te || ee)
             }
-            VExprKind::Ret(x) => self.taint(x, env),
-            VExprKind::Bin(_, a, b) => {
-                let at = self.taint(a, env);
-                let bt = self.taint(b, env);
-                at || bt
+            VExprKind::Ret(x) => {
+                let (xt, xe) = self.taint_expr(x, env, cond);
+                if cond || xt || xe {
+                    self.ret_tainted = true;
+                }
+                (xt || cond || xe, cond || xe)
+            }
+            VExprKind::Bin(op, a, b) => {
+                let short = matches!(op, crate::ast::BinOp::And | crate::ast::BinOp::Or);
+                let (at, ae) = self.taint_expr(a, env, cond);
+                let bc = cond || ae || (short && at);
+                let (bt, be) = self.taint_expr(b, env, bc);
+                (at || bt || ae || be, ae || be)
             }
             VExprKind::Not(x)
             | VExprKind::Cast(_, x)
             | VExprKind::BytesLen(x)
-            | VExprKind::Len(x) => self.taint(x, env),
-            VExprKind::ReadFile(path) => {
-                let _ = self.taint(path, env);
-                true
+            | VExprKind::Len(x) => {
+                let (t, e2) = self.taint_expr(x, env, cond);
+                (t || e2, e2)
             }
-            VExprKind::FileExists(path) => self.taint(path, env),
+            VExprKind::ReadFile(path) => {
+                let (_, pe) = self.taint_expr(path, env, cond);
+                (true, pe)
+            }
+            VExprKind::FileExists(path) => self.taint_expr(path, env, cond),
             VExprKind::WriteFile(a, b) | VExprKind::AppendFile(a, b) => {
                 self.direct_write = true;
-                let at = self.taint(a, env);
-                let bt = self.taint(b, env);
-                let _ = (at, bt);
-                false
+                let (_, ae) = self.taint_expr(a, env, cond);
+                let (_, be) = self.taint_expr(b, env, cond || ae);
+                (false, ae || be)
             }
-            VExprKind::Call(name, args) => self.taint_call(name, args, env),
+            VExprKind::Call(name, args) => self.call(name, args, env, cond),
             VExprKind::Loop(l) => {
-                let st = self.taint(&l.start, env);
-                let en = self.taint(&l.end, env);
-                let init = self.taint(&l.init, env);
+                let (st, se) = self.taint_expr(&l.start, env, cond);
+                let (en, ee) = self.taint_expr(&l.end, env, cond || se);
+                let (init, ie) = self.taint_expr(&l.init, env, cond || se || ee);
                 let mut local = env.clone();
                 local.insert(l.index.clone(), false);
                 local.insert(l.acc.clone(), init);
-                let step = self.taint(&l.step, &local);
-                init || st || en || step
+                let step_cond = cond || st || en || init || se || ee || ie;
+                let (step, spe) = self.taint_expr(&l.step, &local, step_cond);
+                let esc = se || ee || ie || spe;
+                (init || st || en || step || esc, esc)
             }
             VExprKind::ByteAtOr(a, b, c)
             | VExprKind::GetOr(a, b, c)
             | VExprKind::SetOr(a, b, c) => {
-                let at = self.taint(a, env);
-                let bt = self.taint(b, env);
-                let ct = self.taint(c, env);
-                at || bt || ct
+                let (at, ae) = self.taint_expr(a, env, cond);
+                let (bt, be) = self.taint_expr(b, env, cond || ae);
+                let (ct, ce) = self.taint_expr(c, env, cond || ae || be);
+                (at || bt || ct || ae || be || ce, ae || be || ce)
             }
             VExprKind::Array(elems) | VExprKind::ArrayCap(_, elems) => {
                 let mut t = false;
+                let mut esc = false;
                 for el in elems {
-                    t |= self.taint(el, env);
+                    let (et, ee) = self.taint_expr(el, env, cond || esc);
+                    t |= et;
+                    esc |= ee;
                 }
-                t
+                (t || esc, esc)
             }
             VExprKind::Map(cb, a) | VExprKind::Filter(cb, a) => {
-                let t = self.taint(a, env);
+                let (t, esc) = self.taint_expr(a, env, cond);
                 self.callees.insert(cb.clone());
                 if t {
                     self.update_param(cb, 0);
                 }
-                t
+                (t || esc, esc)
             }
             VExprKind::Fold(cb, init, a) => {
-                let it = self.taint(init, env);
-                let at = self.taint(a, env);
+                let (it, ie) = self.taint_expr(init, env, cond);
+                let (at, ae) = self.taint_expr(a, env, cond || ie);
                 self.callees.insert(cb.clone());
                 if it {
                     self.update_param(cb, 0);
@@ -137,7 +166,8 @@ impl<'a> Pass<'a> {
                 if at {
                     self.update_param(cb, 1);
                 }
-                it || at
+                let esc = ie || ae;
+                (it || at || esc, esc)
             }
         }
     }
@@ -178,12 +208,14 @@ pub fn analyze(module: &VModule) -> TaintSummary {
                 changed: &mut changed,
                 callees: HashSet::new(),
                 direct_write: false,
+                ret_tainted: false,
             };
-            let tainted = pass.taint(&f.body, &env);
+            let (tainted, _) = pass.taint_expr(&f.body, &env, false);
+            let ret_value = tainted || pass.ret_tainted;
             let direct_write = pass.direct_write;
             let callees = pass.callees.clone();
             drop(pass);
-            if tainted && !ret.get(&f.name).copied().unwrap_or(false) {
+            if ret_value && !ret.get(&f.name).copied().unwrap_or(false) {
                 next_ret.insert(f.name.clone(), true);
                 changed = true;
             }

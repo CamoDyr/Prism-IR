@@ -24,6 +24,16 @@ impl ShellSession {
     /// Transactionally restore every file touched by this session to its initial state.
     /// Preflights all targets first; on mid-apply failure rolls back already-applied entries.
     pub fn undo_session(&mut self) -> Result<(usize, usize), Diagnostic> {
+        if self.strict_taint && self.tainted {
+            return Err(Diagnostic::new(
+                "E_SESSION_TAINT",
+                "undo-session",
+                1,
+                1,
+                "Session is tainted; call (step (reset-taint)) before undo-session",
+                "Reset session taint from the host before mutating files with undo.",
+            ));
+        }
         let entries: Vec<(String, Option<Vec<u8>>)> = self
             .snapshots
             .iter()

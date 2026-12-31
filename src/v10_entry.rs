@@ -101,6 +101,7 @@ pub fn check_source(profile: Profile, src: &str, lib_dir: Option<&Path>) -> Chec
         in_contract: false,
         taint,
     };
+    crate::v10::names::check(&module, &mut checker.diags);
     for f in &mut module.functions {
         checker.check_func(f);
     }
