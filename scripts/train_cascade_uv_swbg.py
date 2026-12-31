@@ -504,12 +504,14 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     model = build_lora_model(base_model, model_id)
     examples = load_sft_examples(tokenizer, args.corpus, limit=args.max_examples)
     log(f"tokenized {len(examples)} SFT examples with completion-only labels")
+    from datasets import Dataset  # type: ignore
+    train_dataset = Dataset.from_list(examples)
     collator = make_completion_collator(tokenizer)
     config = make_sft_config(args, out / "sft_checkpoints", stage)
     trainer_kwargs = {
         "model": model,
         "args": config,
-        "train_dataset": examples,
+        "train_dataset": train_dataset,
         "data_collator": collator,
         "tokenizer": tokenizer,
         "processing_class": tokenizer,
