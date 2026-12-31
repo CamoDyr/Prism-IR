@@ -731,6 +731,7 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
     merged_dir = Path(args.output_dir) / "student_export_tmp"
     f16 = out / "student-f16.gguf"
     manifest: dict[str, Any] = {"model_id": model_id, "quants": {}, "imatrix": None}
+    completed = False
     try:
         if not args.run_quantize:
             manifest["planned_quants"] = list(QUANT_TYPES)
@@ -779,16 +780,18 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         for quant in QUANT_TYPES:
             ensure_disk_space(out, remaining_guard, f"student quant {quant} cumulative")
             qpath = out / f"student-{quant}.gguf"
-            cmd = [quantize, str(f16), str(qpath), quant]
+            cmd = [quantize]
             if imatrix.exists():
                 cmd += ["--imatrix", str(imatrix)]
+            cmd += [str(f16), str(qpath), quant]
             run_checked(cmd, timeout=3600)
             manifest["quants"][quant] = {"path": str(qpath), "file": qpath.name, "bytes": qpath.stat().st_size, "sha256": sha256_file(qpath) if qpath.exists() else ""}
             remaining_guard = max(0, remaining_guard - 8 * GIB)
+        completed = True
         return manifest
     finally:
         shutil.rmtree(merged_dir, ignore_errors=True)
-        if args.run_quantize and f16.exists():
+        if completed and f16.exists():
             f16.unlink(missing_ok=True)
 
 
@@ -1059,6 +1062,7 @@ def run_teacher_export(
         raise RuntimeError("cache-safe teacher export requires the trained PEFT model/tokenizer")
     temp_dir = out / "teacher_export_tmp"
     f16 = out / "teacher-f16.gguf"
+    completed = False
     try:
         merged = model.merge_and_unload()
         shutil.rmtree(temp_dir, ignore_errors=True)
@@ -1096,16 +1100,18 @@ def run_teacher_export(
         for quant in TEACHER_QUANT_TYPES:
             qpath = out / f"teacher-{quant}.gguf"
             ensure_disk_space(out, remaining, f"teacher quant {quant} cumulative")
-            cmd = [quantize, str(f16), str(qpath), quant]
+            cmd = [quantize]
             if imatrix.exists():
                 cmd += ["--imatrix", str(imatrix)]
+            cmd += [str(f16), str(qpath), quant]
             run_checked(cmd, timeout=7200)
             manifest["quants"][quant] = {"path": str(qpath), "file": qpath.name, "bytes": qpath.stat().st_size, "sha256": sha256_file(qpath) if qpath.exists() else ""}
             remaining = max(0, remaining - planned[quant])
+        completed = True
         return manifest
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
-        if f16.exists():
+        if completed and f16.exists():
             f16.unlink(missing_ok=True)
 
 
