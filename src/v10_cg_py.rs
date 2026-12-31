@@ -1,16 +1,73 @@
 //! Python code generation for the v10 profile.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::v10::ast::*;
+use crate::v10::cg::ident::ident_part;
 use crate::v10::cg::pyrt::PY_RUNTIME;
 use crate::v10::cg::util::py_const;
 
 #[path = "v10_cg_pyexpr.rs"]
 mod pyexpr;
 
+fn py_reserved(name: &str) -> bool {
+    matches!(
+        name,
+        "False"
+            | "None"
+            | "True"
+            | "and"
+            | "as"
+            | "assert"
+            | "async"
+            | "await"
+            | "break"
+            | "class"
+            | "continue"
+            | "def"
+            | "del"
+            | "elif"
+            | "else"
+            | "except"
+            | "finally"
+            | "for"
+            | "from"
+            | "global"
+            | "if"
+            | "import"
+            | "in"
+            | "is"
+            | "lambda"
+            | "nonlocal"
+            | "not"
+            | "or"
+            | "pass"
+            | "raise"
+            | "return"
+            | "try"
+            | "while"
+            | "with"
+            | "yield"
+            | "match"
+            | "case"
+    )
+}
+
+fn py_ident(name: &str) -> String {
+    let mut chars = name.bytes();
+    let plain = matches!(chars.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_')
+        && chars.all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if plain && !py_reserved(name) {
+        name.to_string()
+    } else {
+        let hex: String = name.bytes().map(|b| format!("{:02x}", b)).collect();
+        format!("prism_fn_{}", hex)
+    }
+}
+
 pub struct PyGen {
     pub(crate) counter: usize,
+    pub(crate) names: HashMap<String, String>,
 }
 
 impl Default for PyGen {
@@ -21,12 +78,43 @@ impl Default for PyGen {
 
 impl PyGen {
     pub fn new() -> Self {
-        Self { counter: 0 }
+        Self {
+            counter: 0,
+            names: HashMap::new(),
+        }
     }
 
     pub(crate) fn fresh(&mut self, base: &str) -> String {
         self.counter += 1;
-        format!("v_{}_{}", base, self.counter)
+        format!("v_{}_{}", ident_part(base), self.counter)
+    }
+
+    pub(crate) fn py_name(&self, name: &str) -> String {
+        self.names
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| py_ident(name))
+    }
+
+    fn build_names(&mut self, module: &VModule) {
+        let mut used: HashSet<String> = HashSet::new();
+        for f in &module.functions {
+            let mut cand = py_ident(&f.name);
+            if used.contains(&cand) {
+                let mut i = 1usize;
+                loop {
+                    let alt = format!("{}__{}", cand, i);
+                    if used.insert(alt.clone()) {
+                        cand = alt;
+                        break;
+                    }
+                    i += 1;
+                }
+            } else {
+                used.insert(cand.clone());
+            }
+            self.names.insert(f.name.clone(), cand);
+        }
     }
 
     fn emit_stmt(
@@ -71,11 +159,12 @@ impl PyGen {
         let mut env = HashMap::new();
         let mut params = Vec::new();
         for p in &f.params {
-            let n = format!("p_{}", p.name);
+            let n = format!("p_{}", ident_part(&p.name));
             env.insert(p.name.clone(), n.clone());
             params.push(n);
         }
         params.push("fuel".into());
+        let fname = self.py_name(&f.name);
         let pre = if f.pres.is_empty() {
             "True".into()
         } else {
@@ -100,9 +189,9 @@ impl PyGen {
         self.emit_stmt(&f.body, "__value", &env, 3, &mut body);
         format!(
             "\ndef {}({}):\n    with _PrismCallGuard():\n        _prism_fuel_charge(fuel, 'fn {}')\n        if not ({}):\n            raise RuntimeError('Prism-IR precondition failed')\n        def __body():\n            __value = None\n{}            return __value\n        result = __body()\n        if not ({}):\n            raise RuntimeError('Prism-IR postcondition failed')\n        return result\n",
-            f.name,
+            fname,
             params.join(", "),
-            f.name,
+            fname,
             pre,
             body,
             post
@@ -112,6 +201,7 @@ impl PyGen {
     fn tests(&mut self, module: &VModule) -> String {
         let mut out = String::from("\n\nclass TestPrism(unittest.TestCase):\n");
         for f in &module.functions {
+            let fname = self.py_name(&f.name);
             for (i, ex) in f.examples.iter().enumerate() {
                 let mut args = Vec::new();
                 for p in &f.params {
@@ -125,13 +215,13 @@ impl PyGen {
                     continue;
                 };
                 let call = if args.is_empty() {
-                    format!("{}(fuel)", f.name)
+                    format!("{}(fuel)", fname)
                 } else {
-                    format!("{}({}, fuel)", f.name, args.join(", "))
+                    format!("{}({}, fuel)", fname, args.join(", "))
                 };
                 out.push_str(&format!(
                     "    def test_{}_{}(self):\n        fuel = [100_000]\n        self.assertEqual({}, {})\n",
-                    f.name,
+                    fname,
                     i + 1,
                     call,
                     exp
@@ -143,6 +233,7 @@ impl PyGen {
     }
 
     pub fn generate(&mut self, module: &VModule) -> String {
+        self.build_names(module);
         let mut out = String::from("# Generated by Prism-IR v1.0 (profile v10)\nimport unittest\n");
         out.push_str(PY_RUNTIME);
         for f in &module.functions {

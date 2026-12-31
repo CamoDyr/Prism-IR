@@ -1,10 +1,11 @@
 //! Rust code generation for v10 (std) and sw-gb (no_std, Result ABI).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::v10::ast::*;
 use crate::v10::profile::Profile;
 
+use crate::v10::cg::ident::{ident_part, rust_public_ident};
 use crate::v10::cg::runtime::RUNTIME_BASE;
 use crate::v10::cg::runtime_cast::RUNTIME_CAST;
 use crate::v10::cg::runtime_std::RUNTIME_STD;
@@ -13,6 +14,8 @@ use crate::v10::cg::util::{rust_const, rust_ty};
 pub struct RustGen {
     pub(crate) profile: Profile,
     pub(crate) counter: usize,
+    pub(crate) public_names: HashMap<String, String>,
+    pub(crate) fuel_names: HashMap<String, String>,
 }
 
 impl RustGen {
@@ -20,16 +23,72 @@ impl RustGen {
         Self {
             profile,
             counter: 0,
+            public_names: HashMap::new(),
+            fuel_names: HashMap::new(),
         }
     }
 
     pub(crate) fn fresh(&mut self, base: &str) -> String {
         self.counter += 1;
-        format!("__{}_{}", base, self.counter)
+        format!("__{}_{}", ident_part(base), self.counter)
+    }
+
+    pub(crate) fn public_name(&self, name: &str) -> String {
+        self.public_names
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| rust_public_ident(name))
     }
 
     pub(crate) fn with_fuel_name(&self, name: &str) -> String {
-        format!("{}_with_fuel", name)
+        self.fuel_names
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| format!("{}_with_fuel", rust_public_ident(name)))
+    }
+
+    fn build_names(&mut self, module: &VModule) {
+        let mut used: HashSet<String> = HashSet::new();
+        for f in &module.functions {
+            let mut cand = rust_public_ident(&f.name);
+            if used.contains(&cand) {
+                let mut i = 1usize;
+                loop {
+                    let alt = format!("{}__{}", cand, i);
+                    if used.insert(alt.clone()) {
+                        cand = alt;
+                        break;
+                    }
+                    i += 1;
+                }
+            } else {
+                used.insert(cand.clone());
+            }
+            self.public_names.insert(f.name.clone(), cand);
+        }
+        let mut internal_used: HashSet<String> = HashSet::new();
+        for f in &module.functions {
+            let base = self
+                .public_names
+                .get(&f.name)
+                .cloned()
+                .unwrap_or_else(|| rust_public_ident(&f.name));
+            let mut cand = format!("{}_with_fuel", base);
+            if used.contains(&cand) || internal_used.contains(&cand) {
+                let mut i = 1usize;
+                loop {
+                    let alt = format!("prism_internal_{}_{}_with_fuel", base, i);
+                    if !used.contains(&alt) && internal_used.insert(alt.clone()) {
+                        cand = alt;
+                        break;
+                    }
+                    i += 1;
+                }
+            } else {
+                internal_used.insert(cand.clone());
+            }
+            self.fuel_names.insert(f.name.clone(), cand);
+        }
     }
 
     fn condition(&mut self, conds: &[VContract], env: &HashMap<String, String>) -> String {
@@ -56,10 +115,12 @@ impl RustGen {
         let is_gb = self.profile.is_sw_gb();
         let mut env = HashMap::new();
         let mut params = Vec::new();
+        let mut param_names = Vec::new();
         for p in &f.params {
-            let name = format!("p_{}", p.name);
+            let name = format!("p_{}", ident_part(&p.name));
             env.insert(p.name.clone(), name.clone());
             params.push(format!("{}: {}", name, rust_ty(&p.ty, self.profile)));
+            param_names.push(name);
         }
         let ret_ty = rust_ty(&f.ret, self.profile);
         let pre = self.condition(&f.pres, &env);
@@ -73,24 +134,21 @@ impl RustGen {
             format!("Ok({})", body_expr)
         };
         let with_fuel = self.with_fuel_name(&f.name);
+        let public = self.public_name(&f.name);
         let mut sig_params = params.clone();
         sig_params.push("fuel: &mut u64".into());
         sig_params.push("depth: u32".into());
         let mut out = String::new();
         if is_gb {
             let call_args = {
-                let mut v = f
-                    .params
-                    .iter()
-                    .map(|p| format!("p_{}", p.name))
-                    .collect::<Vec<_>>();
+                let mut v = param_names.clone();
                 v.push("&mut fuel".into());
                 v.push("0".into());
                 v.join(", ")
             };
             out.push_str(&format!(
                 "pub fn {}({}) -> Result<{}, PrismError> {{\n",
-                f.name,
+                public,
                 params.join(", "),
                 ret_ty
             ));
@@ -101,14 +159,14 @@ impl RustGen {
             sig.push("fuel: &mut u64".into());
             out.push_str(&format!(
                 "pub fn {}({}) -> {} {{\n",
-                f.name,
+                public,
                 sig.join(", "),
                 ret_ty
             ));
             out.push_str(&format!(
                 "    match {}({}, fuel, 0) {{\n        Ok(v) => v,\n        Err(e) => prism_panic(e),\n    }}\n}}\n",
                 with_fuel,
-                f.params.iter().map(|p| format!("p_{}", p.name)).collect::<Vec<_>>().join(", ")
+                param_names.join(", ")
             ));
         }
         out.push_str(&format!(
@@ -139,8 +197,9 @@ impl RustGen {
 
     fn emit_tests(&mut self, module: &VModule) -> String {
         let is_gb = self.profile.is_sw_gb();
-        let mut out = String::from("\n#[cfg(test)]\nmod tests {\n    use super::*;\n");
+        let mut body = String::new();
         for f in &module.functions {
+            let public = self.public_name(&f.name);
             for (idx, ex) in f.examples.iter().enumerate() {
                 let Some(args) = self.args_const(f, ex) else {
                     continue;
@@ -149,32 +208,38 @@ impl RustGen {
                     continue;
                 };
                 if is_gb {
-                    out.push_str(&format!(
+                    body.push_str(&format!(
                         "    #[test]\n    fn test_{}_{}( ) {{\n        assert_eq!({}({}), Ok({}));\n    }}\n",
-                        f.name,
+                        public,
                         idx + 1,
-                        f.name,
+                        public,
                         args.join(", "),
                         exp
                     ));
                 } else {
                     let all = args;
-                    out.push_str(&format!(
+                    body.push_str(&format!(
                         "    #[test]\n    fn test_{}_{}( ) {{\n        let mut fuel: u64 = 100_000;\n        assert_eq!({}({}, &mut fuel), {});\n    }}\n",
-                        f.name,
+                        public,
                         idx + 1,
-                        f.name,
+                        public,
                         all.join(", "),
                         exp
                     ));
                 }
             }
         }
-        out.push_str("}\n");
-        out
+        if body.is_empty() {
+            return String::new();
+        }
+        format!(
+            "\n#[cfg(test)]\nmod tests {{\n    use super::*;\n{}}}\n",
+            body
+        )
     }
 
     pub fn generate(&mut self, module: &VModule) -> String {
+        self.build_names(module);
         let mut out = String::new();
         if self.profile.is_sw_gb() {
             out.push_str("#![no_std]\n#![forbid(unsafe_code)]\n");

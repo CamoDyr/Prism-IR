@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::diagnostics::Diagnostic;
 use crate::v10::ast::{VFunc, VModule, VUseItem};
-use crate::v10::merge::rewrite_func;
+use crate::v10::merge::{collect_func_refs, rewrite_func};
 use crate::v10::profile::Profile;
 
 fn lib_diag(code: &str, node: &str, msg: String, hint: &str) -> Diagnostic {
@@ -33,6 +33,7 @@ struct Loader<'a> {
     exports: HashMap<String, Vec<String>>,
     visiting: Vec<String>,
     order: Vec<String>,
+    type_diags: Vec<(String, Diagnostic)>,
 }
 
 impl<'a> Loader<'a> {
@@ -84,13 +85,13 @@ impl<'a> Loader<'a> {
         let lexed = crate::v10::lex::lex(&src);
         let had_lex = !lexed.errors.is_empty();
         self.diags.extend(lexed.errors);
-        let (mut module, parse_diags) = if had_lex {
+        let (mut module, mut parse_diags) = if had_lex {
             (VModule::empty(), Vec::new())
         } else {
             crate::v10::parse::parse(&lexed.tokens, self.profile)
         };
-        self.diags.extend(parse_diags);
         if module.lib.as_ref().map(|l| l.name.as_str()) != Some(lib) {
+            self.diags.extend(parse_diags);
             self.diags.push(lib_diag(
                 "E_IMPORT",
                 lib,
@@ -116,6 +117,25 @@ impl<'a> Loader<'a> {
         }
         for f in &mut module.functions {
             rewrite_func(f, &map, true);
+        }
+        if self.profile.is_sw_gb() {
+            for d in parse_diags.drain(..) {
+                if matches!(d.code.as_str(), "E_SW_GB_TYPE" | "E_BYTES_CAP") {
+                    let owner = module
+                        .functions
+                        .iter()
+                        .filter(|f| f.line <= d.line)
+                        .max_by_key(|f| f.line)
+                        .map(|f| f.name.clone());
+                    if let Some(name) = owner {
+                        self.type_diags.push((name, d));
+                        continue;
+                    }
+                }
+                self.diags.push(d);
+            }
+        } else {
+            self.diags.extend(parse_diags);
         }
         let exports = module
             .lib
@@ -184,6 +204,7 @@ pub fn merge_libraries(
         exports: HashMap::new(),
         visiting: Vec::new(),
         order: Vec::new(),
+        type_diags: Vec::new(),
     };
     let mut map: HashMap<String, String> = HashMap::new();
     let mut aliases: HashSet<String> = HashSet::new();
@@ -211,6 +232,7 @@ pub fn merge_libraries(
             loader.bind_import(&mut map, &mut aliases, &u.lib, item);
         }
     }
+    let main_names: Vec<String> = module.functions.iter().map(|f| f.name.clone()).collect();
     for f in &mut module.functions {
         rewrite_func(f, &map, false);
     }
@@ -219,6 +241,37 @@ pub fn merge_libraries(
         if let Some(mut funcs) = loader.cache.remove(&lib) {
             all.append(&mut funcs);
         }
+    }
+    if profile.is_sw_gb() {
+        let mut keep: HashSet<String> = HashSet::new();
+        let mut stack: Vec<String> = main_names;
+        stack.extend(map.values().cloned());
+        let mut by_name: HashMap<String, usize> = HashMap::new();
+        for (i, f) in all.iter().enumerate() {
+            by_name.insert(f.name.clone(), i);
+        }
+        while let Some(name) = stack.pop() {
+            if !keep.insert(name.clone()) {
+                continue;
+            }
+            if let Some(&idx) = by_name.get(&name) {
+                let mut refs = Vec::new();
+                collect_func_refs(&all[idx], &mut refs);
+                for r in refs {
+                    if by_name.contains_key(&r) && !keep.contains(&r) {
+                        stack.push(r);
+                    }
+                }
+            }
+        }
+        all.retain(|f| keep.contains(&f.name));
+        let kept: Vec<Diagnostic> = loader
+            .type_diags
+            .iter()
+            .filter(|(name, _)| keep.contains(name))
+            .map(|(_, d)| d.clone())
+            .collect();
+        loader.diags.extend(kept);
     }
     module.functions = all;
     module.uses.clear();

@@ -100,15 +100,28 @@ impl Checker {
                             return (exp.clone(), false);
                         }
                     }
-                    if raw.parse::<f64>().is_err() {
-                        self.diag(
-                            "E_LITERAL",
-                            node,
-                            line,
-                            col,
-                            format!("Invalid float literal '{}'", raw),
-                            "Use a valid decimal number.",
-                        );
+                    match raw.parse::<f64>() {
+                        Ok(v) if v.is_finite() => {}
+                        Ok(_) => {
+                            self.diag(
+                                "E_LITERAL",
+                                node,
+                                line,
+                                col,
+                                format!("Float literal '{}' overflows f64", raw),
+                                "Use a finite decimal literal within the f64 range.",
+                            );
+                        }
+                        Err(_) => {
+                            self.diag(
+                                "E_LITERAL",
+                                node,
+                                line,
+                                col,
+                                format!("Invalid float literal '{}'", raw),
+                                "Use a valid decimal number.",
+                            );
+                        }
                     }
                     return (Ty::F64, false);
                 }

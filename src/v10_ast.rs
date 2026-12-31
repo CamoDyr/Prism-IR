@@ -89,8 +89,8 @@ impl Ty {
             Ty::U32 | Ty::I32 => 4,
             Ty::U64 | Ty::I64 | Ty::F64 => 8,
             Ty::Str => 24,
-            Ty::Bytes { cap, .. } => cap.saturating_add(4),
-            Ty::Arr(elem, n) => elem.size_bytes().saturating_mul(*n).saturating_add(4),
+            Ty::Bytes { cap, .. } => cap.saturating_add(8),
+            Ty::Arr(elem, n) => elem.size_bytes().saturating_mul(*n).saturating_add(12),
             Ty::Never => 0,
         }
     }

@@ -14,6 +14,8 @@ pub mod gbnf;
 pub mod lex;
 #[path = "v10_lib.rs"]
 mod lib;
+#[path = "v10_loopcheck.rs"]
+mod loopcheck;
 #[path = "v10_merge.rs"]
 mod merge;
 #[path = "v10_parse.rs"]
@@ -24,5 +26,7 @@ pub mod profile;
 mod rules;
 #[path = "v10_stack.rs"]
 mod stack;
+#[path = "v10_taint.rs"]
+pub(crate) mod taint;
 
 pub use profile::Profile;

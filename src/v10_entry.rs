@@ -89,6 +89,7 @@ pub fn check_source(profile: Profile, src: &str, lib_dir: Option<&Path>) -> Chec
         }
         sigs.insert(f.name.clone(), sig);
     }
+    let taint = crate::v10::taint::analyze(&module);
     let mut checker = Checker {
         profile,
         sigs,
@@ -98,11 +99,13 @@ pub fn check_source(profile: Profile, src: &str, lib_dir: Option<&Path>) -> Chec
         current_cap: "none".into(),
         current_ret: Ty::U32,
         in_contract: false,
+        taint,
     };
     for f in &mut module.functions {
         checker.check_func(f);
     }
     checker.check_cycles(&module.functions);
+    crate::v10::loopcheck::check(&module, &checker.sigs, &checker.edges, &mut checker.diags);
     crate::v10::stack::check(profile, &module, &mut checker.diags);
     let functions = module.functions.len();
     let tests: usize = module.functions.iter().map(|f| f.examples.len()).sum();

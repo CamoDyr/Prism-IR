@@ -17,7 +17,7 @@ impl PyGen {
             VExprKind::Ident(name) => env
                 .get(name)
                 .cloned()
-                .unwrap_or_else(|| format!("v_{}", name)),
+                .unwrap_or_else(|| format!("v_{}", crate::v10::cg::ident::ident_part(name))),
             VExprKind::Let(binds, body) => {
                 let mut cur = env.clone();
                 let mut lambdas = Vec::new();
@@ -56,10 +56,11 @@ impl PyGen {
             VExprKind::FileExists(x) => format!("_prism_file_exists({})", self.expr(x, env)),
             VExprKind::Call(name, args) => {
                 let ab: Vec<String> = args.iter().map(|a| self.expr(a, env)).collect();
+                let target = self.py_name(name);
                 if ab.is_empty() {
-                    format!("{}(fuel)", name)
+                    format!("{}(fuel)", target)
                 } else {
-                    format!("{}({}, fuel)", name, ab.join(", "))
+                    format!("{}({}, fuel)", target, ab.join(", "))
                 }
             }
             VExprKind::Loop(l) => self.emit_loop(l, env),
@@ -109,7 +110,7 @@ impl PyGen {
     }
 
     fn cb_ref(&self, name: &str) -> String {
-        name.to_string()
+        self.py_name(name)
     }
 
     fn default_of_array_expr(&self, e: &VExpr) -> String {

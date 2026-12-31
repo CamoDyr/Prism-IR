@@ -76,4 +76,25 @@ pub fn prism_file_exists(path: &str) -> bool {
         None => false,
     }
 }
+
+pub fn prism_bytes_lit<const N: usize>(v: &'static [u8; N]) -> std::borrow::Cow<'static, [u8]> {
+    std::borrow::Cow::Borrowed(v)
+}
+
+pub fn prism_bytes_len(b: &[u8]) -> u32 {
+    match u32::try_from(b.len()) {
+        Ok(v) => v,
+        Err(_) => 0,
+    }
+}
+
+pub fn prism_bytes_get_or(b: &[u8], idx: u32, default: u8) -> u8 {
+    match usize::try_from(idx) {
+        Ok(i) => match b.get(i) {
+            Some(v) => *v,
+            None => default,
+        },
+        Err(_) => default,
+    }
+}
 "#;

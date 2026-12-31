@@ -55,32 +55,55 @@ pub fn prism_f64_to_i64(x: f64) -> Result<i64, PrismError> {
     }
 }
 
-pub fn prism_i64_to_f64(x: i64) -> f64 {
-    let neg = x < 0;
-    let mut u = x.unsigned_abs();
+fn prism_compact_to_f64(mant: u64) -> f64 {
     let mut r = 0.0f64;
-    let mut bit = 1u64 << 63;
+    let mut bit = 1u64 << 52;
     while bit > 0 {
         r *= 2.0;
-        if u & bit != 0 {
+        if mant & bit != 0 {
             r += 1.0;
         }
-        u &= !bit;
         bit >>= 1;
     }
-    if neg { -r } else { r }
+    r
 }
 
-pub fn prism_u64_to_f64(mut u: u64) -> f64 {
-    let mut r = 0.0f64;
-    let mut bit = 1u64 << 63;
-    while bit > 0 {
-        r *= 2.0;
-        if u & bit != 0 {
-            r += 1.0;
+pub fn prism_i64_to_f64(x: i64) -> f64 {
+    let r = prism_u64_to_f64(x.unsigned_abs());
+    if x < 0 { -r } else { r }
+}
+
+pub fn prism_u64_to_f64(u: u64) -> f64 {
+    if u == 0 {
+        return 0.0;
+    }
+    let mut n = 0u32;
+    let mut t = u;
+    while t > 0 {
+        n += 1;
+        t >>= 1;
+    }
+    let (mant, shift) = if n <= 53 {
+        (u, 0u32)
+    } else {
+        let mut shift = n - 53;
+        let mut mant = u >> shift;
+        let round = (u >> (shift - 1)) & 1;
+        let sticky = (u & ((1u64 << (shift - 1)) - 1)) != 0;
+        if round == 1 && (sticky || (mant & 1) == 1) {
+            mant += 1;
+            if mant >= (1u64 << 53) {
+                mant >>= 1;
+                shift += 1;
+            }
         }
-        u &= !bit;
-        bit >>= 1;
+        (mant, shift)
+    };
+    let mut r = prism_compact_to_f64(mant);
+    let mut i = 0u32;
+    while i < shift {
+        r *= 2.0;
+        i += 1;
     }
     r
 }

@@ -1,4 +1,4 @@
-//! Shared rendering helpers for v1.0 Rust and Python code generators.
+﻿//! Shared rendering helpers for v1.0 Rust and Python code generators.
 
 use crate::v10::ast::*;
 use crate::v10::profile::Profile;
@@ -15,7 +15,13 @@ pub fn rust_ty(ty: &Ty, profile: Profile) -> String {
         Ty::F64 => "f64".into(),
         Ty::Bool => "bool".into(),
         Ty::Str => "&'static str".into(),
-        Ty::Bytes { cap, .. } => format!("PrismBytes<{}>", cap),
+        Ty::Bytes { cap, .. } => {
+            if profile.is_sw_gb() {
+                format!("PrismBytes<{}>", cap)
+            } else {
+                "std::borrow::Cow<'static, [u8]>".into()
+            }
+        }
         Ty::Arr(elem, n) => {
             let e = rust_ty(elem, profile);
             format!("PrismArr<{}, {}>", e, n)
@@ -85,24 +91,36 @@ pub fn rust_bytes_lit(bytes: &[u8], cap: usize) -> String {
     format!("PrismBytes::<{}>::new(&[{}])", cap, bytes_values(bytes))
 }
 
+fn is_negative_zero_int(raw: &str) -> bool {
+    raw.starts_with('-')
+        && !raw.contains('.')
+        && raw[1..].bytes().all(|b| b == b'0')
+        && raw.len() > 1
+}
+
 pub fn rust_number(raw: &str, ty: &Ty) -> String {
     let is_float = raw.contains('.');
+    let clean = if is_negative_zero_int(raw) {
+        "0".to_string()
+    } else {
+        raw.to_string()
+    };
     match ty {
-        Ty::U8 => format!("{}u8", raw),
-        Ty::U16 => format!("{}u16", raw),
-        Ty::U32 => format!("{}u32", raw),
-        Ty::U64 => format!("{}u64", raw),
-        Ty::I32 => format!("{}i32", raw),
-        Ty::I64 => format!("{}i64", raw),
+        Ty::U8 => format!("{}u8", clean),
+        Ty::U16 => format!("{}u16", clean),
+        Ty::U32 => format!("{}u32", clean),
+        Ty::U64 => format!("{}u64", clean),
+        Ty::I32 => format!("{}i32", clean),
+        Ty::I64 => format!("{}i64", clean),
         Ty::F64 => {
             if is_float {
-                format!("{}f64", raw)
+                format!("{}f64", clean)
             } else {
-                format!("{}.0f64", raw)
+                format!("{}.0f64", clean)
             }
         }
-        Ty::Bool => raw.to_string(),
-        _ => raw.to_string(),
+        Ty::Bool => clean,
+        _ => clean,
     }
 }
 
@@ -113,8 +131,11 @@ pub fn rust_lit(lit: &VLit, ty: &Ty, profile: Profile) -> String {
         VLit::Number(raw) => rust_number(raw, ty),
         VLit::Bytes(bytes) => {
             let cap = ty.bytes_cap().unwrap_or(bytes.len().max(1));
-            let _ = profile;
-            rust_bytes_lit(bytes, cap)
+            if profile.is_sw_gb() {
+                rust_bytes_lit(bytes, cap)
+            } else {
+                format!("prism_bytes_lit(&[{}])", bytes_values(bytes))
+            }
         }
     }
 }

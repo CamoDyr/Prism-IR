@@ -45,6 +45,7 @@ pub struct Checker {
     pub current_cap: String,
     pub current_ret: Ty,
     pub in_contract: bool,
+    pub taint: crate::v10::taint::TaintSummary,
 }
 
 pub struct Checked {
@@ -150,7 +151,7 @@ impl Checker {
             }
         }
         let mut scope: HashMap<String, VarInfo> = HashMap::new();
-        for p in &f.params {
+        for (idx, p) in f.params.iter().enumerate() {
             if scope.contains_key(&p.name) {
                 self.diag(
                     "E_DUPLICATE_BINDING",
@@ -161,11 +162,18 @@ impl Checker {
                     "Use unique parameter names.",
                 );
             }
+            let tainted = self
+                .taint
+                .params
+                .get(&f.name)
+                .and_then(|v| v.get(idx))
+                .copied()
+                .unwrap_or(false);
             scope.insert(
                 p.name.clone(),
                 VarInfo {
                     ty: p.ty.clone(),
-                    taint: false,
+                    taint: tainted,
                 },
             );
         }

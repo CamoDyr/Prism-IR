@@ -1,12 +1,10 @@
 //! Rust expression emission for v1.0 codegen.
 
-use std::collections::HashMap;
-
 use crate::ast::BinOp;
 use crate::v10::ast::*;
 use crate::v10::cg::rust::RustGen;
 use crate::v10::cg::util::{int_ty_name, rust_lit, rust_ty};
-
+use std::collections::HashMap;
 impl RustGen {
     pub(crate) fn expr(&mut self, e: &VExpr, env: &HashMap<String, String>) -> String {
         match &e.kind {
@@ -14,10 +12,17 @@ impl RustGen {
                 let ty = e.ty.clone().unwrap_or(Ty::U32);
                 rust_lit(lit, &ty, self.profile)
             }
-            VExprKind::Ident(name) => env
-                .get(name)
-                .cloned()
-                .unwrap_or_else(|| format!("v_{}", name)),
+            VExprKind::Ident(name) => {
+                let base = env
+                    .get(name)
+                    .cloned()
+                    .unwrap_or_else(|| format!("v_{}", crate::v10::cg::ident::ident_part(name)));
+                if !self.profile.is_sw_gb() && matches!(e.ty, Some(Ty::Bytes { .. })) {
+                    format!("{}.clone()", base)
+                } else {
+                    base
+                }
+            }
             VExprKind::Let(binds, body) => {
                 let mut inner = env.clone();
                 let mut lets = String::new();
@@ -80,16 +85,30 @@ impl RustGen {
             VExprKind::Loop(l) => self.emit_loop(l, env),
             VExprKind::BytesLen(x) => {
                 let b = self.expr(x, env);
-                format!("{{ let __b = {}; prism_charge(fuel, 1)?; __b.len }}", b)
+                if self.profile.is_sw_gb() {
+                    format!("{{ let __b = {}; prism_charge(fuel, 1)?; __b.len }}", b)
+                } else {
+                    format!(
+                        "{{ let __b = &({}); prism_charge(fuel, 1)?; prism_bytes_len(__b) }}",
+                        b
+                    )
+                }
             }
             VExprKind::ByteAtOr(b, i, d) => {
                 let bc = self.expr(b, env);
                 let ic = self.expr(i, env);
                 let dc = self.expr(d, env);
-                format!(
-                    "{{ let __b = {}; let __i = {}; let __d = {}; prism_charge(fuel, 1)?; __b.get_or(__i, __d) }}",
-                    bc, ic, dc
-                )
+                if self.profile.is_sw_gb() {
+                    format!(
+                        "{{ let __b = {}; let __i = {}; let __d = {}; prism_charge(fuel, 1)?; __b.get_or(__i, __d) }}",
+                        bc, ic, dc
+                    )
+                } else {
+                    format!(
+                        "{{ let __b = &({}); let __i = {}; let __d = {}; prism_charge(fuel, 1)?; prism_bytes_get_or(__b, __i, __d) }}",
+                        bc, ic, dc
+                    )
+                }
             }
             VExprKind::Array(elems) => {
                 let (et, n) = match &e.ty {
@@ -164,7 +183,6 @@ impl RustGen {
             }
         }
     }
-
     fn emit_bin(
         &mut self,
         op: BinOp,
@@ -214,7 +232,6 @@ impl RustGen {
             }
         }
     }
-
     fn emit_cast(&mut self, target: &str, inner: &VExpr, env: &HashMap<String, String>) -> String {
         let x = self.expr(inner, env);
         let src = inner.ty.clone().unwrap_or(Ty::U32);

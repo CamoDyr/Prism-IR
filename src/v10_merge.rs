@@ -89,3 +89,78 @@ pub fn rewrite_func(f: &mut VFunc, map: &HashMap<String, String>, rename_self: b
     }
     rewrite_expr(&mut f.body, map);
 }
+
+fn collect_expr_refs(e: &VExpr, out: &mut Vec<String>) {
+    match &e.kind {
+        VExprKind::Lit(_) | VExprKind::Ident(_) => {}
+        VExprKind::Let(binds, body) => {
+            for b in binds {
+                collect_expr_refs(&b.init, out);
+            }
+            collect_expr_refs(body, out);
+        }
+        VExprKind::If(c, t, el) => {
+            collect_expr_refs(c, out);
+            collect_expr_refs(t, out);
+            collect_expr_refs(el, out);
+        }
+        VExprKind::Ret(x)
+        | VExprKind::Not(x)
+        | VExprKind::Cast(_, x)
+        | VExprKind::ReadFile(x)
+        | VExprKind::FileExists(x)
+        | VExprKind::BytesLen(x)
+        | VExprKind::Len(x) => collect_expr_refs(x, out),
+        VExprKind::Bin(_, a, b) | VExprKind::WriteFile(a, b) | VExprKind::AppendFile(a, b) => {
+            collect_expr_refs(a, out);
+            collect_expr_refs(b, out);
+        }
+        VExprKind::Call(name, args) => {
+            out.push(name.clone());
+            for a in args {
+                collect_expr_refs(a, out);
+            }
+        }
+        VExprKind::Loop(l) => {
+            collect_expr_refs(&l.start, out);
+            collect_expr_refs(&l.end, out);
+            collect_expr_refs(&l.init, out);
+            collect_expr_refs(&l.step, out);
+        }
+        VExprKind::ByteAtOr(a, b, c) | VExprKind::GetOr(a, b, c) | VExprKind::SetOr(a, b, c) => {
+            collect_expr_refs(a, out);
+            collect_expr_refs(b, out);
+            collect_expr_refs(c, out);
+        }
+        VExprKind::Array(elems) | VExprKind::ArrayCap(_, elems) => {
+            for a in elems {
+                collect_expr_refs(a, out);
+            }
+        }
+        VExprKind::Map(cb, a) | VExprKind::Filter(cb, a) => {
+            out.push(cb.clone());
+            collect_expr_refs(a, out);
+        }
+        VExprKind::Fold(cb, init, a) => {
+            out.push(cb.clone());
+            collect_expr_refs(init, out);
+            collect_expr_refs(a, out);
+        }
+    }
+}
+
+pub fn collect_func_refs(f: &VFunc, out: &mut Vec<String>) {
+    collect_expr_refs(&f.body, out);
+    for c in &f.pres {
+        collect_expr_refs(&c.expr, out);
+    }
+    for c in &f.posts {
+        collect_expr_refs(&c.expr, out);
+    }
+    for ex in &f.examples {
+        for (_, v) in &ex.args {
+            collect_expr_refs(v, out);
+        }
+        collect_expr_refs(&ex.expected, out);
+    }
+}

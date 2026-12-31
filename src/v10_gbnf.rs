@@ -36,8 +36,9 @@ byte-literal ::= "b\"" (byte-escape | byte-char)* "\""
 byte-escape ::= "\\" ["\\ntr] | "\\x" [0-9a-fA-F] [0-9a-fA-F]
 byte-char ::= [ -!#-\[\]-~]
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
-ws ::= [ \t\r\n]*
-ws1 ::= [ \t\r\n]+
+comment ::= ";" [^\r\n]*
+ws ::= ([ \t\r\n] | comment)*
+ws1 ::= ([ \t\r\n] | comment)+
 "#;
 
 pub const GRAMMAR_SW_GB: &str = r#"root ::= ws module ws
@@ -69,10 +70,12 @@ comparison ::= "==" | "!=" | "<" | "<=" | ">" | ">="
 cast ::= "to-u8" | "to-u16" | "to-u32" | "to-u64" | "to-i32" | "to-i64" | "to-f64"
 literal ::= number | "true" | "false" | byte-literal
 number ::= "-"? [0-9]+ ("." [0-9]+)?
+string ::= "\"" ("\\" ["\\ntr] | [^"\\\n\r])* "\""
 byte-literal ::= "b\"" (byte-escape | byte-char)* "\""
 byte-escape ::= "\\" ["\\ntr] | "\\x" [0-9a-fA-F] [0-9a-fA-F]
 byte-char ::= [ -!#-\[\]-~]
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
-ws ::= [ \t\r\n]*
-ws1 ::= [ \t\r\n]+
+comment ::= ";" [^\r\n]*
+ws ::= ([ \t\r\n] | comment)*
+ws1 ::= ([ \t\r\n] | comment)+
 "#;

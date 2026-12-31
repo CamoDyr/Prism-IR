@@ -50,10 +50,24 @@ impl Checker {
         cond: bool,
         line: usize,
         col: usize,
-        _node: &str,
+        node: &str,
     ) -> (Ty, bool) {
         let sig = self.sigs.get(name).cloned();
         let mut arg_taint = false;
+        let callee_writes = self.taint.writes.get(name).copied().unwrap_or(false);
+        if cond && callee_writes {
+            self.diag(
+                "E_TAINT_IMPLICIT",
+                node,
+                line,
+                col,
+                format!(
+                    "File write in called function '{}' is controlled by tainted data",
+                    name
+                ),
+                "Do not call effectful functions under a branch controlled by read-file data.",
+            );
+        }
         if let Some(s) = &sig {
             if !s.is_imported {
                 self.add_edge(name);
@@ -120,7 +134,8 @@ impl Checker {
                 }
                 arg_taint |= a.taint;
             }
-            (s.ret.clone(), arg_taint)
+            let ret_taint = self.taint.ret.get(name).copied().unwrap_or(false);
+            (s.ret.clone(), arg_taint || ret_taint)
         } else {
             self.diag(
                 "E_UNKNOWN_FN",
@@ -210,7 +225,8 @@ impl Checker {
                 taint: l.init.taint,
             },
         );
-        let step_ty = self.check_expr(&mut l.step, Some(&l.acc_ty), &mut inner, cond);
+        let step_cond = cond || l.start.taint || l.end.taint || l.init.taint;
+        let step_ty = self.check_expr(&mut l.step, Some(&l.acc_ty), &mut inner, step_cond);
         if step_ty != l.acc_ty && step_ty != Ty::Never {
             self.diag(
                 "E_LOOP_BOUND",
