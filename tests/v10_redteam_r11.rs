@@ -786,7 +786,7 @@ run_cmds = [x[1] for x in calls if x[0] == "run"]
 assert "teacher_export_tmp" in " ".join(run_cmds[0]), run_cmds[0]
 assert not (d / "teacher_out" / "teacher_export_tmp").exists()
 assert not (d / "teacher_out" / "teacher-f16.gguf").exists()
-assert set(man["quants"].keys()) == set(m.QUANT_TYPES)
+assert set(man["quants"].keys()) == set(m.TEACHER_QUANT_TYPES)
 for entry in calls:
     if entry[0] == "disk":
         assert entry[1] <= 160 * m.GIB, entry
