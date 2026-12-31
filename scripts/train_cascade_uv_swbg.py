@@ -425,6 +425,23 @@ def build_lora_model(model, model_id: str):
     return model
 
 
+def sanitize_tied_weights(model: Any) -> None:
+    modules = getattr(model, "modules", None)
+    if not callable(modules):
+        return
+    try:
+        for module in modules():
+            if hasattr(module, "_tied_weights_keys"):
+                tied = getattr(module, "_tied_weights_keys")
+                if tied is not None and not isinstance(tied, dict):
+                    try:
+                        setattr(module, "_tied_weights_keys", {})
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+
+
 def save_adapter_only(trainer: Any, model: Any, tokenizer: Any, adapter_dir: Path, stage: str) -> None:
     """Persist PEFT adapter only; never create a merged_bf16 duplicate."""
     adapter_dir.mkdir(parents=True, exist_ok=True)
@@ -749,6 +766,7 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         if imatrix_corpus is not None and not imatrix_corpus.is_file():
             raise RuntimeError(f"imatrix corpus not found: {imatrix_corpus}")
         merged = model.merge_and_unload()
+        sanitize_tied_weights(merged)
         shutil.rmtree(merged_dir, ignore_errors=True)
         ensure_disk_space(merged_dir, 12 * GIB, "student merged export")
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
@@ -1065,6 +1083,7 @@ def run_teacher_export(
     completed = False
     try:
         merged = model.merge_and_unload()
+        sanitize_tied_weights(merged)
         shutil.rmtree(temp_dir, ignore_errors=True)
         remove_hf_cache_for_model(model_id, args.hf_cache_dir)
         ensure_disk_space(out, 64 * GIB, "teacher temporary merged source")
