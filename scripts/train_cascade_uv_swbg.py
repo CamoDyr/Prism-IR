@@ -208,8 +208,8 @@ def verify_with_prism_and_rustc(
     response = str(record.get("response", ""))
     if profile not in ("v10", "sw-gb") or not response.strip():
         return {"ok": False, "record_id": record.get("id"), "error": "record needs profile v10/sw-gb and non-empty response"}
-    prism = Path(prism_bin)
-    stdlib = Path(lib_dir)
+    prism = Path(prism_bin).expanduser().resolve()
+    stdlib = Path(lib_dir).expanduser().resolve()
     if not prism.is_file():
         return {"ok": False, "record_id": record.get("id"), "error": f"prism binary not found: {prism}"}
     if not stdlib.is_dir():
