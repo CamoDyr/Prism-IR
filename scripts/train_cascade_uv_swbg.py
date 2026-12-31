@@ -695,6 +695,63 @@ def find_llama_tool(name: str, llama_cpp_dir: str | None) -> str | None:
     return None
 
 
+def patch_nanbeige_converter(convert_path: str | Path) -> Path | None:
+    """Pad Nanbeige tokenizer vocabulary to config `vocab_size` in llama.cpp converter.
+
+    Nanbeige4.3-3B ships tokenizer.json with 166107 tokens while config.nanbeige
+    embedding rows are 166144; upstream ask keeps `tokenizer.ggml.tokens` at
+    166107 and llama.cpp then rejects `token_embd.weight` shape. Add UNUSED
+    pad tokens so GGUF metadata and embedding rows match.
+    """
+    convert = Path(convert_path)
+    module = convert / "conversion" / "nanbeige.py"
+    if not module.is_file():
+        module = convert.parent / "conversion" / "nanbeige.py"
+    if not module.is_file():
+        return None
+    text = module.read_text(encoding="utf-8")
+    marker = "# prism-ir nanbeige vocab pad"
+    if marker in text:
+        return module
+    replacement = (
+        "    def set_vocab(self):\n"
+        f"        {marker}\n"
+        "        vocab = gguf.LlamaHfVocab(self.dir_model)\n"
+        "        tokens = []\n"
+        "        scores = []\n"
+        "        toktypes = []\n"
+        "        for text, score, toktype in vocab.all_tokens():\n"
+        "            tokens.append(text)\n"
+        "            scores.append(score)\n"
+        "            toktypes.append(toktype)\n"
+        "        target = int(self.hparams.get('vocab_size', vocab.vocab_size) or vocab.vocab_size)\n"
+        "        for i in range(len(tokens), target):\n"
+        "            tokens.append(f'[PAD{i}]'.encode('utf-8'))\n"
+        "            scores.append(-10000.0)\n"
+        "            toktypes.append(gguf.TokenType.UNUSED)\n"
+        "        self.gguf_writer.add_tokenizer_model('llama')\n"
+        "        self.gguf_writer.add_tokenizer_pre('default')\n"
+        "        self.gguf_writer.add_token_list(tokens)\n"
+        "        self.gguf_writer.add_token_scores(scores)\n"
+        "        self.gguf_writer.add_token_types(toktypes)\n"
+        "        special_vocab = gguf.SpecialVocab(self.dir_model, n_vocab=len(tokens))\n"
+        "        special_vocab.add_to_gguf(self.gguf_writer)\n\n"
+    )
+    if "    def set_vocab(self):" in text:
+        start = text.index("    def set_vocab(self):")
+        end = text.index("    def set_gguf_parameters(self):", start)
+        text = text[:start] + replacement + text[end:]
+    else:
+        anchor = "    def set_gguf_parameters(self):"
+        if anchor not in text:
+            log(f"nanbeige converter patch skipped: no set_gguf_parameters in {module}")
+            return None
+        text = text.replace(anchor, replacement + anchor, 1)
+    module.write_text(text, encoding="utf-8")
+    log(f"patched llama.cpp Nanbeige converter for vocab padding: {module}")
+    return module
+
+
 def resolve_hf_cache_dir(cache_dir: str | None) -> Path:
     if cache_dir:
         return Path(cache_dir)
@@ -784,6 +841,8 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         except Exception as exc:
             log(f"cuda cache release skipped: {type(exc).__name__}: {exc}")
         ensure_disk_space(out, 16 * GIB, "student F16 GGUF")
+        if "nanbeige" in model_id.lower():
+            patch_nanbeige_converter(convert)
         run_checked([sys.executable, convert, str(merged_dir), "--outfile", str(f16), "--outtype", "f16"])
         ensure_disk_space(out, 20 * GIB, "student imatrix and quants")
         imatrix = out / "student-imatrix.dat"
