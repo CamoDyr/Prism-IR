@@ -299,12 +299,13 @@ fn r10_sw_gb_gbnf_accepts_use_and_plan_comments() {
     assert_ok(&emit, "emit-gbnf sw-gb");
     let grammar = String::from_utf8_lossy(&emit.stdout).into_owned();
     assert!(grammar.contains("string ::="), "{}", grammar);
-    assert!(grammar.contains("comment ::="), "{}", grammar);
-    assert!(grammar.contains("ws ::= ([ \\t\\r\\n] | comment)*"));
+    assert!(!grammar.contains("comment ::="), "{}", grammar);
+    assert!(grammar.contains("ws ::= [ \\t\\r\\n]*"));
+    assert!(grammar.contains("ws1 ::= [ \\t\\r\\n]+"));
     let (defs, refs) = parse_rule_names(&grammar);
     let missing: Vec<&String> = refs.iter().filter(|r| !defs.contains(*r)).collect();
     assert!(missing.is_empty(), "undefined GBNF refs: {:?}", missing);
-    assert!(defs.contains("string") && defs.contains("comment"));
+    assert!(defs.contains("string") && !defs.contains("comment"));
 
     let module = r#"; plan: parse a module with stdlib import
 ; plan: comments and use-decl must be covered by sw-gb GBNF

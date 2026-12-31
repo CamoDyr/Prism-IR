@@ -168,12 +168,32 @@ pub(crate) fn explain_summary(report: &crate::explain::ExplainReport) -> Json {
     ])
 }
 
+fn get_run_source(ctx: &ToolContext, args: &Json) -> Result<Result<String, Diagnostic>, String> {
+    let present = |key: &str| args.get(key).is_some_and(|v| !matches!(v, Json::Null));
+    match (present("code"), present("file")) {
+        (true, true) => Err("provide either 'code' or 'file', not both".into()),
+        (false, false) => Err("missing required argument 'code' or 'file'".into()),
+        (true, false) => get_code(args).map(Ok),
+        (false, true) => match args.get("file") {
+            Some(Json::Str(v)) if !v.trim().is_empty() => {
+                Ok(crate::shell_fs::read_sandbox_source(&ctx.sandbox_root, v))
+            }
+            Some(Json::Str(_)) => Err("argument 'file' must be a non-empty string".into()),
+            _ => Err("argument 'file' must be a string".into()),
+        },
+    }
+}
+
 pub fn tool_run(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
     if let Err(d) = ctx.verify_sandbox() {
         return Ok(error_outcome("sandbox", &[d]));
     }
-    check_keys(args, &["code", "target", "lib_dir", "profile"])?;
-    let code = get_code(args)?;
+    check_keys(args, &["code", "file", "target", "lib_dir", "profile"])?;
+    let code = match get_run_source(ctx, args) {
+        Ok(Ok(code)) => code,
+        Ok(Err(d)) => return Ok(error_outcome("file", &[d])),
+        Err(msg) => return Err(msg),
+    };
     let profile_s = optional_str(args, "profile", "v09")?;
     let Some(profile) = crate::v10::profile::Profile::parse(&profile_s) else {
         return Err("argument 'profile' must be 'v09', 'v10', or 'sw-gb'".into());

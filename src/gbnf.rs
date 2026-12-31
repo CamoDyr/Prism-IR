@@ -33,9 +33,8 @@ literal ::= number | "true" | "false" | string
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
 number ::= "-"? [0-9]+ ("." [0-9]+)?
 string ::= "\"" ("\\" ["\\ntr] | [^"\\\n\r])* "\""
-comment ::= ";" [^\r\n]*
-ws ::= ([ \t\r\n] | comment)*
-ws1 ::= ([ \t\r\n] | comment)+
+ws ::= [ \t\r\n]*
+ws1 ::= [ \t\r\n]+
 "#;
 
 pub fn grammar() -> &'static str {

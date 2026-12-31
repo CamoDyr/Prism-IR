@@ -1,0 +1,5170 @@
+{
+  "benchmark": "PrismBench v1.0",
+  "model_label": "teacher-Q4_K_M",
+  "model_name": "teacher-q4",
+  "base_url": "http://127.0.0.1:18080",
+  "started_utc": "2026-12-31T17:26:15Z",
+  "updated_utc": "2026-12-31T18:09:20Z",
+  "tasks": {
+    "pb1-base-c01": {
+      "id": "pb1-base-c01",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 488,
+          "completion_tokens": 316,
+          "predicted_per_second": 35.006390611086005,
+          "predicted_ms": 8998.357,
+          "elapsed_sec": 9.501,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.824
+    },
+    "pb1-base-c02": {
+      "id": "pb1-base-c02",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 316,
+          "predicted_per_second": 34.939984752856176,
+          "predicted_ms": 9015.459,
+          "elapsed_sec": 9.572,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.864
+    },
+    "pb1-base-c03": {
+      "id": "pb1-base-c03",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 309,
+          "predicted_per_second": 35.16013042125261,
+          "predicted_ms": 8759.922,
+          "elapsed_sec": 9.286,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.532
+    },
+    "pb1-base-c04": {
+      "id": "pb1-base-c04",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 307,
+          "predicted_per_second": 34.70417469673258,
+          "predicted_ms": 8817.383,
+          "elapsed_sec": 9.365,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.662
+    },
+    "pb1-base-c05": {
+      "id": "pb1-base-c05",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 307,
+          "predicted_per_second": 35.13639696687924,
+          "predicted_ms": 8708.918,
+          "elapsed_sec": 9.248,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.514
+    },
+    "pb1-base-c06": {
+      "id": "pb1-base-c06",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 490,
+          "completion_tokens": 310,
+          "predicted_per_second": 35.05779089627455,
+          "predicted_ms": 8814.018,
+          "elapsed_sec": 9.389,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.713
+    },
+    "pb1-base-c07": {
+      "id": "pb1-base-c07",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 317,
+          "predicted_per_second": 35.1361475682617,
+          "predicted_ms": 8993.587,
+          "elapsed_sec": 9.523,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.758
+    },
+    "pb1-base-c08": {
+      "id": "pb1-base-c08",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 317,
+          "predicted_per_second": 35.197517104768075,
+          "predicted_ms": 8977.906,
+          "elapsed_sec": 9.505,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.731
+    },
+    "pb1-base-c09": {
+      "id": "pb1-base-c09",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 489,
+          "completion_tokens": 317,
+          "predicted_per_second": 35.058476651498324,
+          "predicted_ms": 9013.512,
+          "elapsed_sec": 9.543,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.768
+    },
+    "pb1-base-c10": {
+      "id": "pb1-base-c10",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "contracts",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 490,
+          "completion_tokens": 308,
+          "predicted_per_second": 35.159194994155214,
+          "predicted_ms": 8731.713,
+          "elapsed_sec": 9.273,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 9.533
+    },
+    "pb1-base-b01": {
+      "id": "pb1-base-b01",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 507,
+          "completion_tokens": 359,
+          "predicted_per_second": 35.060661800351276,
+          "predicted_ms": 10210.874,
+          "elapsed_sec": 10.789,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 11.015
+    },
+    "pb1-base-b02": {
+      "id": "pb1-base-b02",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 505,
+          "completion_tokens": 356,
+          "predicted_per_second": 35.1746206887805,
+          "predicted_ms": 10092.504,
+          "elapsed_sec": 10.63,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.867
+    },
+    "pb1-base-b03": {
+      "id": "pb1-base-b03",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 509,
+          "completion_tokens": 334,
+          "predicted_per_second": 34.98977888666306,
+          "predicted_ms": 9517.065,
+          "elapsed_sec": 10.065,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1157,
+          "completion_tokens": 344,
+          "predicted_per_second": 34.82564434549313,
+          "predicted_ms": 9849.064,
+          "elapsed_sec": 10.988,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 21.354
+    },
+    "pb1-base-b04": {
+      "id": "pb1-base-b04",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 505,
+          "completion_tokens": 329,
+          "predicted_per_second": 34.991757734138595,
+          "predicted_ms": 9373.636,
+          "elapsed_sec": 10.182,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1148,
+          "completion_tokens": 339,
+          "predicted_per_second": 34.81786547942553,
+          "predicted_ms": 9707.66,
+          "elapsed_sec": 10.752,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 21.21
+    },
+    "pb1-base-b05": {
+      "id": "pb1-base-b05",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 507,
+          "completion_tokens": 323,
+          "predicted_per_second": 34.903215659273506,
+          "predicted_ms": 9225.511,
+          "elapsed_sec": 9.942,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1144,
+          "completion_tokens": 333,
+          "predicted_per_second": 34.82884403171565,
+          "predicted_ms": 9532.329,
+          "elapsed_sec": 10.563,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 20.824
+    },
+    "pb1-base-b06": {
+      "id": "pb1-base-b06",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 506,
+          "completion_tokens": 357,
+          "predicted_per_second": 35.241620908655705,
+          "predicted_ms": 10101.692,
+          "elapsed_sec": 10.786,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 11.101
+    },
+    "pb1-base-b07": {
+      "id": "pb1-base-b07",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 505,
+          "completion_tokens": 329,
+          "predicted_per_second": 34.85562068668336,
+          "predicted_ms": 9410.247,
+          "elapsed_sec": 9.975,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1148,
+          "completion_tokens": 339,
+          "predicted_per_second": 34.78301317010427,
+          "predicted_ms": 9717.387,
+          "elapsed_sec": 10.745,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 20.979
+    },
+    "pb1-base-b08": {
+      "id": "pb1-base-b08",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 509,
+          "completion_tokens": 361,
+          "predicted_per_second": 34.95764007963351,
+          "predicted_ms": 10298.178,
+          "elapsed_sec": 10.973,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 11.256
+    },
+    "pb1-base-b09": {
+      "id": "pb1-base-b09",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 505,
+          "completion_tokens": 338,
+          "predicted_per_second": 34.76982581658535,
+          "predicted_ms": 9692.312,
+          "elapsed_sec": 10.283,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1157,
+          "completion_tokens": 348,
+          "predicted_per_second": 34.86144334412665,
+          "predicted_ms": 9953.69,
+          "elapsed_sec": 11.107,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 21.803
+    },
+    "pb1-base-b10": {
+      "id": "pb1-base-b10",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 510,
+          "completion_tokens": 361,
+          "predicted_per_second": 35.16631223582529,
+          "predicted_ms": 10237.07,
+          "elapsed_sec": 10.915,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 11.167
+    },
+    "pb1-base-r01": {
+      "id": "pb1-base-r01",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 706,
+          "completion_tokens": 657,
+          "predicted_per_second": 34.4609053636298,
+          "predicted_ms": 19036.064,
+          "elapsed_sec": 19.765,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1584,
+          "completion_tokens": 652,
+          "predicted_per_second": 35.26126321119287,
+          "predicted_ms": 18462.186,
+          "elapsed_sec": 20.077,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 39.879
+    },
+    "pb1-base-r02": {
+      "id": "pb1-base-r02",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 711,
+          "completion_tokens": 653,
+          "predicted_per_second": 34.514284758412444,
+          "predicted_ms": 18890.729,
+          "elapsed_sec": 20.061,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1585,
+          "completion_tokens": 648,
+          "predicted_per_second": 35.339327181814284,
+          "predicted_ms": 18308.215,
+          "elapsed_sec": 19.879,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 39.952
+    },
+    "pb1-base-r03": {
+      "id": "pb1-base-r03",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 711,
+          "completion_tokens": 651,
+          "predicted_per_second": 34.38387170012694,
+          "predicted_ms": 18904.212,
+          "elapsed_sec": 19.866,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 2067,
+          "completion_tokens": 647,
+          "predicted_per_second": 35.0887370259938,
+          "predicted_ms": 18410.466,
+          "elapsed_sec": 20.359,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 40.94
+    },
+    "pb1-base-r04": {
+      "id": "pb1-base-r04",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 714,
+          "completion_tokens": 669,
+          "predicted_per_second": 34.04553049460205,
+          "predicted_ms": 19620.784,
+          "elapsed_sec": 20.768,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1929,
+          "completion_tokens": 652,
+          "predicted_per_second": 34.592336750606314,
+          "predicted_ms": 18819.197,
+          "elapsed_sec": 20.616,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "attempt2_error": "generated tests failed",
+      "attempt2_error_codes": [],
+      "repair_pass": false,
+      "elapsed_sec": 42.072
+    },
+    "pb1-base-r05": {
+      "id": "pb1-base-r05",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 708,
+          "completion_tokens": 619,
+          "predicted_per_second": 34.15627101950942,
+          "predicted_ms": 18093.31,
+          "elapsed_sec": 19.213,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1652,
+          "completion_tokens": 616,
+          "predicted_per_second": 35.28056424120341,
+          "predicted_ms": 17431.694,
+          "elapsed_sec": 19.03,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.253
+    },
+    "pb1-base-r06": {
+      "id": "pb1-base-r06",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 707,
+          "completion_tokens": 619,
+          "predicted_per_second": 34.053723882157584,
+          "predicted_ms": 18147.795,
+          "elapsed_sec": 19.111,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1651,
+          "completion_tokens": 611,
+          "predicted_per_second": 35.300989255246925,
+          "predicted_ms": 17279.969,
+          "elapsed_sec": 18.859,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 37.984
+    },
+    "pb1-base-r07": {
+      "id": "pb1-base-r07",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 709,
+          "completion_tokens": 651,
+          "predicted_per_second": 34.37704328551028,
+          "predicted_ms": 18907.967,
+          "elapsed_sec": 19.928,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 2006,
+          "completion_tokens": 647,
+          "predicted_per_second": 35.0290008676998,
+          "predicted_ms": 18441.862,
+          "elapsed_sec": 20.434,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 41.001
+    },
+    "pb1-base-r08": {
+      "id": "pb1-base-r08",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 713,
+          "completion_tokens": 689,
+          "predicted_per_second": 34.120870804298356,
+          "predicted_ms": 20163.612,
+          "elapsed_sec": 21.44,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1622,
+          "completion_tokens": 683,
+          "predicted_per_second": 35.170440492749215,
+          "predicted_ms": 19391.284,
+          "elapsed_sec": 20.994,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 42.453
+    },
+    "pb1-base-r09": {
+      "id": "pb1-base-r09",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 714,
+          "completion_tokens": 660,
+          "predicted_per_second": 34.22989514380634,
+          "predicted_ms": 19252.177,
+          "elapsed_sec": 20.267,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 2152,
+          "completion_tokens": 658,
+          "predicted_per_second": 34.74274110708776,
+          "predicted_ms": 18910.425,
+          "elapsed_sec": 20.854,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_ARRAY_NESTED",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_ARRAY_NESTED",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_ARRAY_NESTED",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_ARRAY_NESTED",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 41.14
+    },
+    "pb1-base-r10": {
+      "id": "pb1-base-r10",
+      "profile": "sw-gb",
+      "category": "sw_gb_base",
+      "theme": "ring_buffer",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 707,
+          "completion_tokens": 621,
+          "predicted_per_second": 34.55163513384133,
+          "predicted_ms": 17944.158,
+          "elapsed_sec": 19.169,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1549,
+          "completion_tokens": 616,
+          "predicted_per_second": 35.27951992317669,
+          "predicted_ms": 17432.21,
+          "elapsed_sec": 18.872,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.052
+    },
+    "pb1-comp-01": {
+      "id": "pb1-comp-01",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 607,
+          "completion_tokens": 635,
+          "predicted_per_second": 34.307626639514936,
+          "predicted_ms": 18479.856,
+          "elapsed_sec": 19.402,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1804,
+          "completion_tokens": 632,
+          "predicted_per_second": 34.51756101430209,
+          "predicted_ms": 18280.55,
+          "elapsed_sec": 19.902,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 39.315
+    },
+    "pb1-comp-02": {
+      "id": "pb1-comp-02",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 607,
+          "completion_tokens": 1024,
+          "predicted_per_second": 34.98496210902895,
+          "predicted_ms": 29241.135,
+          "elapsed_sec": 30.136,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 3947,
+          "completion_tokens": 149,
+          "predicted_per_second": 33.00263062184761,
+          "predicted_ms": 4484.491,
+          "elapsed_sec": 7.862,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": false,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "ValueError: unbalanced (",
+      "attempt1_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "attempt2_error": "ValueError: unbalanced (",
+      "attempt2_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.006
+    },
+    "pb1-comp-03": {
+      "id": "pb1-comp-03",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 607,
+          "completion_tokens": 678,
+          "predicted_per_second": 34.683633264790885,
+          "predicted_ms": 19519.293,
+          "elapsed_sec": 20.702,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1833,
+          "completion_tokens": 681,
+          "predicted_per_second": 34.52476082845007,
+          "predicted_ms": 19696.009,
+          "elapsed_sec": 21.409,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 42.132
+    },
+    "pb1-comp-04": {
+      "id": "pb1-comp-04",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 607,
+          "completion_tokens": 681,
+          "predicted_per_second": 34.779870781527734,
+          "predicted_ms": 19551.539,
+          "elapsed_sec": 20.508,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1934,
+          "completion_tokens": 689,
+          "predicted_per_second": 34.52959474853044,
+          "predicted_ms": 19924.937,
+          "elapsed_sec": 21.67,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 42.199
+    },
+    "pb1-comp-05": {
+      "id": "pb1-comp-05",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 606,
+          "completion_tokens": 1024,
+          "predicted_per_second": 34.97592183007972,
+          "predicted_ms": 29248.693,
+          "elapsed_sec": 30.4,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 3946,
+          "completion_tokens": 150,
+          "predicted_per_second": 33.31886534281199,
+          "predicted_ms": 4471.941,
+          "elapsed_sec": 7.874,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": false,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "ValueError: unbalanced (",
+      "attempt1_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "attempt2_error": "ValueError: unbalanced (",
+      "attempt2_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.287
+    },
+    "pb1-comp-06": {
+      "id": "pb1-comp-06",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 608,
+          "completion_tokens": 1024,
+          "predicted_per_second": 35.09441065421024,
+          "predicted_ms": 29149.941,
+          "elapsed_sec": 30.402,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 3948,
+          "completion_tokens": 148,
+          "predicted_per_second": 33.24984681320575,
+          "predicted_ms": 4421.073,
+          "elapsed_sec": 27.279,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": false,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "ValueError: unbalanced (",
+      "attempt1_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "attempt2_error": "ValueError: unbalanced (",
+      "attempt2_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 57.705
+    },
+    "pb1-comp-07": {
+      "id": "pb1-comp-07",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 606,
+          "completion_tokens": 681,
+          "predicted_per_second": 34.67612019293997,
+          "predicted_ms": 19610.037,
+          "elapsed_sec": 21.105,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1835,
+          "completion_tokens": 680,
+          "predicted_per_second": 34.594560665128576,
+          "predicted_ms": 19627.363,
+          "elapsed_sec": 21.319,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 42.437
+    },
+    "pb1-comp-08": {
+      "id": "pb1-comp-08",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 607,
+          "completion_tokens": 678,
+          "predicted_per_second": 34.795301349410096,
+          "predicted_ms": 19456.65,
+          "elapsed_sec": 20.615,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1833,
+          "completion_tokens": 681,
+          "predicted_per_second": 34.62942265470071,
+          "predicted_ms": 19636.481,
+          "elapsed_sec": 21.288,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 41.915
+    },
+    "pb1-comp-09": {
+      "id": "pb1-comp-09",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 607,
+          "completion_tokens": 1024,
+          "predicted_per_second": 34.97929434351302,
+          "predicted_ms": 29245.873,
+          "elapsed_sec": 30.137,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 3947,
+          "completion_tokens": 149,
+          "predicted_per_second": 33.0166707416972,
+          "predicted_ms": 4482.584,
+          "elapsed_sec": 7.876,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": false,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "ValueError: unbalanced (",
+      "attempt1_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "attempt2_error": "ValueError: unbalanced (",
+      "attempt2_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_SW_GB_CONTRACT",
+        "E_LITERAL",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.023
+    },
+    "pb1-comp-10": {
+      "id": "pb1-comp-10",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "math",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 609,
+          "completion_tokens": 614,
+          "predicted_per_second": 34.64809965629989,
+          "predicted_ms": 17692.168,
+          "elapsed_sec": 18.876,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1785,
+          "completion_tokens": 616,
+          "predicted_per_second": 34.71336945066572,
+          "predicted_ms": 17716.517,
+          "elapsed_sec": 19.274,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 38.171
+    },
+    "pb1-comp-11": {
+      "id": "pb1-comp-11",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.77248405576869,
+          "predicted_ms": 11934.724,
+          "elapsed_sec": 12.803,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.64219805736451,
+          "predicted_ms": 12123.942,
+          "elapsed_sec": 13.33,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.147
+    },
+    "pb1-comp-12": {
+      "id": "pb1-comp-12",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.639455023714255,
+          "predicted_ms": 11980.558,
+          "elapsed_sec": 12.851,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.53765307272865,
+          "predicted_ms": 12160.641,
+          "elapsed_sec": 13.373,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.234
+    },
+    "pb1-comp-13": {
+      "id": "pb1-comp-13",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.7365620981754,
+          "predicted_ms": 11947.066,
+          "elapsed_sec": 12.76,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.58923268481542,
+          "predicted_ms": 12142.507,
+          "elapsed_sec": 13.418,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.187
+    },
+    "pb1-comp-14": {
+      "id": "pb1-comp-14",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.78364947200516,
+          "predicted_ms": 11930.893,
+          "elapsed_sec": 12.739,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.569431963324796,
+          "predicted_ms": 12149.462,
+          "elapsed_sec": 13.35,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.098
+    },
+    "pb1-comp-15": {
+      "id": "pb1-comp-15",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.686198144447204,
+          "predicted_ms": 11964.413,
+          "elapsed_sec": 12.772,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.584105951866995,
+          "predicted_ms": 12144.307,
+          "elapsed_sec": 13.428,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.209
+    },
+    "pb1-comp-16": {
+      "id": "pb1-comp-16",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 597,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.802776439711195,
+          "predicted_ms": 11924.336,
+          "elapsed_sec": 12.72,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1334,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.49884958657646,
+          "predicted_ms": 12174.319,
+          "elapsed_sec": 13.432,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.166
+    },
+    "pb1-comp-17": {
+      "id": "pb1-comp-17",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.57536659261429,
+          "predicted_ms": 12002.765,
+          "elapsed_sec": 12.808,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1333,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.56184508903748,
+          "predicted_ms": 12152.129,
+          "elapsed_sec": 13.391,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.217
+    },
+    "pb1-comp-18": {
+      "id": "pb1-comp-18",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 414,
+          "predicted_per_second": 34.779128952083795,
+          "predicted_ms": 11874.938,
+          "elapsed_sec": 12.664,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1427,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.55164632013449,
+          "predicted_ms": 12155.716,
+          "elapsed_sec": 13.498,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.173
+    },
+    "pb1-comp-19": {
+      "id": "pb1-comp-19",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 597,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.55401137518054,
+          "predicted_ms": 12010.183,
+          "elapsed_sec": 12.83,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1334,
+          "completion_tokens": 421,
+          "predicted_per_second": 34.354102787802724,
+          "predicted_ms": 12225.614,
+          "elapsed_sec": 13.437,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 26.356
+    },
+    "pb1-comp-20": {
+      "id": "pb1-comp-20",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "finance",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 598,
+          "completion_tokens": 416,
+          "predicted_per_second": 34.69511231142266,
+          "predicted_ms": 11961.339,
+          "elapsed_sec": 12.788,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1431,
+          "completion_tokens": 428,
+          "predicted_per_second": 34.870812215531345,
+          "predicted_ms": 12245.198,
+          "elapsed_sec": 13.558,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 26.768
+    },
+    "pb1-comp-21": {
+      "id": "pb1-comp-21",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.92526134334618,
+          "predicted_ms": 14259.02,
+          "elapsed_sec": 15.05,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1230,
+          "completion_tokens": 544,
+          "predicted_per_second": 34.20658610963141,
+          "predicted_ms": 15874.136,
+          "elapsed_sec": 17.022,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 32.083
+    },
+    "pb1-comp-22": {
+      "id": "pb1-comp-22",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 618,
+          "completion_tokens": 501,
+          "predicted_per_second": 34.98750281386991,
+          "predicted_ms": 14290.817,
+          "elapsed_sec": 15.092,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1231,
+          "completion_tokens": 554,
+          "predicted_per_second": 34.52335914157324,
+          "predicted_ms": 16018.14,
+          "elapsed_sec": 17.113,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 32.215
+    },
+    "pb1-comp-23": {
+      "id": "pb1-comp-23",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 497,
+          "predicted_per_second": 34.961451475408495,
+          "predicted_ms": 14187.054,
+          "elapsed_sec": 14.956,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1228,
+          "completion_tokens": 497,
+          "predicted_per_second": 34.5353010656647,
+          "predicted_ms": 14362.116,
+          "elapsed_sec": 15.471,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 30.436
+    },
+    "pb1-comp-24": {
+      "id": "pb1-comp-24",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.82621474081778,
+          "predicted_ms": 14299.573,
+          "elapsed_sec": 15.059,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1230,
+          "completion_tokens": 560,
+          "predicted_per_second": 34.45613062707446,
+          "predicted_ms": 16223.528,
+          "elapsed_sec": 17.393,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_STACK_BUDGET"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 32.463
+    },
+    "pb1-comp-25": {
+      "id": "pb1-comp-25",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 497,
+          "predicted_per_second": 34.86153364320739,
+          "predicted_ms": 14227.716,
+          "elapsed_sec": 15.05,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1228,
+          "completion_tokens": 546,
+          "predicted_per_second": 34.5140013804334,
+          "predicted_ms": 15790.693,
+          "elapsed_sec": 16.931,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 32.006
+    },
+    "pb1-comp-26": {
+      "id": "pb1-comp-26",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 620,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.866419605177704,
+          "predicted_ms": 14283.084,
+          "elapsed_sec": 15.244,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1231,
+          "completion_tokens": 544,
+          "predicted_per_second": 34.15895678671789,
+          "predicted_ms": 15896.27,
+          "elapsed_sec": 17.143,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 32.401
+    },
+    "pb1-comp-27": {
+      "id": "pb1-comp-27",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 618,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.90697186855549,
+          "predicted_ms": 14266.491,
+          "elapsed_sec": 15.25,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 1229,
+          "completion_tokens": 1024,
+          "predicted_per_second": 34.246814954147936,
+          "predicted_ms": 29871.391,
+          "elapsed_sec": 30.998,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "ValueError: unbalanced (",
+      "attempt2_error_codes": [
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_PAREN",
+        "E_SYNTAX",
+        "E_TYPE",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_DUPLICATE_FN",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 46.265
+    },
+    "pb1-comp-28": {
+      "id": "pb1-comp-28",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 503,
+          "predicted_per_second": 34.96937532574809,
+          "predicted_ms": 14355.418,
+          "elapsed_sec": 15.243,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1234,
+          "completion_tokens": 597,
+          "predicted_per_second": 33.842782671700306,
+          "predicted_ms": 17610.845,
+          "elapsed_sec": 18.784,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_DUPLICATE_FN"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.047
+    },
+    "pb1-comp-29": {
+      "id": "pb1-comp-29",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 619,
+          "completion_tokens": 497,
+          "predicted_per_second": 34.807195854406835,
+          "predicted_ms": 14249.927,
+          "elapsed_sec": 15.146,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "length",
+          "prompt_tokens": 1228,
+          "completion_tokens": 1024,
+          "predicted_per_second": 34.392070069455514,
+          "predicted_ms": 29745.229,
+          "elapsed_sec": 30.953,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_DUPLICATE_FN",
+        "E_DUPLICATE_FN",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_TYPE",
+        "E_LITERAL",
+        "E_DUPLICATE_FN",
+        "E_UNBOUND",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 46.121
+    },
+    "pb1-comp-30": {
+      "id": "pb1-comp-30",
+      "profile": "sw-gb",
+      "category": "sw_gb_compositional",
+      "theme": "visual",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 621,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.90945063319996,
+          "predicted_ms": 14265.478,
+          "elapsed_sec": 15.134,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1232,
+          "completion_tokens": 499,
+          "predicted_per_second": 34.606024311218505,
+          "predicted_ms": 14390.558,
+          "elapsed_sec": 15.519,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_CALL_IN_CONTRACT",
+        "E_CALL_IN_CONTRACT"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 30.666
+    },
+    "pb1-v10-01": {
+      "id": "pb1-v10-01",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 543,
+          "predicted_per_second": 35.11215937966273,
+          "predicted_ms": 15436.248,
+          "elapsed_sec": 16.287,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.648
+    },
+    "pb1-v10-02": {
+      "id": "pb1-v10-02",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.938903998794736,
+          "predicted_ms": 16142.464,
+          "elapsed_sec": 16.89,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1318,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.81307416110676,
+          "predicted_ms": 16200.81,
+          "elapsed_sec": 17.433,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.33
+    },
+    "pb1-v10-03": {
+      "id": "pb1-v10-03",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 538,
+          "predicted_per_second": 35.11267408644766,
+          "predicted_ms": 15293.623,
+          "elapsed_sec": 16.315,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.538
+    },
+    "pb1-v10-04": {
+      "id": "pb1-v10-04",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 653,
+          "completion_tokens": 528,
+          "predicted_per_second": 35.11204607020251,
+          "predicted_ms": 15009.094,
+          "elapsed_sec": 15.755,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 15.98
+    },
+    "pb1-v10-05": {
+      "id": "pb1-v10-05",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.95928297270932,
+          "predicted_ms": 16133.054,
+          "elapsed_sec": 16.872,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1318,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.76783102735489,
+          "predicted_ms": 16221.892,
+          "elapsed_sec": 17.65,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.551
+    },
+    "pb1-v10-06": {
+      "id": "pb1-v10-06",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 545,
+          "predicted_per_second": 35.18308169776736,
+          "predicted_ms": 15461.977,
+          "elapsed_sec": 16.397,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.679
+    },
+    "pb1-v10-07": {
+      "id": "pb1-v10-07",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 533,
+          "predicted_per_second": 35.062868646189685,
+          "predicted_ms": 15172.746,
+          "elapsed_sec": 15.988,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.229
+    },
+    "pb1-v10-08": {
+      "id": "pb1-v10-08",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.84746172386315,
+          "predicted_ms": 16184.823,
+          "elapsed_sec": 16.959,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1318,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.835339710959325,
+          "predicted_ms": 16190.455,
+          "elapsed_sec": 17.48,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.461
+    },
+    "pb1-v10-09": {
+      "id": "pb1-v10-09",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 538,
+          "predicted_per_second": 35.10361220091739,
+          "predicted_ms": 15297.571,
+          "elapsed_sec": 16.412,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.818
+    },
+    "pb1-v10-10": {
+      "id": "pb1-v10-10",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 533,
+          "predicted_per_second": 35.063751436493355,
+          "predicted_ms": 15172.364,
+          "elapsed_sec": 15.955,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.231
+    },
+    "pb1-v10-11": {
+      "id": "pb1-v10-11",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 565,
+          "predicted_per_second": 35.00778550804304,
+          "predicted_ms": 16110.702,
+          "elapsed_sec": 16.837,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1318,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.83009275550127,
+          "predicted_ms": 16192.894,
+          "elapsed_sec": 17.499,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.343
+    },
+    "pb1-v10-12": {
+      "id": "pb1-v10-12",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 538,
+          "predicted_per_second": 35.001417003362484,
+          "predicted_ms": 15342.236,
+          "elapsed_sec": 16.206,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.469
+    },
+    "pb1-v10-13": {
+      "id": "pb1-v10-13",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 528,
+          "predicted_per_second": 34.94944334224378,
+          "predicted_ms": 15078.924,
+          "elapsed_sec": 15.904,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.159
+    },
+    "pb1-v10-14": {
+      "id": "pb1-v10-14",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 630,
+          "completion_tokens": 575,
+          "predicted_per_second": 34.99199024808589,
+          "predicted_ms": 16403.754,
+          "elapsed_sec": 17.196,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1430,
+          "completion_tokens": 563,
+          "predicted_per_second": 34.77138156907653,
+          "predicted_ms": 16162.717,
+          "elapsed_sec": 17.556,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 35.08
+    },
+    "pb1-v10-15": {
+      "id": "pb1-v10-15",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 538,
+          "predicted_per_second": 35.16365505567579,
+          "predicted_ms": 15271.45,
+          "elapsed_sec": 16.162,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.383
+    },
+    "pb1-v10-16": {
+      "id": "pb1-v10-16",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 522,
+          "predicted_per_second": 35.066455307701744,
+          "predicted_ms": 14857.504,
+          "elapsed_sec": 15.619,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 15.878
+    },
+    "pb1-v10-17": {
+      "id": "pb1-v10-17",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 565,
+          "predicted_per_second": 35.032785780415864,
+          "predicted_ms": 16099.205,
+          "elapsed_sec": 16.834,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1318,
+          "completion_tokens": 565,
+          "predicted_per_second": 34.80472574122958,
+          "predicted_ms": 16204.696,
+          "elapsed_sec": 17.437,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.278
+    },
+    "pb1-v10-18": {
+      "id": "pb1-v10-18",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 545,
+          "predicted_per_second": 35.17622480349326,
+          "predicted_ms": 15464.991,
+          "elapsed_sec": 16.302,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.538
+    },
+    "pb1-v10-19": {
+      "id": "pb1-v10-19",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 528,
+          "predicted_per_second": 34.58809127423185,
+          "predicted_ms": 15236.458,
+          "elapsed_sec": 15.987,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.207
+    },
+    "pb1-v10-20": {
+      "id": "pb1-v10-20",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 575,
+          "predicted_per_second": 34.99994237814365,
+          "predicted_ms": 16400.027,
+          "elapsed_sec": 17.12,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1429,
+          "completion_tokens": 563,
+          "predicted_per_second": 34.75850630947292,
+          "predicted_ms": 16168.704,
+          "elapsed_sec": 17.49,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 34.846
+    },
+    "pb1-v10-21": {
+      "id": "pb1-v10-21",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 538,
+          "predicted_per_second": 34.96914022214976,
+          "predicted_ms": 15356.397,
+          "elapsed_sec": 16.237,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.503
+    },
+    "pb1-v10-22": {
+      "id": "pb1-v10-22",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 522,
+          "predicted_per_second": 34.8378422149325,
+          "predicted_ms": 14955.002,
+          "elapsed_sec": 15.694,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 15.943
+    },
+    "pb1-v10-23": {
+      "id": "pb1-v10-23",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 575,
+          "predicted_per_second": 34.735546003751075,
+          "predicted_ms": 16524.859,
+          "elapsed_sec": 17.261,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1429,
+          "completion_tokens": 563,
+          "predicted_per_second": 34.8008733656903,
+          "predicted_ms": 16149.02,
+          "elapsed_sec": 17.469,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 34.975
+    },
+    "pb1-v10-24": {
+      "id": "pb1-v10-24",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 636,
+          "completion_tokens": 538,
+          "predicted_per_second": 35.011352936474545,
+          "predicted_ms": 15337.882,
+          "elapsed_sec": 16.382,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.667
+    },
+    "pb1-v10-25": {
+      "id": "pb1-v10-25",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 533,
+          "predicted_per_second": 35.0538306918427,
+          "predicted_ms": 15176.658,
+          "elapsed_sec": 15.947,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.227
+    },
+    "pb1-v10-26": {
+      "id": "pb1-v10-26",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 575,
+          "predicted_per_second": 34.917144171793325,
+          "predicted_ms": 16438.916,
+          "elapsed_sec": 17.186,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1429,
+          "completion_tokens": 563,
+          "predicted_per_second": 34.515007641205074,
+          "predicted_ms": 16282.772,
+          "elapsed_sec": 17.61,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": true,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "prism check failed",
+      "attempt1_error_codes": [
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "attempt2_error": null,
+      "attempt2_error_codes": [],
+      "repair_pass": true,
+      "elapsed_sec": 35.127
+    },
+    "pb1-v10-27": {
+      "id": "pb1-v10-27",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 555,
+          "predicted_per_second": 35.139198479956924,
+          "predicted_ms": 15765.869,
+          "elapsed_sec": 16.673,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 17.015
+    },
+    "pb1-v10-28": {
+      "id": "pb1-v10-28",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant0",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 652,
+          "completion_tokens": 522,
+          "predicted_per_second": 35.10761562349543,
+          "predicted_ms": 14840.085,
+          "elapsed_sec": 15.59,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 15.847
+    },
+    "pb1-v10-29": {
+      "id": "pb1-v10-29",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant1",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 629,
+          "completion_tokens": 545,
+          "predicted_per_second": 35.134120630419794,
+          "predicted_ms": 15483.524,
+          "elapsed_sec": 16.283,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        },
+        {
+          "attempt": 2,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1804,
+          "completion_tokens": 541,
+          "predicted_per_second": 33.84675093755501,
+          "predicted_ms": 15954.264,
+          "elapsed_sec": 17.603,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": true,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "attempt2_error": "prism check failed",
+      "attempt2_error_codes": [
+        "E_TYPE",
+        "E_TYPE"
+      ],
+      "repair_pass": false,
+      "elapsed_sec": 34.145
+    },
+    "pb1-v10-30": {
+      "id": "pb1-v10-30",
+      "profile": "v10",
+      "category": "v10_files_taint",
+      "theme": "variant2",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 635,
+          "completion_tokens": 545,
+          "predicted_per_second": 35.195797000735816,
+          "predicted_ms": 15456.391,
+          "elapsed_sec": 16.373,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 16.616
+    },
+    "pb1-rep-01": {
+      "id": "pb1-rep-01",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "remove_pre",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 555,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.35172617574631,
+          "predicted_ms": 4893.679,
+          "elapsed_sec": 5.554,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.798
+    },
+    "pb1-rep-02": {
+      "id": "pb1-rep-02",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "remove_post",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 559,
+          "completion_tokens": 173,
+          "predicted_per_second": 35.18241468366714,
+          "predicted_ms": 4888.806,
+          "elapsed_sec": 5.471,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.703
+    },
+    "pb1-rep-03": {
+      "id": "pb1-rep-03",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "remove_cap",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 552,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.18706808128172,
+          "predicted_ms": 4916.579,
+          "elapsed_sec": 5.48,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.715
+    },
+    "pb1-rep-04": {
+      "id": "pb1-rep-04",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "wrong_return_type",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 820,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.32404399456541,
+          "predicted_ms": 4897.514,
+          "elapsed_sec": 5.691,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.931
+    },
+    "pb1-rep-05": {
+      "id": "pb1-rep-05",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "change_param_type",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 800,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.33807816823744,
+          "predicted_ms": 4895.569,
+          "elapsed_sec": 5.684,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.913
+    },
+    "pb1-rep-06": {
+      "id": "pb1-rep-06",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "unknown_call",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 558,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.10750710115285,
+          "predicted_ms": 4927.721,
+          "elapsed_sec": 5.539,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.774
+    },
+    "pb1-rep-07": {
+      "id": "pb1-rep-07",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "wrong_arity",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 620,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.303975390884396,
+          "predicted_ms": 4900.298,
+          "elapsed_sec": 5.511,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.739
+    },
+    "pb1-rep-08": {
+      "id": "pb1-rep-08",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "duplicate_binding",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 560,
+          "completion_tokens": 183,
+          "predicted_per_second": 35.38973627646306,
+          "predicted_ms": 5142.734,
+          "elapsed_sec": 5.714,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.945
+    },
+    "pb1-rep-09": {
+      "id": "pb1-rep-09",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "bad_example",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 603,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.044419307895005,
+          "predicted_ms": 4936.592,
+          "elapsed_sec": 5.556,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.796
+    },
+    "pb1-rep-10": {
+      "id": "pb1-rep-10",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "out_of_range_literal",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 585,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.16082214538329,
+          "predicted_ms": 4920.249,
+          "elapsed_sec": 5.545,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.79
+    },
+    "pb1-rep-11": {
+      "id": "pb1-rep-11",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "stack_budget",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 677,
+          "completion_tokens": 213,
+          "predicted_per_second": 35.184987561609,
+          "predicted_ms": 6025.297,
+          "elapsed_sec": 6.68,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 6.931
+    },
+    "pb1-rep-12": {
+      "id": "pb1-rep-12",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "bare_bytes",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 708,
+          "completion_tokens": 213,
+          "predicted_per_second": 35.29293468742779,
+          "predicted_ms": 6006.868,
+          "elapsed_sec": 6.742,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 6.986
+    },
+    "pb1-rep-13": {
+      "id": "pb1-rep-13",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "str_type",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 768,
+          "completion_tokens": 213,
+          "predicted_per_second": 35.209214982318166,
+          "predicted_ms": 6021.151,
+          "elapsed_sec": 6.795,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 7.023
+    },
+    "pb1-rep-14": {
+      "id": "pb1-rep-14",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "fs_cap_swgb",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 563,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.07839209572305,
+          "predicted_ms": 4931.811,
+          "elapsed_sec": 5.573,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.809
+    },
+    "pb1-rep-15": {
+      "id": "pb1-rep-15",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "nested_array",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1458,
+          "completion_tokens": 408,
+          "predicted_per_second": 34.97279254225392,
+          "predicted_ms": 11637.618,
+          "elapsed_sec": 12.888,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 13.143
+    },
+    "pb1-rep-16": {
+      "id": "pb1-rep-16",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "array_len_zero",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 1168,
+          "completion_tokens": 408,
+          "predicted_per_second": 35.159250238923086,
+          "predicted_ms": 11575.901,
+          "elapsed_sec": 12.81,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 13.062
+    },
+    "pb1-rep-17": {
+      "id": "pb1-rep-17",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "bytes_cap",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 739,
+          "completion_tokens": 213,
+          "predicted_per_second": 35.05601686921989,
+          "predicted_ms": 6047.464,
+          "elapsed_sec": 6.899,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 7.133
+    },
+    "pb1-rep-18": {
+      "id": "pb1-rep-18",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "loop_bound",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 616,
+          "completion_tokens": 210,
+          "predicted_per_second": 35.252592414924024,
+          "predicted_ms": 5928.642,
+          "elapsed_sec": 6.587,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "elapsed_sec": 6.817
+    },
+    "pb1-rep-19": {
+      "id": "pb1-rep-19",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "loop_ret",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 596,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.634138328429344,
+          "predicted_ms": 4854.895,
+          "elapsed_sec": 5.474,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.716
+    },
+    "pb1-rep-20": {
+      "id": "pb1-rep-20",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "recursion",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 567,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.30995610135631,
+          "predicted_ms": 4899.468,
+          "elapsed_sec": 5.52,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.753
+    },
+    "pb1-rep-21": {
+      "id": "pb1-rep-21",
+      "profile": "v10",
+      "category": "repair_1step",
+      "theme": "taint_path",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 732,
+          "completion_tokens": 340,
+          "predicted_per_second": 35.5991510390069,
+          "predicted_ms": 9522.699,
+          "elapsed_sec": 10.207,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.427
+    },
+    "pb1-rep-22": {
+      "id": "pb1-rep-22",
+      "profile": "v10",
+      "category": "repair_1step",
+      "theme": "taint_cond",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 742,
+          "completion_tokens": 340,
+          "predicted_per_second": 34.99346169361748,
+          "predicted_ms": 9687.524,
+          "elapsed_sec": 10.444,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.689
+    },
+    "pb1-rep-23": {
+      "id": "pb1-rep-23",
+      "profile": "v10",
+      "category": "repair_1step",
+      "theme": "cap_denied_read",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 725,
+          "completion_tokens": 340,
+          "predicted_per_second": 35.54297397184871,
+          "predicted_ms": 9537.75,
+          "elapsed_sec": 10.279,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.52
+    },
+    "pb1-rep-24": {
+      "id": "pb1-rep-24",
+      "profile": "v10",
+      "category": "repair_1step",
+      "theme": "cap_denied_write",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 729,
+          "completion_tokens": 340,
+          "predicted_per_second": 35.587143782138654,
+          "predicted_ms": 9525.912,
+          "elapsed_sec": 10.346,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.567
+    },
+    "pb1-rep-25": {
+      "id": "pb1-rep-25",
+      "profile": "v10",
+      "category": "repair_1step",
+      "theme": "import_unknown",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 744,
+          "completion_tokens": 340,
+          "predicted_per_second": 35.53346634100262,
+          "predicted_ms": 9540.302,
+          "elapsed_sec": 10.453,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 10.688
+    },
+    "pb1-rep-26": {
+      "id": "pb1-rep-26",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "array_elem_str",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 849,
+          "completion_tokens": 213,
+          "predicted_per_second": 35.19201393603752,
+          "predicted_ms": 6024.094,
+          "elapsed_sec": 6.961,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 7.214
+    },
+    "pb1-rep-27": {
+      "id": "pb1-rep-27",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "bytes_literal_too_long",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 613,
+          "completion_tokens": 212,
+          "predicted_per_second": 34.86289464466284,
+          "predicted_ms": 6052.28,
+          "elapsed_sec": 6.737,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 7.03
+    },
+    "pb1-rep-28": {
+      "id": "pb1-rep-28",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "mixed_types",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 610,
+          "completion_tokens": 171,
+          "predicted_per_second": 35.00072677979725,
+          "predicted_ms": 4857.042,
+          "elapsed_sec": 5.473,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": false,
+      "final_pass": false,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": "generated tests failed",
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.761
+    },
+    "pb1-rep-29": {
+      "id": "pb1-rep-29",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "missing_return_type",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 640,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.05614352836235,
+          "predicted_ms": 4934.941,
+          "elapsed_sec": 5.589,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.875
+    },
+    "pb1-rep-30": {
+      "id": "pb1-rep-30",
+      "profile": "sw-gb",
+      "category": "repair_1step",
+      "theme": "duplicate_fn",
+      "calls": [
+        {
+          "attempt": 1,
+          "ok": true,
+          "finish_reason": "stop",
+          "prompt_tokens": 631,
+          "completion_tokens": 174,
+          "predicted_per_second": 35.138112075953565,
+          "predicted_ms": 4923.429,
+          "elapsed_sec": 5.631,
+          "error": null,
+          "detail": null,
+          "reasoning_present": false
+        }
+      ],
+      "syntax_valid": true,
+      "clean_pass": true,
+      "final_pass": true,
+      "repair_attempted": false,
+      "errors": [],
+      "attempt1_error": null,
+      "attempt1_error_codes": [],
+      "elapsed_sec": 5.893
+    }
+  },
+  "summary": {
+    "total": 120,
+    "syntax_valid_pct": 96.67,
+    "clean_pass_at_1_pct": 52.5,
+    "pass_at_1_plus_repair_pct": 58.33,
+    "repair_gain_pct": 5.83,
+    "tok_s_mean": 34.837,
+    "tok_s_median": 34.909,
+    "tok_s_mean_first_attempt": 34.96,
+    "generation_calls": 175,
+    "per_category": {
+      "repair_1step": {
+        "count": 30,
+        "syntax_valid": 30,
+        "syntax_valid_pct": 100.0,
+        "clean_pass": 28,
+        "clean_pass_at_1_pct": 93.33,
+        "pass_after_repair": 28,
+        "pass_at_1_plus_repair_pct": 93.33,
+        "repair_gain_pct": 0.0,
+        "tok_s_mean": 35.235,
+        "tok_s_median": 35.19,
+        "calls": 30
+      },
+      "sw_gb_base": {
+        "count": 30,
+        "syntax_valid": 30,
+        "syntax_valid_pct": 100.0,
+        "clean_pass": 15,
+        "clean_pass_at_1_pct": 50.0,
+        "pass_after_repair": 17,
+        "pass_at_1_plus_repair_pct": 56.67,
+        "repair_gain_pct": 6.67,
+        "tok_s_mean": 34.861,
+        "tok_s_median": 34.958,
+        "calls": 45
+      },
+      "sw_gb_compositional": {
+        "count": 30,
+        "syntax_valid": 26,
+        "syntax_valid_pct": 86.67,
+        "clean_pass": 0,
+        "clean_pass_at_1_pct": 0.0,
+        "pass_after_repair": 1,
+        "pass_at_1_plus_repair_pct": 3.33,
+        "repair_gain_pct": 3.33,
+        "tok_s_mean": 34.555,
+        "tok_s_median": 34.634,
+        "calls": 60
+      },
+      "v10_files_taint": {
+        "count": 30,
+        "syntax_valid": 30,
+        "syntax_valid_pct": 100.0,
+        "clean_pass": 20,
+        "clean_pass_at_1_pct": 66.67,
+        "pass_after_repair": 24,
+        "pass_at_1_plus_repair_pct": 80.0,
+        "repair_gain_pct": 13.33,
+        "tok_s_mean": 34.933,
+        "tok_s_median": 34.996,
+        "calls": 40
+      }
+    },
+    "grokking": {
+      "base_clean_pass_pct": 50.0,
+      "compositional_clean_pass_pct": 0.0,
+      "compositional_minus_base_clean_pp": -50.0,
+      "base_pass_plus_repair_pct": 56.67,
+      "compositional_pass_plus_repair_pct": 3.33,
+      "compositional_minus_base_plus_repair_pp": -53.34,
+      "note": "Grokking is assessed by comparing compositional sw-gb pass rates with base sw-gb pass rates; a small negative gap indicates generalization to unseen compositions."
+    }
+  },
+  "definitions": {
+    "syntax_valid": "prism check result has no syntax-level error codes (E_LEX/E_PAREN/E_SYNTAX/E_DEPTH/E_IDENT/E_UNKNOWN_FORM)",
+    "clean_pass_at_1": "first model output passes prism check, prism build, rustc --test -D warnings, and hidden tests",
+    "pass_at_1_plus_repair": "clean pass on first output OR after one compact-diagnostic repair attempt; repair-category tasks already include one diagnostic-guided repair and count as their single attempt"
+  }
+}

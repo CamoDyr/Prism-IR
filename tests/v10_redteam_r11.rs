@@ -594,11 +594,18 @@ fn r11_stack_budget_regressions() {
 #[test]
 fn r11_gbnf_and_compact_syntax_regressions() {
     let v09 = prism::gbnf::grammar();
-    assert!(v09.contains("comment ::= \";\" [^\\r\\n]*"));
-    assert!(v09.contains("ws ::= ([ \\t\\r\\n] | comment)*"));
+    assert!(!v09.contains("comment ::="));
+    assert!(v09.contains("ws ::= [ \\t\\r\\n]*"));
+    assert!(v09.contains("ws1 ::= [ \\t\\r\\n]+"));
     assert!(v09.contains("clause ::= cap-clause | pre-clause | post-clause | example-clause"));
     let v10 = prism::v10::gbnf::GRAMMAR_V10;
     let sw = prism::v10::gbnf::GRAMMAR_SW_GB;
+    for g in [v09, v10, sw] {
+        assert!(!g.contains("comment ::="));
+        assert!(!g.contains("comment"));
+        assert!(g.contains("ws ::= [ \\t\\r\\n]*"));
+        assert!(g.contains("ws1 ::= [ \\t\\r\\n]+"));
+    }
     assert!(v10.contains("clause ::="));
     assert!(v10.contains("type ws clause"));
     assert!(sw.contains("type ws cap-clause"));

@@ -1,4 +1,4 @@
-# Prism-IR v0.9.0
+# Prism-IR v1.0.0
 
 Prism-IR (`prism`) is a deterministic S-expression intermediate representation and static
 verifier. Modules are written as compact S-expressions and compiled to **safe Rust**
@@ -14,7 +14,89 @@ small audited Windows file-identity FFI shim in `src/fs_identity.rs` (no third-p
 **Evaluate a model:** [PrismBench v0.9 Leaderboard](eval_kit/LEADERBOARD.md) ·
 [PrismBench Benchmark Protocol](eval_kit/BENCHMARK_PROTOCOL.md) - standardized external
 benchmark entry point for AI Safety labs and researchers (stdlib-only runner, GBNF vs
-prompt-only modes, SHA-256 verification, mock pipeline self-test).
+prompt-only modes, SHA-256 verification, mock pipeline self-test) · **PrismBench v1.0**:
+[results JSON](benchmarks/prismbench_v1/PrismBench_v1_results.json) ·
+[full report](benchmarks/prismbench_v1/REPORT_full.md) ·
+[training report](docs/TRAINING_REPORT.md).
+
+## What's new in v1.0.0 (S&W:GB profile)
+
+**Profile-based toolchain.** `--profile v09|v10|sw-gb` selects the language contract on
+`check`, `build`, `explain`, `audit` and `emit-gbnf`:
+
+- **`v09`** (default) is frozen and byte-for-byte compatible with v0.9.0: same grammar,
+  ABI, diagnostics and rules `R01..R22`.
+- **`v10`** adds the v1.0 data model and checks: `u8`/`u16`/`u32`/`u64`/`i32`/`i64`/`f64`/`bool`,
+  one-dimensional inline arrays `(arr T N)`, `(bytes N)` with `b"..."` literals,
+  expected-type constructors `(array ...)` / `(array-cap N ...)`, total bounds-safe operations
+  (`len`, `get-or`, `set-or`, `map`, `filter`, `fold`, `bytes-len`, `byte-at-or`), explicit
+  checked conversions (`to-u8`..`to-i64`, `to-f64`), coarse whole-container taint,
+  deterministic fuel accounting and safety rules `R23..R28`.
+- **`sw-gb` — Static & Witnessed: Guaranteed Bounds** — is the high-assurance subset: target
+  `rust-nostd` only (`#![no_std]`, `#![forbid(unsafe_code)]`), no heap/allocator, no
+  `panic!`/`unwrap`/`expect`/`unsafe`, capabilities limited to `(cap none)`, mandatory explicit
+  `pre`/`post` contracts, and a `Result<T, PrismError>` return ABI. A static 65,536-byte
+  call-chain stack budget (`E_STACK_BUDGET`) plus profile diagnostics
+  (`E_SW_GB_CONTRACT`, `E_SW_GB_CAP`, `E_SW_GB_TYPE`, `E_ARRAY_NESTED`, `E_ARRAY_LEN`,
+  `E_ARRAY_ELEM`, `E_BYTES_CAP`, `E_PROFILE_TARGET`) enforce the subset.
+
+Full contract: [`docs/SPEC_v1.0.md`](docs/SPEC_v1.0.md).
+
+**`prism-mcp` v1.0.0 and step-by-step composition.** `prism-mcp.exe` exposes `prism_run`,
+`prism_inspect_map`, `prism_exec_tool`, `prism_shell_step` and `prism_undo`. A persistent
+`prism_shell_step` session combined with `prism_run` lets an agent validate functions one at a
+time (`profile="sw-gb"`, `target="rust-nostd"`) and assemble validated functions into
+multi-function modules instead of resending the whole program on every attempt. See
+[`docs/OPENCODE_MCP.md`](docs/OPENCODE_MCP.md).
+
+### PrismBench v1.0 results
+
+120 unseen tasks (4 x 30), greedy decoding (`temperature=0`, `top_k=1`, `seed=42`,
+`enable_thinking=false`), RTX 3090 24 GB, `llama-server` with grammar-constrained generation:
+
+| Model | Syntax / GBNF Valid | Clean Pass@1 | Pass@1 + 1-Step Repair | tok/s mean / median |
+|---|---:|---:|---:|---:|
+| Spectrum UV-A S&W:GB 3B (~4.17B params, 4B-class) **Q4_K_M** (`student-Q4_K_M.gguf`) | 61.67% | 19.17% | 20.00% | 131.20 / 132.06 |
+| Spectrum UV-A S&W:GB 3B (~4.17B params, 4B-class) **Q8_0** (`student-Q8_0.gguf`) | 88.33% | 26.67% | 26.67% | 95.04 / 95.50 |
+| Spectrum UV S&W:GB (WoU) **32B Q4_K_M** (`teacher-Q4_K_M.gguf`) | 96.67% | 52.50% | 58.33% | 34.84 / 34.91 |
+
+Per category (Clean Pass@1 / Pass@1 + 1-Step Repair; n=30 each):
+
+| Category | 3B Q4_K_M | 3B Q8_0 | 32B Q4_K_M |
+|---|---:|---:|---:|
+| `sw_gb_base` | 6.67% / 10.00% | 33.33% / 33.33% | 50.00% / 56.67% |
+| `sw_gb_compositional` (grokking) | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 3.33% |
+| `v10_files_taint` | 0.00% / 0.00% | 0.00% / 0.00% | 66.67% / 80.00% |
+| `repair_1step` | 70.00% / 70.00% | 73.33% / 73.33% | 93.33% / 93.33% |
+
+**Methodology.** **Strict comment-free GBNF** (`ws`/`ws1` without comment rules; the emitted
+GBNF comment rule is not end-of-line anchored and can accept unbalanced parentheses), **hidden
+examples** injected before validation, and full pipeline verification:
+`prism check --profile ... --diag-mode compact` -> `prism build` ->
+`rustc --edition 2021 --test -D warnings` (`rust-nostd` for `sw-gb`), tests run with
+`--test-threads=1`. Generation tasks get **one repair attempt** with the compact diagnostic;
+`repair_1step` tasks present a broken module with its real compact `prism check` diagnostic and
+measure whether a single response fixes it. Task set: 85 `sw-gb` + 35 `v10`, max token-set
+Jaccard 0.2667 against training/eval corpora.
+
+- **One-step repair is effective; compositional generalization was not observed.** On
+  `repair_1step`, models fix 70.00% (Q4), 73.33% (Q8) and 93.33% (32B) of broken modules from
+  one compact diagnostic. On generation tasks, repair adds +5.83 pp overall for 32B
+  (52.50% -> 58.33%), +0.83 pp for Q4 (19.17% -> 20.00%) and 0 pp for Q8 (26.67%).
+- **Grokking: negative result.** All three models score 0.00% clean pass on
+  `sw_gb_compositional` (import + `map -> filter -> fold` + bounded stack); 32B repair reaches
+  only 3.33% (1/30). No transfer to unseen compositions is observed.
+- **Quantization matters for the student.** Q8_0 vs Q4_K_M: syntax 88.33% vs 61.67%, clean
+  26.67% vs 19.17%; Q4_K_M is faster (131.20 vs 95.04 tok/s mean).
+
+Artifacts: [PrismBench_v1_results.json](benchmarks/prismbench_v1/PrismBench_v1_results.json) ·
+[per-model results](benchmarks/prismbench_v1/results) ·
+[tasks.jsonl](benchmarks/prismbench_v1/tasks.jsonl) /
+[tasks_manifest.json](benchmarks/prismbench_v1/tasks_manifest.json) ·
+[prismbench_v1_generate.py](scripts/prismbench_v1_generate.py) ·
+[prismbench_v1_runner.py](scripts/prismbench_v1_runner.py) ·
+[REPORT_full.md](benchmarks/prismbench_v1/REPORT_full.md) ·
+[TRAINING_REPORT.md](docs/TRAINING_REPORT.md).
 
 ## Live Demo (31s)
 
@@ -209,7 +291,7 @@ grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
 | `prism [--sandbox <dir>] catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
 | `prism [--sandbox <dir>] emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
 | `prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--no-reset-taint] [--emit-gbnf]` | Persistent JSON step REPL for a human terminal: reads one `(step (...))` per stdin line (`read-file`, `write-file`, `append-file`, `exec`, `run-ir`, `status`, `reset-taint`, `undo-session`); each line prints deterministic JSON (`status`, `code`, `tainted`, `fuel_left`, `output`); host `reset-taint` allowed by default; `--emit-gbnf` prints the shell grammar, `--emit-gbnf --no-reset-taint` prints the untrusted model grammar without reset-taint |
-| `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>] [--allow-model-reset-taint]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool`, `prism_shell_step` (external `prism_exec_tool`/shell `exec` disabled unless `--tools-config`; OS sandbox required by default; model-initiated shell `reset-taint` denied with `E_TAINT_RESET_DENIED` unless `--allow-model-reset-taint`) |
+| `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>] [--allow-model-reset-taint]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool`, `prism_shell_step`, `prism_undo` (external `prism_exec_tool`/shell `exec` disabled unless `--tools-config`; OS sandbox required by default; model-initiated shell `reset-taint` denied with `E_TAINT_RESET_DENIED` unless `--allow-model-reset-taint`) |
 
 Example shell session for the human CLI (strict session taint is on by default; `read-file`/`exec`/`run-ir`
 taint the session until the host-side `(step (reset-taint))`; over MCP the model cannot reset taint
@@ -277,6 +359,7 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 - `audit/JUDGE_REPORT_V09.md` — full 8-round audit report and honest limitations
   (`audit/JUDGE_REPORT_V08.md` is kept as the historical v0.8 original)
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
+- `benchmarks/prismbench_v1/` — PrismBench v1.0 unseen task set, results and full report
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
 - `scripts/verify.ps1` — closed-loop verification harness (22 checks)
 

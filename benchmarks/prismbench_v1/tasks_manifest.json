@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "tasks": 120,
+  "categories": {
+    "repair_1step": 30,
+    "sw_gb_base": 30,
+    "sw_gb_compositional": 30,
+    "v10_files_taint": 30
+  },
+  "profiles": {
+    "sw-gb": 85,
+    "v10": 35
+  },
+  "max_jaccard": 0.2667,
+  "sha256": "8ba936ea44e9cd559b5520bd5a680084eda7f24cba78794e400f954c7cc37d9b",
+  "bytes": 306931,
+  "reference_verified": true
+}

@@ -1,4 +1,4 @@
-# Prism MCP for OpenCode (`prism-mcp`, v0.9.0)
+# Prism MCP for OpenCode (`prism-mcp`, v1.0.0)
 
 `prism-mcp.exe` — a standalone MCP server on pure Rust `std` (JSON-RPC 2.0,
 newline-delimited, stdio). There are no external dependencies in Cargo.toml; the server invokes
@@ -32,6 +32,13 @@ explicit permission — external utilities from the declarative allowlist.
   `append-file`, `exec`, `run-ir`, `status`, `reset-taint`, `undo-session`; returns
   deterministic JSON (`status`, `code`, `tainted`, `fuel_left`, `output`) in
   `structuredContent` (`isError: true` when `status` is `error`).
+- `prism_undo()` — sandbox-scoped rollback of the latest `.prism_backup` snapshot
+  (`prism undo`), with preflight and rollback on failure.
+- **Step-by-step composition (v1.0.0):** combine the persistent `prism_shell_step` session
+  with `prism_run` to validate one function at a time (for example with `profile="sw-gb",
+  target="rust-nostd"`) and then assemble several validated functions into a multi-function
+  module, keeping the working session state across steps instead of resending an entire
+  multi-function program on every attempt.
 
 ## `prism_exec_tool` Security (Safe-by-Default, Poka-Yoke)
 

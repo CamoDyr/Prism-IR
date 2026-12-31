@@ -6,6 +6,9 @@ use std::path::{Component, Path};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::backup;
+use crate::diagnostics::Diagnostic;
+use crate::fs_identity;
+use crate::shell_state::resolve_sandbox_path;
 
 pub const MAX_FILE_BYTES: usize = 1_048_576;
 pub const MAX_SESSION_WRITE_BYTES: u64 = 5_242_880;
@@ -39,6 +42,55 @@ pub(crate) fn is_protected_path_abs(path: &Path) -> bool {
             Component::Normal(name) => protected_component(&name.to_string_lossy()),
             _ => false,
         })
+}
+
+/// Read a sandbox-relative `.prism` source file for `prism_run` (verified sandbox only).
+pub fn read_sandbox_source(root: &Path, rel: &str) -> Result<String, Diagnostic> {
+    let fail =
+        |code: &str, message: String, hint: &str| Diagnostic::new(code, rel, 1, 1, message, hint);
+    if !rel.to_ascii_lowercase().ends_with(".prism") {
+        return Err(fail(
+            "E_SANDBOX",
+            format!("prism_run file '{}' must be a .prism module", rel),
+            "Pass a sandbox-relative .prism path such as module.prism.",
+        ));
+    }
+    let path = resolve_sandbox_path(root, rel)?;
+    let meta = fs::symlink_metadata(&path).map_err(|_| {
+        fail(
+            "E_IO",
+            format!("Cannot read '{}'", rel),
+            "Write the module first with prism_shell_step write-file/append-file.",
+        )
+    })?;
+    if !meta.is_file() || fs_identity::is_reparse_point(&path) {
+        return Err(fail(
+            "E_IO",
+            format!("'{}' is not a regular file", rel),
+            "Use a regular .prism module file inside the sandbox.",
+        ));
+    }
+    if let Err(reason) = reject_hardlink(&path) {
+        return Err(fail(
+            "E_SANDBOX",
+            reason.to_string(),
+            "Use a regular .prism module file inside the sandbox.",
+        ));
+    }
+    if meta.len() > MAX_FILE_BYTES as u64 {
+        return Err(fail(
+            "E_READ_LIMIT",
+            format!("File '{}' exceeds the 1 MiB read limit", rel),
+            "Keep the module file at most 1 MiB.",
+        ));
+    }
+    fs::read_to_string(&path).map_err(|_| {
+        fail(
+            "E_IO",
+            format!("Cannot read '{}' as UTF-8", rel),
+            "Save the module as UTF-8 text.",
+        )
+    })
 }
 
 /// Atomic temp+rename write used by shell steps and session undo (no unsafe).

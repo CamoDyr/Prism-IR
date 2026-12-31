@@ -38,9 +38,8 @@ byte-literal ::= "b\"" (byte-escape | byte-char)* "\""
 byte-escape ::= "\\" ["\\ntr] | "\\x" [0-9a-fA-F] [0-9a-fA-F]
 byte-char ::= [\x00-\x09\x0b\x0c\x0e-\x21\x23-\x5b\x5d-\x7f]
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
-comment ::= ";" [^\r\n]*
-ws ::= ([ \t\r\n] | comment)*
-ws1 ::= ([ \t\r\n] | comment)+
+ws ::= [ \t\r\n]*
+ws1 ::= [ \t\r\n]+
 "#;
 
 pub const GRAMMAR_SW_GB: &str = r#"root ::= ws module ws
@@ -80,7 +79,6 @@ byte-literal ::= "b\"" (byte-escape | byte-char)* "\""
 byte-escape ::= "\\" ["\\ntr] | "\\x" [0-9a-fA-F] [0-9a-fA-F]
 byte-char ::= [\x00-\x09\x0b\x0c\x0e-\x21\x23-\x5b\x5d-\x7f]
 identifier ::= [A-Za-z_] [A-Za-z0-9_]*
-comment ::= ";" [^\r\n]*
-ws ::= ([ \t\r\n] | comment)*
-ws1 ::= ([ \t\r\n] | comment)+
+ws ::= [ \t\r\n]*
+ws1 ::= [ \t\r\n]+
 "#;
