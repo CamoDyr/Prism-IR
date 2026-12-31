@@ -761,7 +761,7 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         else:
             imatrix_text = out / "student-imatrix.txt"
             imatrix_text.write_text("Prism-IR S&W:GB\n", encoding="utf-8")
-        run_checked([imatrix_tool, "-m", str(f16), "-f", str(imatrix_text), "-o", str(imatrix)], timeout=3600)
+        run_checked([imatrix_tool, "-ngl", "99", "-m", str(f16), "-f", str(imatrix_text), "-o", str(imatrix)], timeout=3600)
         manifest["imatrix"] = {"path": str(imatrix), "bytes": imatrix.stat().st_size if imatrix.exists() else 0, "sha256": sha256_file(imatrix) if imatrix.exists() else ""}
         remaining_guard = len(QUANT_TYPES) * 8 * GIB
         for quant in QUANT_TYPES:
@@ -1067,7 +1067,7 @@ def run_teacher_export(
         else:
             imatrix_text = out / "teacher-imatrix.txt"
             imatrix_text.write_text("Prism-IR S&W:GB\n", encoding="utf-8")
-        run_checked([imatrix_tool, "-m", str(f16), "-f", str(imatrix_text), "-o", str(imatrix)], timeout=7200)
+        run_checked([imatrix_tool, "-ngl", "99", "-m", str(f16), "-f", str(imatrix_text), "-o", str(imatrix)], timeout=7200)
         manifest["imatrix"] = {"path": str(imatrix), "bytes": imatrix.stat().st_size if imatrix.exists() else 0, "sha256": sha256_file(imatrix) if imatrix.exists() else ""}
         for quant in TEACHER_QUANT_TYPES:
             qpath = out / f"teacher-{quant}.gguf"
