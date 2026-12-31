@@ -216,6 +216,11 @@ def verify_with_prism_and_rustc(
         return {"ok": False, "record_id": record.get("id"), "error": f"stdlib dir not found: {stdlib}"}
     rustc = shutil.which("rustc")
     if not rustc:
+        for candidate in (Path.home() / ".cargo" / "bin" / "rustc", Path("/usr/local/bin/rustc")):
+            if candidate.is_file():
+                rustc = str(candidate)
+                break
+    if not rustc:
         return {"ok": False, "record_id": record.get("id"), "error": "rustc not found in PATH"}
     owned = work_dir is None
     base = Path(tempfile.mkdtemp(prefix="spectrum_verify_")) if owned else Path(work_dir)
