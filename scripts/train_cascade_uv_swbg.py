@@ -28,14 +28,34 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-VERSION = "1.0-r11"
+try:
+    from cascade_uv import corpus as uv_corpus
+    from cascade_uv import contract_check as uv_contract
+    from cascade_uv import export_plan as uv_export
+    from cascade_uv import rewards as uv_rewards
+    from cascade_uv import sft_format as uv_sft
+    from cascade_uv import thinking as uv_thinking
+    from cascade_uv import tool_schema as uv_tools
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from cascade_uv import corpus as uv_corpus
+    from cascade_uv import contract_check as uv_contract
+    from cascade_uv import export_plan as uv_export
+    from cascade_uv import rewards as uv_rewards
+    from cascade_uv import sft_format as uv_sft
+    from cascade_uv import thinking as uv_thinking
+    from cascade_uv import tool_schema as uv_tools
+
+VERSION = "1.0-r12"
 SYSTEM_PROMPT = (
     "You are Spectrum UV, a compiler-verified Prism-IR assistant for the v10 and S&W:GB profiles. "
-    "Follow the requested task exactly and target the profile named in the task. When emitting "
-    "Prism-IR code, begin with one to three compact `; plan:` comment lines, include explicit "
-    "(cap ...) clauses, non-trivial contracts and literal examples required by the profile "
-    "(sw-gb requires cap none with explicit pre/post and examples), and never include long "
-    "hidden reasoning."
+    "Follow the requested task exactly and target the profile named in the task. Think in a compact "
+    " think... block before complex S&W:GB composition or v10 taint work; answer simple requests "
+    "immediately with an empty think block. When emitting Prism-IR code, include explicit (cap ...) "
+    "clauses, non-trivial contracts and literal examples required by the profile (sw-gb requires cap "
+    "none with explicit pre/post and examples), and never include long hidden reasoning. For tool "
+    "work use OpenAI tool_calls: prism_shell_step takes {\"step\": \"(step (...))\"} and prism_run "
+    "takes {\"code\"|\"file\", \"profile\"}; never emit malformed JSON arguments."
 )
 STUDENT_MODEL = "Nanbeige/Nanbeige4.3-3B"
 TEACHER_MODELS = ("Qwen/Qwen2.5-Coder-32B-Instruct", "Qwen/Qwen3-32B")
@@ -99,65 +119,57 @@ def ensure_disk_space(path: str | Path, required_bytes: int, label: str) -> None
     log(f"disk guard OK [{label}]: need {required_bytes / GIB:.2f} GiB, free {usage.free / GIB:.2f} GiB")
 
 
+def ensure_corpus_loaded(args: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Resolve, SHA-check, validate and dedup the 5325 corpus once per invocation."""
+    cached_records = getattr(args, "_corpus_records", None)
+    if cached_records is not None:
+        return cached_records, getattr(args, "_corpus_stats", {})
+    repo = Path(__file__).resolve().parent.parent
+    expected = getattr(args, "corpus_sha256", uv_corpus.EXPECTED_CORPUS_SHA256)
+    path = uv_corpus.resolve_input_file(
+        uv_corpus.SFT_FILENAME,
+        explicit=getattr(args, "corpus", None),
+        repo_root_path=repo,
+        env_var="PRISM_CORPUS",
+        allow_download=not bool(getattr(args, "no_corpus_download", False)),
+    )
+    records, stats = uv_corpus.validate_corpus(
+        path,
+        expected_sha256=expected or "",
+        tasks_path=getattr(args, "tasks", None),
+        max_jaccard=float(getattr(args, "dedup_max_jaccard", 0.45)),
+        limit=None,
+        repo_root_path=repo,
+    )
+    args._corpus_records = records
+    args._corpus_stats = stats
+    args._corpus_path = str(path)
+    log(
+        f"corpus validated: records={stats['records']} sha256={stats['sha256'][:12]} "
+        f"think={stats['think_mode_normalized']} max_jaccard={stats['max_jaccard']} "
+        f"dedup_dropped={stats['records_dropped_dedup']} tool_records={stats['tool_records']}"
+    )
+    return records, stats
+
+
 def validate_sft_corpus(corpus_path: str | Path, limit: int | None = None) -> int:
-    """Validate the SFT JSONL shape before loading any model or tokenizer."""
-    path = Path(corpus_path)
-    if not path.is_file():
-        raise RuntimeError(f"SFT corpus not found: {path}")
-    seen: set[str] = set()
-    count = 0
-    with path.open("r", encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, 1):
-            if not line.strip():
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f"invalid JSON in {path} line {lineno}: {exc}") from exc
-            if not isinstance(rec, dict):
-                raise RuntimeError(f"{path} line {lineno}: record must be a JSON object")
-            for key in ("id", "task", "response"):
-                val = rec.get(key)
-                if not isinstance(val, str) or not val.strip():
-                    raise RuntimeError(f"{path} line {lineno}: missing non-empty string field '{key}'")
-            rid = str(rec["id"])
-            if rid in seen:
-                raise RuntimeError(f"{path} line {lineno}: duplicate record id '{rid}'")
-            seen.add(rid)
-            if rec.get("profile") not in ("v10", "sw-gb"):
-                raise RuntimeError(f"{path} line {lineno}: unsupported profile {rec.get('profile')!r}")
-            source = rec.get("source")
-            if source not in ("compiler-verified-distilled", "compiler-verified-synthetic"):
-                raise RuntimeError(f"{path} line {lineno}: unsupported corpus source {source!r}")
-            count += 1
-            if limit and count >= limit:
-                break
-    if count == 0:
-        raise RuntimeError(f"no SFT records loaded from {path}")
-    return count
+    """Backward-compatible schema/think validator for custom files (no fixed SHA requirement)."""
+    repo = Path(__file__).resolve().parent.parent
+    path = uv_corpus.resolve_input_file(uv_corpus.SFT_FILENAME, explicit=corpus_path, repo_root_path=repo, allow_download=False)
+    records, _stats = uv_corpus.validate_corpus(path, expected_sha256="", limit=limit, repo_root_path=repo)
+    return len(records)
 
 
 def validate_grpo_file(grpo_path: str | Path) -> int:
-    path = Path(grpo_path)
-    if not path.is_file():
-        raise RuntimeError(f"GRPO corpus not found: {path}")
-    count = 0
-    with path.open("r", encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, 1):
-            if not line.strip():
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f"invalid JSON in {path} line {lineno}: {exc}") from exc
-            if not isinstance(rec, dict) or not str(rec.get("task", "")).strip():
-                raise RuntimeError(f"{path} line {lineno}: GRPO record requires a non-empty task")
-            if rec.get("profile") not in ("v10", "sw-gb"):
-                raise RuntimeError(f"{path} line {lineno}: unsupported GRPO profile {rec.get('profile')!r}")
-            count += 1
-    if count == 0:
+    repo = Path(__file__).resolve().parent.parent
+    path = uv_corpus.resolve_input_file(
+        uv_corpus.GRPO_FILENAME, explicit=grpo_path, repo_root_path=repo,
+        env_var="PRISM_GRPO_FILE", allow_download=False,
+    )
+    rows = uv_corpus.normalize_grpo_records(uv_corpus.load_jsonl(path), "grpo600")
+    if not rows:
         raise RuntimeError(f"no GRPO prompts in {path}")
-    return count
+    return len(rows)
 
 
 def run_checked(cmd: Sequence[str], cwd: str | Path | None = None, timeout: int = 300) -> subprocess.CompletedProcess:
@@ -205,7 +217,11 @@ def verify_with_prism_and_rustc(
     if not isinstance(record, dict):
         raise TypeError("record must be a dict")
     profile = str(record.get("profile", ""))
-    response = str(record.get("response", ""))
+    try:
+        parsed = uv_thinking.parse_record_think(record)
+        response = uv_thinking.extract_prism_code(parsed["answer"])
+    except Exception:
+        response = uv_thinking.extract_prism_code(str(record.get("response", "")))
     if profile not in ("v10", "sw-gb") or not response.strip():
         return {"ok": False, "record_id": record.get("id"), "error": "record needs profile v10/sw-gb and non-empty response"}
     prism = Path(prism_bin).expanduser().resolve()
@@ -283,9 +299,11 @@ def resolve_lora_targets(model_id: str) -> list[str]:
     for known, modules in TARGET_MODULES.items():
         if normalized == known or normalized.lower() == known.lower():
             return list(modules)
-    if "nanbeige" in normalized.lower() or "qwen" in normalized.lower():
+    low = normalized.lower()
+    if "nanbeige" in low or "qwen" in low:
         return ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
-    raise ValueError(f"unsupported model for LoRA target_modules: {model_id}")
+    log(f"using default LoRA target modules for checkpoint/model {model_id}")
+    return ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
 
 def resolve_attention_implementation(preference: str = "auto") -> str:
@@ -328,50 +346,22 @@ def apply_chat_template_checked(tokenizer: Any, messages: list[dict[str, Any]], 
 
 
 def tokenize_completion_example(tokenizer: Any, task: str, response: str) -> dict[str, list[int]]:
-    """Tokenize one SFT example with loss masked strictly to assistant response tokens."""
-    system_msg = {"role": "system", "content": SYSTEM_PROMPT}
-    user_msg = {"role": "user", "content": task}
-    assistant_msg = {"role": "assistant", "content": response, "reasoning_content": ""}
-    prompt_text = apply_chat_template_checked(tokenizer, [system_msg, user_msg], add_generation_prompt=True)
-    full_text = apply_chat_template_checked(tokenizer, [system_msg, user_msg, assistant_msg], add_generation_prompt=False)
-    if prompt_text.count(THINK_OPEN) > prompt_text.count(THINK_CLOSE):
-        raise RuntimeError("rendered prompt still contains an unclosed think prefix")
-    prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
-    full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
-    if not prompt_ids or len(full_ids) <= len(prompt_ids):
-        raise RuntimeError("chat template produced an empty or non-growing completion")
-    prefix_ok = full_ids[:len(prompt_ids)] == prompt_ids
-    if not prefix_ok:
-        common = 0
-        for a, b in zip(prompt_ids, full_ids):
-            if a != b:
-                break
-            common += 1
-        if common < max(0, len(prompt_ids) - 8):
-            raise RuntimeError("prompt token prefix does not match full chat transcript; cannot isolate assistant tokens reliably")
-        prompt_len = common
+    """Tokenize one inline task/response with Hybrid-Thinking-aware labels."""
+    rec = {
+        "id": "inline", "profile": "sw-gb", "task": task, "response": response,
+        "source": "compiler-verified-distilled",
+    }
+    messages, _tools = uv_sft.record_messages(rec, SYSTEM_PROMPT)
+    return uv_sft.tokenize_messages_example(tokenizer, messages)
+
+
+def load_sft_examples(tokenizer: Any, records_or_path: Any, limit: int | None = None) -> list[dict[str, list[int]]]:
+    """Load Hybrid-Thinking SFT examples (accepts validated records list or a JSONL path)."""
+    if isinstance(records_or_path, (str, Path)):
+        records = uv_corpus.load_jsonl(records_or_path)
     else:
-        prompt_len = len(prompt_ids)
-    labels = [-100] * prompt_len + full_ids[prompt_len:]
-    if all(x == -100 for x in labels):
-        raise RuntimeError("completion-only masking left no trainable tokens")
-    return {"input_ids": full_ids, "attention_mask": [1] * len(full_ids), "labels": labels}
-
-
-def load_sft_examples(tokenizer: Any, corpus_path: str | Path, limit: int | None = None) -> list[dict[str, list[int]]]:
-    examples: list[dict[str, list[int]]] = []
-    with Path(corpus_path).open("r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            rec = json.loads(line)
-            examples.append(tokenize_completion_example(tokenizer, str(rec["task"]), str(rec["response"])))
-            if limit and len(examples) >= limit:
-                break
-    if not examples:
-        raise RuntimeError(f"no SFT records loaded from {corpus_path}")
-    return examples
+        records = list(records_or_path)
+    return uv_sft.load_sft_examples(tokenizer, records, SYSTEM_PROMPT, limit=limit)
 
 
 def make_completion_collator(tokenizer: Any):
@@ -490,18 +480,16 @@ def make_sft_config(args: Any, output_dir: Path, stage: str) -> Any:
 
 def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     started = time.time()
-    validate_sft_corpus(args.corpus, args.max_examples)
+    records, corpus_stats = ensure_corpus_loaded(args)
     need_grpo = not getattr(args, "skip_grpo", False)
-    if stage == "teacher" or need_grpo:
-        validate_grpo_file(args.grpo_file)
+    if need_grpo:
         _resolve_prism_paths(getattr(args, "prism_bin", None), getattr(args, "lib_dir", None))
     import torch  # type: ignore
     from trl import SFTTrainer  # type: ignore
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "corpus_validation.json", corpus_stats)
     model_id = args.model or (STUDENT_MODEL if stage == "student" else TEACHER_MODELS[0])
-    if stage == "teacher" and model_id not in TEACHER_MODELS:
-        raise ValueError(f"teacher stage only supports {TEACHER_MODELS}, got {model_id}")
-    if stage == "student" and model_id != STUDENT_MODEL:
-        raise ValueError(f"student stage expects {STUDENT_MODEL}, got {model_id}")
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is required for training")
     total_vram = torch.cuda.get_device_properties(0).total_memory
@@ -510,7 +498,6 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
         raise RuntimeError(f"{stage} stage needs at least {min_vram / GIB:.1f} GiB VRAM, found {total_vram / GIB:.1f} GiB")
     if not torch.cuda.is_bf16_supported():
         raise RuntimeError("GPU does not support native bfloat16; refusing non-BF16 student/teacher run")
-    out = Path(args.output_dir)
     base_budget = (16 * GIB) if stage == "student" else (80 * GIB)
     ensure_disk_space(out, base_budget, f"{stage} training setup")
     ensure_disk_space(resolve_hf_cache_dir(args.hf_cache_dir), base_budget, f"{stage} HF cache/model load")
@@ -521,11 +508,26 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     )
     if stage == "student":
         probe = apply_chat_template_checked(tokenizer, [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "hi"}], True)
-        if "你是南北阁" in probe:
+        if "?????" in probe:
             raise RuntimeError("Nanbeige default system prompt leaked despite explicit system message")
-    model = build_lora_model(base_model, model_id)
-    examples = load_sft_examples(tokenizer, args.corpus, limit=args.max_examples)
-    log(f"tokenized {len(examples)} SFT examples with completion-only labels")
+    init_adapter = getattr(args, "init_adapter", None)
+    if init_adapter:
+        from peft import PeftModel  # type: ignore
+        adapter_ref = str(init_adapter)
+        local_adapter = Path(adapter_ref).expanduser()
+        if local_adapter.exists() and not (local_adapter / "adapter_config.json").is_file():
+            raise RuntimeError(f"--init-adapter local path missing adapter_config.json: {local_adapter}")
+        model = PeftModel.from_pretrained(base_model, adapter_ref, is_trainable=True)
+        if hasattr(model, "print_trainable_parameters"):
+            model.print_trainable_parameters()
+        log(f"continuing {stage} from init adapter: {adapter_ref}")
+    else:
+        model = build_lora_model(base_model, model_id)
+    examples = load_sft_examples(tokenizer, records, limit=args.max_examples)
+    log(
+        f"tokenized {len(examples)} SFT examples (completion-only labels; "
+        f"think={corpus_stats.get('think_mode_normalized')}, tool_records={corpus_stats.get('tool_records')})"
+    )
     from datasets import Dataset  # type: ignore
     train_dataset = Dataset.from_list(examples)
     collator = make_completion_collator(tokenizer)
@@ -545,7 +547,14 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     ensure_disk_space(out, 4 * GIB, f"{stage} SFT checkpoints")
     trainer.train()
     sft_metrics = metrics_from_history(list(getattr(trainer.state, "log_history", [])))
-    sft_metrics.update({"stage": stage, "model_id": model_id, "elapsed_sec": round(time.time() - started, 3), "steps": int(getattr(trainer.state, "global_step", args.sft_steps) or 0), "examples": len(examples)})
+    sft_metrics.update({
+        "stage": stage, "model_id": model_id,
+        "elapsed_sec": round(time.time() - started, 3),
+        "steps": int(getattr(trainer.state, "global_step", args.sft_steps) or 0),
+        "examples": len(examples),
+        "init_adapter": str(init_adapter) if init_adapter else None,
+        "corpus_records": corpus_stats.get("records"),
+    })
     write_json(out / "sft_metrics.json", sft_metrics)
     log(f"SFT metrics: {json.dumps(sft_metrics['last'], ensure_ascii=False)}")
     adapter_dir = out / "adapter"
@@ -579,25 +588,24 @@ def _check_completion_profile(prism: Path, lib_dir: Path, text: str, profile: st
         return cp.returncode == 0
 
 
+def resolve_grpo_sampling(args: Any, stage: str) -> dict[str, Any]:
+    return uv_export.resolve_grpo_sampling(
+        stage,
+        temperature=getattr(args, "grpo_temperature", None),
+        top_p=getattr(args, "grpo_top_p", None),
+        top_k=getattr(args, "grpo_top_k", None),
+        max_completion_length=getattr(args, "grpo_max_completion_length", None),
+    )
+
+
 def prism_check_reward(completions: Iterable[Any], **kwargs: Any) -> list[float]:
-    """Live reward: run prism check on each completion using absolute tool paths."""
-    prism, lib_dir = _resolve_prism_paths(kwargs.get("prism_bin"), kwargs.get("lib_dir"))
-    profile = str(kwargs.get("profile", "sw-gb"))
-    if profile not in ("v10", "sw-gb", "auto"):
-        raise ValueError(f"unsupported reward profile: {profile}")
-    scores: list[float] = []
-    for completion in completions:
-        text = completion if isinstance(completion, str) else str(completion)
-        if profile == "auto":
-            ok = _check_completion_profile(prism, lib_dir, text, "sw-gb") or _check_completion_profile(prism, lib_dir, text, "v10")
-        else:
-            ok = _check_completion_profile(prism, lib_dir, text, profile)
-        scores.append(1.0 if ok else 0.0)
-    return scores
+    """Backward-compatible reward wrapper: Hybrid-Thinking split + tool/loop penalties + full compiler pipeline."""
+    return uv_rewards.prism_check_reward(completions, **kwargs)
 
 
 def make_grpo_config(args: Any, out: Path, stage: str = "student") -> Any:
     from trl import GRPOConfig  # type: ignore
+    sampling = resolve_grpo_sampling(args, stage)
     kwargs: dict[str, Any] = {
         "output_dir": str(out),
         "learning_rate": 5e-6,
@@ -613,45 +621,71 @@ def make_grpo_config(args: Any, out: Path, stage: str = "student") -> Any:
         "report_to": "none",
         "use_vllm": False,
         "beta": 0.04,
-        "temperature": 0.9,
-        "max_completion_length": 384 if stage == "teacher" else 512,
+        "max_completion_length": sampling["max_completion_length"],
+        "temperature": sampling["temperature"],
+        "top_p": sampling["top_p"],
+        "top_k": sampling["top_k"],
     }
-    return GRPOConfig(**filter_kwargs(GRPOConfig, kwargs))
+    fields = {f.name for f in dataclasses.fields(GRPOConfig)}
+    filtered = filter_kwargs(GRPOConfig, kwargs)
+    unsupported = {k: kwargs[k] for k in ("top_p", "top_k") if k not in fields}
+    if unsupported:
+        if "generation_kwargs" in fields:
+            gen = dict(filtered.get("generation_kwargs") or {})
+            gen.update(unsupported)
+            filtered["generation_kwargs"] = gen
+        else:
+            raise RuntimeError(f"GRPOConfig does not accept sampling parameters: {sorted(unsupported)}")
+    if "temperature" not in fields and "generation_kwargs" in fields:
+        gen = dict(filtered.get("generation_kwargs") or {})
+        gen.setdefault("temperature", sampling["temperature"])
+        filtered["generation_kwargs"] = gen
+    return GRPOConfig(**filtered)
 
 
 def run_grpo_stage(args: Any, stage: str, adapter_dir: Path, model: Any, tokenizer: Any) -> dict[str, Any]:
     started = time.time()
-    validate_grpo_file(args.grpo_file)
+    records, _corpus_stats = ensure_corpus_loaded(args)
     _resolve_prism_paths(getattr(args, "prism_bin", None), getattr(args, "lib_dir", None))
     from datasets import Dataset  # type: ignore
     from trl import GRPOTrainer  # type: ignore
     ensure_disk_space(args.output_dir, 8 * GIB if stage == "teacher" else 6 * GIB, f"{stage} GRPO")
-    prompts = []
-    with Path(args.grpo_file).open("r", encoding="utf-8") as fh:
-        for line in fh:
-            if not line.strip():
-                continue
-            rec = json.loads(line)
-            if rec.get("profile") in ("sw-gb", "v10"):
-                prompts.append({"prompt": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": str(rec["task"])},
-                ]})
-    if not prompts:
-        raise RuntimeError(f"no GRPO prompts in {args.grpo_file}")
+    repo = Path(__file__).resolve().parent.parent
+    source = getattr(args, "grpo_source", "combined")
+    pool = uv_corpus.build_grpo_pool(
+        records,
+        source=source,
+        grpo_file=getattr(args, "grpo_file", None),
+        repo_root_path=repo,
+    )
+    if not pool:
+        raise RuntimeError(f"no GRPO prompts for source={source}")
+    prompts = [
+        {
+            "prompt": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": rec["task"]},
+            ],
+            "profile": rec["profile"],
+        }
+        for rec in pool
+    ]
+    log(f"GRPO prompts: {len(prompts)} source={source} profiles={sorted(set(r['profile'] for r in pool))}")
     dataset = Dataset.from_list(prompts)
     out_dir = Path(args.output_dir) / "grpo_checkpoints"
     config = make_grpo_config(args, out_dir, stage)
+    sampling = resolve_grpo_sampling(args, stage)
+    reward_core = uv_rewards.make_reward_function(
+        getattr(args, "prism_bin", None) or (Path(__file__).resolve().parent.parent / "target" / "release" / ("prism.exe" if os.name == "nt" else "prism")),
+        getattr(args, "lib_dir", None) or (Path(__file__).resolve().parent.parent / "stdlib"),
+        rustc=uv_rewards.find_rustc(),
+        run_tests=True,
+    )
 
-    def reward_fn(completions: Iterable[Any], **reward_kwargs: Any) -> list[float]:
-        reward_kwargs.pop("profile", None)
-        return prism_check_reward(
-            completions,
-            prism_bin=getattr(args, "prism_bin", None),
-            lib_dir=getattr(args, "lib_dir", None),
-            profile="auto",
-            **reward_kwargs,
-        )
+    def reward_fn(completions: Iterable[Any], prompts: Any = None, profile: Any = None, **reward_kwargs: Any) -> list[float]:
+        if prompts is None:
+            prompts = reward_kwargs.pop("prompt", None)
+        return reward_core(completions, prompts=prompts, profile=profile, **reward_kwargs)
 
     kwargs = {
         "model": model,
@@ -667,7 +701,14 @@ def run_grpo_stage(args: Any, stage: str, adapter_dir: Path, model: Any, tokeniz
     trainer = GRPOTrainer(**{k: v for k, v in kwargs.items() if k in sig.parameters or k in ("reward_funcs", "train_dataset", "args", "model")})
     trainer.train()
     metrics = metrics_from_history(list(getattr(trainer.state, "log_history", [])))
-    metrics.update({"stage": stage, "prompts": len(prompts), "elapsed_sec": round(time.time() - started, 3), "steps": int(getattr(trainer.state, "global_step", args.grpo_steps) or 0)})
+    metrics.update({
+        "stage": stage,
+        "prompts": len(prompts),
+        "grpo_source": source,
+        "sampling": sampling,
+        "elapsed_sec": round(time.time() - started, 3),
+        "steps": int(getattr(trainer.state, "global_step", args.grpo_steps) or 0),
+    })
     write_json(Path(args.output_dir) / "grpo_metrics.json", metrics)
     log(f"GRPO metrics: {json.dumps(metrics['last'], ensure_ascii=False)}")
     return metrics
@@ -771,30 +812,52 @@ def remove_hf_cache_for_model(model_id: str, cache_dir: str | None) -> None:
         shutil.rmtree(target, ignore_errors=True)
 
 
-def prepare_imatrix_text(corpus_path: Path, out_path: Path, max_examples: int | None = 150) -> Path:
+def _parse_imatrix_profiles(args: Any) -> tuple[str, ...]:
+    raw = getattr(args, "imatrix_profiles", "sw-gb,v10") or "sw-gb,v10"
+    vals = tuple(x.strip() for x in str(raw).split(",") if x.strip())
+    for v in vals:
+        if v not in ("sw-gb", "v10"):
+            raise ValueError(f"unsupported imatrix profile: {v!r}")
+    return vals or ("sw-gb", "v10")
+
+
+def _resolve_imatrix_input(args: Any) -> Path | None:
+    arg = getattr(args, "imatrix_corpus", None)
+    if not arg:
+        return None
+    path = Path(arg)
+    if not path.is_file() and path.name == uv_corpus.SFT_FILENAME:
+        path = uv_corpus.resolve_input_file(
+            uv_corpus.SFT_FILENAME, explicit=arg,
+            repo_root_path=Path(__file__).resolve().parent.parent,
+            allow_download=False,
+        )
+    if not path.is_file():
+        raise RuntimeError(f"imatrix corpus not found: {path}")
+    return path
+
+
+def prepare_imatrix_text(
+    corpus_path: Path,
+    out_path: Path,
+    max_examples: int | None = 500,
+    profiles: tuple[str, ...] = ("sw-gb", "v10"),
+) -> Path:
     if corpus_path.suffix.lower() != ".jsonl":
         return corpus_path
+    records = uv_corpus.load_jsonl(corpus_path)
+    selected = uv_export.imatrix_candidates(records, profiles=tuple(profiles), max_examples=int(max_examples or 0))
     lines: list[str] = []
-    count = 0
-    with corpus_path.open("r", encoding="utf-8") as fh:
-        for line in fh:
-            if not line.strip():
-                continue
-            rec = json.loads(line)
-            if rec.get("profile") not in ("sw-gb", None):
-                continue
-            task = str(rec.get("task", "")).strip()
-            response = str(rec.get("response", "")).strip()
-            if task or response:
-                lines.append(task)
-                lines.append(response)
-                count += 1
-                if max_examples and count >= max_examples:
-                    break
+    for rec in selected:
+        task = str(rec.get("task", "")).strip()
+        response = str(rec.get("response", "")).strip()
+        if task or response:
+            lines.append(task)
+            lines.append(response)
     if not lines:
-        raise RuntimeError(f"imatrix corpus {corpus_path} has no S&W:GB text records")
+        raise RuntimeError(f"imatrix corpus {corpus_path} has no selected text records")
     out_path.write_text("\n\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    log(f"imatrix text prepared: {count} records -> {out_path}")
+    log(f"imatrix text prepared: {len(selected)} records profiles={list(profiles)} -> {out_path}")
     return out_path
 
 
@@ -818,10 +881,7 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
             raise RuntimeError("llama.cpp tools convert_hf_to_gguf.py and llama-quantize are required for --run-quantize")
         if not imatrix_tool:
             raise RuntimeError("llama-imatrix is required for imatrix-guided quantization")
-        imatrix_arg = getattr(args, "imatrix_corpus", None)
-        imatrix_corpus = Path(imatrix_arg) if imatrix_arg else None
-        if imatrix_corpus is not None and not imatrix_corpus.is_file():
-            raise RuntimeError(f"imatrix corpus not found: {imatrix_corpus}")
+        imatrix_corpus = _resolve_imatrix_input(args)
         merged = model.merge_and_unload()
         sanitize_tied_weights(merged)
         shutil.rmtree(merged_dir, ignore_errors=True)
@@ -847,7 +907,10 @@ def export_student_quants(args: Any, adapter_dir: Path, model: Any, tokenizer: A
         ensure_disk_space(out, 20 * GIB, "student imatrix and quants")
         imatrix = out / "student-imatrix.dat"
         if imatrix_corpus is not None:
-            imatrix_text = prepare_imatrix_text(imatrix_corpus, out / "student-imatrix.txt", getattr(args, "imatrix_max_examples", 150))
+            imatrix_text = prepare_imatrix_text(
+                imatrix_corpus, out / "student-imatrix.txt",
+                getattr(args, "imatrix_max_examples", 500), _parse_imatrix_profiles(args),
+            )
         else:
             imatrix_text = out / "student-imatrix.txt"
             imatrix_text.write_text("Prism-IR S&W:GB\n", encoding="utf-8")
@@ -894,7 +957,13 @@ def generate_distilled_corpus(args: Any, model: Any, tokenizer: Any, out_dir: Pa
     prism, lib_dir = _resolve_prism_paths(getattr(args, "prism_bin", None), getattr(args, "lib_dir", None))
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "distilled_sft.jsonl"
-    source_records = [json.loads(line) for line in Path(args.corpus).read_text(encoding="utf-8").splitlines() if line.strip()]
+    corpus_source = Path(getattr(args, "_corpus_path", args.corpus))
+    if not corpus_source.is_file():
+        corpus_source = uv_corpus.resolve_input_file(
+            uv_corpus.SFT_FILENAME, explicit=args.corpus,
+            repo_root_path=Path(__file__).resolve().parent.parent, allow_download=False,
+        )
+    source_records = [json.loads(line) for line in corpus_source.read_text(encoding="utf-8").splitlines() if line.strip()]
     sample_count = int(getattr(args, "distill_samples", 8) or 0)
     prompts = source_records[:sample_count]
     generated_valid: list[dict[str, Any]] = []
@@ -910,7 +979,7 @@ def generate_distilled_corpus(args: Any, model: Any, tokenizer: Any, out_dir: Pa
             generated_attempts += 1
             messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": str(rec["task"])}]
             try:
-                prompt_text = apply_chat_template_checked(tokenizer, messages, True)
+                prompt_text = uv_sft.render_generation_prompt(tokenizer, messages)
                 encoded = tokenizer(prompt_text, return_tensors="pt", add_special_tokens=False)
                 input_ids = encoded["input_ids"].to(device)
                 attention = encoded["attention_mask"].to(device)
@@ -935,7 +1004,7 @@ def generate_distilled_corpus(args: Any, model: Any, tokenizer: Any, out_dir: Pa
                 "domain": "teacher_distillation",
                 "source": "compiler-verified-distilled",
                 "task": str(rec["task"]),
-                "response": _extract_prism_text(continuation),
+                "response": uv_thinking.extract_prism_code(continuation),
             }
             check = verify_with_prism_and_rustc(candidate, prism, lib_dir, work_dir=out_dir / f"verify_tmp_{idx}")
             if check.get("ok"):
@@ -949,9 +1018,13 @@ def generate_distilled_corpus(args: Any, model: Any, tokenizer: Any, out_dir: Pa
     records = [dict(rec) for rec in source_records] + generated_valid
     # Ensure every output record passes live prism check.
     def check_record(rec: dict[str, Any]) -> bool:
+        try:
+            code = uv_thinking.record_answer_code(rec)
+        except Exception:
+            code = uv_thinking.extract_prism_code(str(rec.get("response", "")))
         with tempfile.TemporaryDirectory(prefix="prism_distill_") as td:
             src = Path(td) / "candidate.prism"
-            src.write_text(str(rec.get("response", "")), encoding="utf-8", newline="\n")
+            src.write_text(code, encoding="utf-8", newline="\n")
             cp = subprocess.run(
                 [str(prism), "check", str(src), "--profile", str(rec.get("profile", "sw-gb")),
                  "--lib-dir", str(lib_dir), "--diag-mode", "compact"],
@@ -1004,6 +1077,9 @@ def upload_release_bundle(
     from huggingface_hub import HfApi  # type: ignore
     api = HfApi(token=token)
     api.create_repo(repo_id=repo_id, repo_type=repo_type, private=True, exist_ok=True)
+    info_check = api.repo_info(repo_id=repo_id, repo_type=repo_type)
+    if not getattr(info_check, "private", False):
+        raise RuntimeError(f"refusing upload to non-private repo: {repo_id}")
     uploaded: list[dict[str, Any]] = []
     for local_path, path_in_repo in files:
         if not local_path.is_file():
@@ -1069,6 +1145,16 @@ def build_release_manifest(
                 "bytes": qpath.stat().st_size,
                 "sha256": sha256_file(qpath),
             })
+    imatrix_info = export_manifest.get("imatrix")
+    if isinstance(imatrix_info, dict):
+        ipath = Path(str(imatrix_info.get("path", "")))
+        if ipath.is_file():
+            artifacts.append({
+                "role": "imatrix",
+                "file": ipath.name,
+                "bytes": ipath.stat().st_size,
+                "sha256": sha256_file(ipath),
+            })
     adapter_files = []
     for path, rel in bundle_files_for_dir(adapter_dir, "adapter/"):
         adapter_files.append({"path": rel, "bytes": path.stat().st_size, "sha256": sha256_file(path)})
@@ -1118,10 +1204,7 @@ def run_teacher_export(
         raise RuntimeError("llama.cpp tools are required for teacher quantization")
     if not imatrix_tool:
         raise RuntimeError("llama-imatrix is required for teacher imatrix quantization")
-    imatrix_arg = getattr(args, "imatrix_corpus", None)
-    imatrix_corpus = Path(imatrix_arg) if imatrix_arg else None
-    if imatrix_corpus is not None and not imatrix_corpus.is_file():
-        raise RuntimeError(f"imatrix corpus not found: {imatrix_corpus}")
+    imatrix_corpus = _resolve_imatrix_input(args)
     if args.teacher_quant_mode == "adapter-direct":
         lora_convert = find_llama_tool("convert_lora_to_gguf.py", args.llama_cpp_dir)
         if not lora_convert:
@@ -1169,7 +1252,10 @@ def run_teacher_export(
         ensure_disk_space(out, remaining + 4 * GIB, "teacher imatrix and quantized exports cumulative")
         imatrix = out / "teacher-imatrix.dat"
         if imatrix_corpus is not None:
-            imatrix_text = prepare_imatrix_text(imatrix_corpus, out / "teacher-imatrix.txt", getattr(args, "imatrix_max_examples", 150))
+            imatrix_text = prepare_imatrix_text(
+                imatrix_corpus, out / "teacher-imatrix.txt",
+                getattr(args, "imatrix_max_examples", 500), _parse_imatrix_profiles(args),
+            )
         else:
             imatrix_text = out / "teacher-imatrix.txt"
             imatrix_text.write_text("Prism-IR S&W:GB\n", encoding="utf-8")
@@ -1194,7 +1280,11 @@ def run_teacher_export(
 
 
 def cmd_verify(args: Any) -> int:
-    corpus = Path(args.corpus)
+    corpus = uv_corpus.resolve_input_file(
+        uv_corpus.SFT_FILENAME, explicit=args.corpus,
+        repo_root_path=Path(__file__).resolve().parent.parent,
+        env_var="PRISM_CORPUS", allow_download=False,
+    )
     record = None
     with corpus.open("r", encoding="utf-8") as fh:
         for line in fh:
@@ -1223,15 +1313,38 @@ def positive_int(value: str) -> int:
     return n
 
 
+def _write_manifests(manifest: dict[str, Any], out_dir: Path, manifest_name: str) -> Path:
+    manifest_path = out_dir / manifest_name
+    write_json(manifest_path, manifest)
+    write_json(out_dir / "train_manifest.json", manifest)
+    write_json(out_dir / "MANIFEST.json", manifest)
+    return manifest_path
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Spectrum UV S&W:GB cascade training (student 3B / teacher 32B)")
-    p.add_argument("--stage", choices=("student", "teacher", "verify"), default="student")
-    p.add_argument("--model", default=None, help="Override stage model id")
-    p.add_argument("--corpus", default="corpus/spectrum_uv_sft_3500.jsonl", help="SFT corpus JSONL")
-    p.add_argument("--grpo-file", default="corpus/spectrum_uv_grpo_600.jsonl", help="GRPO prompts JSONL")
+    repo = Path(__file__).resolve().parent.parent
+    p = argparse.ArgumentParser(description="Spectrum UV cascade training on the 5325 corpus (Hybrid-Thinking + GRPO)")
+    p.add_argument("--mode", choices=("train", "contract-check"), default="train")
+    p.add_argument("--stage", choices=("student", "teacher", "both", "verify"), default="student")
+    p.add_argument("--model", default=None, help="Override stage base model id / local checkpoint directory")
+    p.add_argument("--init-adapter", default=None, help="Continue from a v1 PEFT adapter directory or HF repo")
+    p.add_argument("--student-init-adapter", default=None)
+    p.add_argument("--teacher-init-adapter", default=None)
+    p.add_argument("--corpus", default=f"corpus/{uv_corpus.SFT_FILENAME}", help="SFT corpus JSONL (default: 5325 records)")
+    p.add_argument("--corpus-repo-id", default=uv_corpus.CORPUS_REPO_ID)
+    p.add_argument("--corpus-sha256", default=uv_corpus.EXPECTED_CORPUS_SHA256)
+    p.add_argument("--no-corpus-download", action="store_true")
+    p.add_argument("--dedup-max-jaccard", type=float, default=0.45)
+    p.add_argument("--tasks", default=None, help="Benchmark tasks JSONL for Jaccard dedup")
+    p.add_argument("--grpo-file", default=f"corpus/{uv_corpus.GRPO_FILENAME}", help="600-prompt GRPO JSONL")
+    p.add_argument("--grpo-source", choices=("combined", "grpo600", "corpus5325"), default="combined")
+    p.add_argument("--grpo-temperature", type=float, default=None)
+    p.add_argument("--grpo-top-p", type=float, default=None)
+    p.add_argument("--grpo-top-k", type=int, default=None)
+    p.add_argument("--grpo-max-completion-length", type=positive_int, default=None)
     p.add_argument("--output-dir", default=None, help="Output directory (defaults per stage under artifacts/)")
-    p.add_argument("--prism-bin", default=str(Path(__file__).resolve().parent.parent / "target" / "release" / "prism.exe"))
-    p.add_argument("--lib-dir", default=str(Path(__file__).resolve().parent.parent / "stdlib"))
+    p.add_argument("--prism-bin", default=str(repo / "target" / "release" / ("prism.exe" if os.name == "nt" else "prism")))
+    p.add_argument("--lib-dir", default=str(repo / "stdlib"))
     p.add_argument("--sample-id", default=None, help="Record id for --stage verify")
     p.add_argument("--sft-steps", type=int, default=800)
     p.add_argument("--grpo-steps", type=int, default=120)
@@ -1240,14 +1353,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--attn-implementation", default="auto", choices=("auto", "flash_attention_2", "sdpa", "eager"))
     p.add_argument("--hf-cache-dir", default=None)
     p.add_argument("--llama-cpp-dir", default=None)
-    p.add_argument("--imatrix-corpus", default="corpus/spectrum_uv_sft_3500.jsonl")
-    p.add_argument("--imatrix-max-examples", type=positive_int, default=150)
+    p.add_argument("--imatrix-corpus", default=f"corpus/{uv_corpus.SFT_FILENAME}")
+    p.add_argument("--imatrix-max-examples", type=positive_int, default=500)
+    p.add_argument("--imatrix-profiles", default="sw-gb,v10")
     p.add_argument("--run-quantize", action=argparse.BooleanOptionalAction, default=True, help="Run llama.cpp conversion/quantization after training")
     p.add_argument("--teacher-quant-mode", choices=("adapter-direct", "cache-safe"), default="cache-safe")
     p.add_argument("--model-cache-path", default=None, help="Local HF snapshot path for teacher cache-safe quantize")
     p.add_argument("--skip-grpo", action="store_true", help="Skip GRPO after SFT")
     p.add_argument("--distill-samples", type=positive_int, default=8, help="Teacher prompts to generate for distillation")
-    p.add_argument("--hf-repo-id", default=None, help="Teacher model repo id (defaults to HF_REPO_ID)")
+    p.add_argument("--hf-repo-id", default=None, help="Teacher model repo id (defaults to HF_TEACHER_REPO_ID/HF_REPO_ID)")
     p.add_argument("--hf-dataset-repo-id", default=None, help="Dataset repo id (defaults to HF_DATASET_REPO_ID)")
     p.add_argument("--hf-student-repo-id", default=None, help="Student model repo id (defaults to HF_STUDENT_REPO_ID)")
     p.add_argument("--no-upload", action="store_true", help="Skip Hugging Face upload (local artifacts only)")
@@ -1258,120 +1372,185 @@ def _read_metrics(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def _stage_output_dir(base_args: Any, stage: str) -> Path:
+    if getattr(base_args, "output_dir", None):
+        root = Path(base_args.output_dir)
+        return root / stage if getattr(base_args, "_both", False) else root
+    return Path("artifacts/uv_wou_32b" if stage == "teacher" else "artifacts/uv_a_swgb_3b")
+
+
+def _manifest_upload_files(args: Any, out: Path, export_manifest: dict[str, Any], final_adapter: Path, manifest_path: Path) -> list[tuple[Path, str]]:
+    files: list[tuple[Path, str]] = []
+    for _quant, info in export_manifest.get("quants", {}).items():
+        qpath = Path(info.get("path", ""))
+        if qpath.is_file():
+            files.append((qpath, qpath.name))
+    imatrix = export_manifest.get("imatrix")
+    if isinstance(imatrix, dict) and imatrix.get("path"):
+        ipath = Path(str(imatrix["path"]))
+        if ipath.is_file():
+            files.append((ipath, ipath.name))
+    files.extend(bundle_files_for_dir(final_adapter, "adapter/"))
+    files.append((manifest_path, manifest_path.name))
+    unified = out / "MANIFEST.json"
+    if unified.is_file():
+        files.append((unified, "MANIFEST.json"))
+    # Deduplicate identical upload targets.
+    seen: set[str] = set()
+    unique: list[tuple[Path, str]] = []
+    for local_path, rel in files:
+        if rel in seen or not local_path.is_file():
+            continue
+        seen.add(rel)
+        unique.append((local_path, rel))
+    del args
+    return unique
+
+
+def _run_training_stage(base_args: Any, stage: str) -> int:
+    args = argparse.Namespace(**vars(base_args))
+    args.stage = stage
+    args._both = bool(getattr(base_args, "_both", False))
+    args.output_dir = str(_stage_output_dir(base_args, stage))
+    if stage == "student":
+        args.init_adapter = getattr(base_args, "student_init_adapter", None) or getattr(base_args, "init_adapter", None)
+    else:
+        args.init_adapter = getattr(base_args, "teacher_init_adapter", None) or getattr(base_args, "init_adapter", None)
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    total_started = time.time()
+    sft_started = time.time()
+    adapter_dir, model, tokenizer = run_sft_stage(args, stage)
+    sft_sec = round(time.time() - sft_started, 3)
+    model_id = args.model or (STUDENT_MODEL if stage == "student" else TEACHER_MODELS[0])
+    sft_metrics = _read_metrics(out / "sft_metrics.json")
+    grpo_metrics: dict[str, Any] = {}
+    grpo_sec = 0.0
+    final_adapter = out / "final_adapter"
+    if not args.skip_grpo:
+        grpo_started = time.time()
+        grpo_metrics = run_grpo_stage(args, stage, adapter_dir, model, tokenizer)
+        grpo_sec = round(time.time() - grpo_started, 3)
+        save_adapter_only(None, model, tokenizer, final_adapter, stage)
+    else:
+        final_adapter = adapter_dir
+    distill_stats: dict[str, Any] = {}
+    distill_sec = 0.0
+    if stage == "teacher":
+        if not args.model_cache_path:
+            args.model_cache_path = str(resolve_hf_cache_dir(args.hf_cache_dir) / ("models--" + model_id.replace("/", "--")))
+        distill_started = time.time()
+        distill_stats = generate_distilled_corpus(args, model, tokenizer, out)
+        distill_sec = round(time.time() - distill_started, 3)
+        export_started = time.time()
+        export_manifest = run_teacher_export(args, final_adapter, model_id, model, tokenizer)
+        export_sec = round(time.time() - export_started, 3)
+    else:
+        export_started = time.time()
+        export_manifest = export_student_quants(args, final_adapter, model, tokenizer, model_id)
+        export_sec = round(time.time() - export_started, 3)
+    corpus_stats = getattr(args, "_corpus_stats", {})
+    sampling = resolve_grpo_sampling(args, stage)
+    corpus_for_manifest = {
+        "path": corpus_stats.get("path", ""),
+        "sha256": corpus_stats.get("sha256", ""),
+        "records": corpus_stats.get("records", 0),
+        "records_raw": corpus_stats.get("records_raw", 0),
+        "records_dropped_dedup": corpus_stats.get("records_dropped_dedup", 0),
+        "max_jaccard": corpus_stats.get("max_jaccard", 0.0),
+        "think_mode": corpus_stats.get("think_mode_normalized", {}),
+        "tool_records": corpus_stats.get("tool_records", 0),
+    }
+    extra: dict[str, Any] = {
+        "timings": {
+            "sft_sec": sft_sec, "grpo_sec": grpo_sec, "distill_sec": distill_sec,
+            "export_sec": export_sec, "total_sec": round(time.time() - total_started, 3),
+        },
+        "grpo_prompts_file": str(args.grpo_file),
+        "grpo_source": getattr(args, "grpo_source", "combined"),
+        "grpo_sampling": sampling,
+        "sft_steps_requested": args.sft_steps,
+        "grpo_steps_requested": args.grpo_steps,
+        "imatrix_max_examples": args.imatrix_max_examples,
+        "imatrix_profiles": list(_parse_imatrix_profiles(args)),
+        "init_adapter": str(args.init_adapter) if args.init_adapter else None,
+        "corpus": corpus_for_manifest,
+        "export_plan": uv_export.export_plan(stage, corpus_stats, getattr(args, "imatrix_max_examples", 500)),
+        "manifest_schema": "prism-uv-swbg-manifest/1.0",
+    }
+    if stage == "teacher":
+        extra["distillation"] = distill_stats
+        extra["hf_repo_id"] = args.hf_repo_id or os.environ.get("HF_TEACHER_REPO_ID") or os.environ.get("HF_REPO_ID") or uv_export.TEACHER_HF_REPO
+        extra["hf_dataset_repo_id"] = args.hf_dataset_repo_id or os.environ.get("HF_DATASET_REPO_ID") or uv_export.DATASET_HF_REPO
+        extra["note"] = "teacher keeps LoRA adapter only; cache-safe export merges only temporary copies"
+    else:
+        extra["hf_repo_id"] = args.hf_student_repo_id or os.environ.get("HF_STUDENT_REPO_ID") or uv_export.STUDENT_HF_REPO
+    manifest = build_release_manifest(
+        stage, model_id, out, sft_metrics, grpo_metrics, export_manifest, final_adapter, extra=extra
+    )
+    manifest_name = "teacher_release_manifest.json" if stage == "teacher" else "student_release_manifest.json"
+    manifest_path = _write_manifests(manifest, out, manifest_name)
+    if not args.no_upload:
+        token = os.environ.get("HF_TOKEN", "")
+        if not token:
+            raise RuntimeError("HF_TOKEN is required for upload (set it or pass --no-upload)")
+        files = _manifest_upload_files(args, out, export_manifest, final_adapter, manifest_path)
+        if stage == "teacher":
+            model_upload = upload_release_bundle(
+                manifest["hf_repo_id"], "model", out, files, token,
+                f"Publish UV S&W:GB WoU teacher release ({VERSION})",
+            )
+            dataset_upload = upload_release_bundle(
+                manifest["hf_dataset_repo_id"], "dataset", out,
+                [(Path(distill_stats["path"]), "distilled_sft.jsonl")], token,
+                f"Add compiler-verified UV S&W:GB teacher distillation corpus ({VERSION})",
+            )
+            manifest["upload"] = {"model": model_upload, "dataset": dataset_upload}
+            manifest_path = _write_manifests(manifest, out, manifest_name)
+            upload_hf_file(manifest["hf_repo_id"], "model", manifest_path, manifest_name, token, "Update teacher release manifest")
+            upload_hf_file(manifest["hf_repo_id"], "model", out / "MANIFEST.json", "MANIFEST.json", token, "Update teacher MANIFEST.json")
+            log(f"teacher upload complete: {manifest['hf_repo_id']} -> {model_upload.get('commit')}; dataset -> {dataset_upload.get('commit')}")
+        else:
+            model_upload = upload_release_bundle(
+                manifest["hf_repo_id"], "model", out, files, token,
+                f"Publish UV S&W:GB UV-A 3B student release ({VERSION})",
+            )
+            manifest["upload"] = {"model": model_upload}
+            manifest_path = _write_manifests(manifest, out, manifest_name)
+            upload_hf_file(manifest["hf_repo_id"], "model", manifest_path, manifest_name, token, "Update student release manifest")
+            upload_hf_file(manifest["hf_repo_id"], "model", out / "MANIFEST.json", "MANIFEST.json", token, "Update student MANIFEST.json")
+            log(f"student upload complete: {manifest['hf_repo_id']} -> {model_upload.get('commit')}")
+    cleanup_training_temps(out, model_id, args.hf_cache_dir)
+    manifest["timings"]["total_sec"] = round(time.time() - total_started, 3)
+    _write_manifests(manifest, out, manifest_name)
+    log(f"completed {stage}; manifest: {out / manifest_name}; total {manifest['timings']['total_sec']}s")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.mode == "contract-check":
+            return uv_contract.run_contract_check(args)
         if args.stage == "verify":
             return cmd_verify(args)
-        if not args.output_dir:
-            args.output_dir = "artifacts/uv_wou_32b" if args.stage == "teacher" else "artifacts/uv_a_swgb_3b"
-        out = Path(args.output_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        total_started = time.time()
-        sft_started = time.time()
-        adapter_dir, model, tokenizer = run_sft_stage(args, args.stage)
-        sft_sec = round(time.time() - sft_started, 3)
-        model_id = args.model or (STUDENT_MODEL if args.stage == "student" else TEACHER_MODELS[0])
-        sft_metrics = _read_metrics(out / "sft_metrics.json")
-        grpo_metrics: dict[str, Any] = {}
-        grpo_sec = 0.0
-        final_adapter = out / "final_adapter"
-        if not args.skip_grpo:
-            grpo_started = time.time()
-            grpo_metrics = run_grpo_stage(args, args.stage, adapter_dir, model, tokenizer)
-            grpo_sec = round(time.time() - grpo_started, 3)
-            save_adapter_only(None, model, tokenizer, final_adapter, args.stage)
-        else:
-            final_adapter = adapter_dir
-        distill_stats: dict[str, Any] = {}
-        distill_sec = 0.0
-        export_manifest: dict[str, Any]
-        if args.stage == "teacher":
-            if not args.model_cache_path:
-                args.model_cache_path = str(resolve_hf_cache_dir(args.hf_cache_dir) / ("models--" + model_id.replace("/", "--")))
-            distill_started = time.time()
-            distill_stats = generate_distilled_corpus(args, model, tokenizer, out)
-            distill_sec = round(time.time() - distill_started, 3)
-            export_started = time.time()
-            export_manifest = run_teacher_export(args, adapter_dir, model_id, model, tokenizer)
-            export_sec = round(time.time() - export_started, 3)
-        else:
-            export_started = time.time()
-            export_manifest = export_student_quants(args, adapter_dir, model, tokenizer, model_id)
-            export_sec = round(time.time() - export_started, 3)
-        extra: dict[str, Any] = {
-            "timings": {
-                "sft_sec": sft_sec,
-                "grpo_sec": grpo_sec,
-                "distill_sec": distill_sec,
-                "export_sec": export_sec,
-                "total_sec": round(time.time() - total_started, 3),
-            },
-            "grpo_prompts_file": str(args.grpo_file),
-            "corpus_file": str(args.corpus),
-            "sft_steps_requested": args.sft_steps,
-            "grpo_steps_requested": args.grpo_steps,
-            "imatrix_max_examples": args.imatrix_max_examples,
-        }
-        if args.stage == "teacher":
-            extra["distillation"] = distill_stats
-            extra["hf_repo_id"] = args.hf_repo_id or os.environ.get("HF_REPO_ID") or "CamoDyr/spectrum-uv-swgb-wou-32b-v1"
-            extra["hf_dataset_repo_id"] = args.hf_dataset_repo_id or os.environ.get("HF_DATASET_REPO_ID") or "CamoDyr/prism-uv-swgb-corpus-private"
-            extra["note"] = "teacher keeps LoRA adapter only; cache-safe export merges only temporary copies"
-        else:
-            extra["hf_repo_id"] = args.hf_student_repo_id or os.environ.get("HF_STUDENT_REPO_ID") or "CamoDyr/spectrum-uv-a-swgb-3b-v1"
-        manifest = build_release_manifest(
-            args.stage, model_id, out, sft_metrics, grpo_metrics, export_manifest, final_adapter, extra=extra
-        )
-        manifest_name = "teacher_release_manifest.json" if args.stage == "teacher" else "student_release_manifest.json"
-        manifest_path = out / manifest_name
-        write_json(manifest_path, manifest)
-        write_json(out / "train_manifest.json", manifest)
-        if not args.no_upload:
-            token = os.environ.get("HF_TOKEN", "")
-            if not token:
-                raise RuntimeError("HF_TOKEN is required for upload (set it or pass --no-upload)")
-            if args.stage == "teacher":
-                files: list[tuple[Path, str]] = []
-                for quant, info in export_manifest.get("quants", {}).items():
-                    qpath = Path(info.get("path", ""))
-                    if qpath.is_file():
-                        files.append((qpath, qpath.name))
-                files.extend(bundle_files_for_dir(final_adapter, "adapter/"))
-                files.append((manifest_path, manifest_name))
-                model_upload = upload_release_bundle(
-                    manifest["hf_repo_id"], "model", out, files, token, f"Publish UV S&W:GB WoU teacher release ({VERSION})"
-                )
-                dataset_upload = upload_release_bundle(
-                    manifest["hf_dataset_repo_id"], "dataset", out,
-                    [(Path(distill_stats["path"]), "distilled_sft.jsonl")], token,
-                    f"Add compiler-verified UV S&W:GB teacher distillation corpus ({VERSION})",
-                )
-                manifest["upload"] = {"model": model_upload, "dataset": dataset_upload}
-                write_json(manifest_path, manifest)
-                write_json(out / "train_manifest.json", manifest)
-                upload_hf_file(manifest["hf_repo_id"], "model", manifest_path, manifest_name, token, "Update teacher release manifest")
-                log(f"teacher upload complete: {manifest['hf_repo_id']} -> {model_upload.get('commit')}; dataset -> {dataset_upload.get('commit')}")
-            else:
-                files = []
-                for quant, info in export_manifest.get("quants", {}).items():
-                    qpath = Path(info.get("path", ""))
-                    if qpath.is_file():
-                        files.append((qpath, qpath.name))
-                files.append((manifest_path, manifest_name))
-                model_upload = upload_release_bundle(
-                    manifest["hf_repo_id"], "model", out, files, token, f"Publish UV S&W:GB UV-A 3B student release ({VERSION})"
-                )
-                manifest["upload"] = {"model": model_upload}
-                write_json(manifest_path, manifest)
-                write_json(out / "train_manifest.json", manifest)
-                upload_hf_file(manifest["hf_repo_id"], "model", manifest_path, manifest_name, token, "Update student release manifest")
-                log(f"student upload complete: {manifest['hf_repo_id']} -> {model_upload.get('commit')}")
-        cleanup_training_temps(out, model_id, args.hf_cache_dir)
-        manifest["timings"]["total_sec"] = round(time.time() - total_started, 3)
-        write_json(manifest_path, manifest)
-        write_json(out / "train_manifest.json", manifest)
-        log(f"completed; manifest: {manifest_path}; total {manifest['timings']['total_sec']}s")
+        args._both = args.stage == "both"
+        stages = ["student", "teacher"] if args._both else [args.stage]
+        ensure_corpus_loaded(args)
+        for index, stage in enumerate(stages):
+            rc = _run_training_stage(args, stage)
+            if rc != 0:
+                return rc
+            if index + 1 < len(stages):
+                log("releasing GPU/model between stages")
+                import gc
+                gc.collect()
+                try:
+                    import torch  # type: ignore
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                except Exception:
+                    pass
         return 0
     except Exception as exc:
         print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)

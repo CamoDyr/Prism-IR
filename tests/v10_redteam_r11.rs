@@ -722,7 +722,11 @@ spec = importlib.util.spec_from_file_location(
 )
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-assert "3500" in m.build_parser().parse_args([]).corpus
+_defaults = m.build_parser().parse_args([])
+assert "5500" in _defaults.corpus, _defaults.corpus
+assert _defaults.stage == "student" and _defaults.mode == "train" and _defaults.grpo_source == "combined"
+assert m.resolve_grpo_sampling(_defaults, "student")["temperature"] == 0.6
+assert m.resolve_grpo_sampling(_defaults, "teacher")["temperature"] == 0.7
 assert "v10" in m.SYSTEM_PROMPT and "sw-gb" in m.SYSTEM_PROMPT
 d = pathlib.Path(tempfile.mkdtemp(prefix="r11_train_"))
 good = d / "good.jsonl"
