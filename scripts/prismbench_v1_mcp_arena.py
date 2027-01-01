@@ -93,6 +93,28 @@ def extract_prism(text: str) -> str:
     return out + ("\n" if out else "")
 
 
+def read_dotenv_key(env_path: Path) -> str:
+    if env_path.is_file():
+        try:
+            for line in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                if key in ("POSITIONAPI_API_KEY", "OPENAI_API_KEY", "LLAMA_API_KEY", "API_KEY"):
+                    val = value.strip().strip('"').strip("'")
+                    if val:
+                        return val
+        except OSError:
+            pass
+    for name in ("POSITIONAPI_API_KEY", "OPENAI_API_KEY", "LLAMA_API_KEY", "API_KEY"):
+        env = os.environ.get(name, "").strip()
+        if env:
+            return env
+    return ""
+
+
 def read_positionapi_key(config_path: Path) -> str:
     env = os.environ.get("POSITIONAPI_API_KEY", "").strip()
     if env:
@@ -339,6 +361,45 @@ def validate_source(task: dict[str, Any], source: str, prism: Path, lib_dir: Pat
         shutil.rmtree(work_root, ignore_errors=True)
 
 
+def sanitize_tool_calls(tool_calls: list[Any]) -> list[Any]:
+    out: list[Any] = []
+    for tc in tool_calls:
+        try:
+            tc2 = json.loads(json.dumps(tc, ensure_ascii=False))
+        except Exception:  # noqa: BLE001
+            continue
+        fn = tc2.get("function") if isinstance(tc2, dict) else None
+        if isinstance(fn, dict):
+            raw = fn.get("arguments")
+            valid = False
+            if isinstance(raw, str):
+                try:
+                    json.loads(raw)
+                    valid = True
+                except Exception:  # noqa: BLE001
+                    valid = False
+            if not valid:
+                fn["arguments"] = "{}"
+        out.append(tc2)
+    return out
+
+
+def trim_messages_for_context(messages: list[dict[str, Any]]) -> bool:
+    idx = next((i for i in range(2, len(messages)) if messages[i].get("role") == "assistant"), None)
+    if idx is not None:
+        j = idx + 1
+        while j < len(messages) and messages[j].get("role") == "tool":
+            j += 1
+        if j > idx + 1:
+            del messages[idx:j]
+            return True
+    for m in messages:
+        if m.get("role") == "tool" and isinstance(m.get("content"), str) and len(m["content"]) > 400:
+            m["content"] = m["content"][:400] + "\n...[trimmed]"
+            return True
+    return False
+
+
 def find_candidate_in_sandbox(sandbox: Path) -> str:
     for name in ("solution.prism", "main.prism", "module.prism"):
         p = sandbox / name
@@ -372,7 +433,7 @@ def solve_one(task: dict[str, Any], model_spec: str, args: argparse.Namespace,
         "id": task["id"], "category": task["category"], "profile": task["profile"],
         "model_spec": model_spec, "model": base_model, "variant": variant,
         "steps": [], "tool_calls": 0, "mcp_calls": 0, "mcp_latency_sec": 0.0,
-        "model_latency_sec": 0.0, "judge_sec": 0.0,
+        "model_latency_sec": 0.0, "judge_sec": 0.0, "context_trims": 0,
         "prompt_tokens": 0, "completion_tokens": 0, "model_calls": 0,
         "first_turn_clean_pass": False, "mcp_loop_pass": False, "errors": [],
     }
@@ -407,11 +468,27 @@ def solve_one(task: dict[str, Any], model_spec: str, args: argparse.Namespace,
             }
             if variant:
                 payload["reasoning_effort"] = variant
+            if args.top_p is not None:
+                payload["top_p"] = args.top_p
+            if args.top_k is not None:
+                payload["top_k"] = args.top_k
+            if args.disable_thinking:
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+            resp = None
             t_call = time.time()
-            try:
-                resp = http_chat(url, api_key, payload, timeout=args.model_timeout)
-            except Exception as exc:  # noqa: BLE001
-                record["errors"].append(f"model: {type(exc).__name__}: {exc}")
+            for retry in range(4):
+                try:
+                    payload["messages"] = messages
+                    resp = http_chat(url, api_key, payload, timeout=args.model_timeout)
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    emsg = str(exc)
+                    if ("exceeds the available context size" in emsg or "Context size has been exceeded" in emsg) and retry < 3 and trim_messages_for_context(messages):
+                        record["context_trims"] = int(record.get("context_trims", 0)) + 1
+                        continue
+                    record["errors"].append(f"model: {type(exc).__name__}: {exc}")
+                    break
+            if resp is None:
                 break
             call_latency = time.time() - t_call
             record["model_latency_sec"] += call_latency
@@ -427,7 +504,7 @@ def solve_one(task: dict[str, Any], model_spec: str, args: argparse.Namespace,
             tool_calls = msg.get("tool_calls") or []
             assistant_msg: dict[str, Any] = {"role": "assistant", "content": content}
             if tool_calls:
-                assistant_msg["tool_calls"] = tool_calls
+                assistant_msg["tool_calls"] = sanitize_tool_calls(tool_calls)
             messages.append(assistant_msg)
             record["steps"].append({
                 "step": step_idx + 1, "latency_sec": round(call_latency, 3),
@@ -582,7 +659,9 @@ def write_markdown(doc: dict[str, Any], path: Path) -> None:
     lines.append(f"- Generated: {doc['created_utc']}")
     lines.append(f"- prism-mcp.exe: {doc['prism_mcp_version']} sha256 `{doc['prism_mcp_sha256']}`")
     lines.append(f"- prism.exe: sha256 `{doc['prism_exe_sha256']}`")
-    lines.append(f"- Tasks: {doc['summary']['total_tasks']} (seed={doc['seed']}, limit={doc['limit']}); up to {doc['max_steps']} tool-calling steps/task; temperature={doc['temperature']}")
+    lines.append(f"- Tasks: {doc['summary']['total_tasks']} (seed={doc['seed']}, limit={doc['limit']}); up to {doc['max_steps']} tool-calling steps/task; temperature={doc['temperature']}" + (f"; top_p={doc.get('top_p')}" if doc.get('top_p') is not None else "") + (f"; top_k={doc.get('top_k')}" if doc.get('top_k') is not None else "") + "; disable_thinking=" + str(bool(doc.get('disable_thinking'))))
+    if doc.get("base_url"):
+        lines.append(f"- Endpoint: `{doc['base_url']}`")
     lines.append(f"- Tasks JSONL sha256: `{doc.get('tasks_sha256', '')}`")
     if doc.get("task_data_note"):
         lines.append(f"- Task-data note: {doc['task_data_note']}")
@@ -631,7 +710,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--models", default="positionapi/gpt-6.3-astra#high,positionapi/claude-fable-5.2#high")
     ap.add_argument("--base-url", default="https://positionapi.top/v1")
     ap.add_argument("--api-key", default="")
+    ap.add_argument("--env-file", default=str(REPO / "training" / "cloud" / ".env"))
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
+    ap.add_argument("--top-p", type=float, default=None)
+    ap.add_argument("--top-k", type=int, default=None)
+    ap.add_argument("--disable-thinking", action="store_true")
     ap.add_argument("--prism-bin", default=str(DEFAULT_PRISM))
     ap.add_argument("--prism-mcp", default=str(DEFAULT_PRISM_MCP))
     ap.add_argument("--stdlib", default=str(SANDBOX_ROOT / "stdlib"))
@@ -646,9 +729,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=str(DEFAULT_OUT_JSON))
     ap.add_argument("--markdown-out", default=str(DEFAULT_OUT_MD))
     args = ap.parse_args(argv)
-    api_key = args.api_key.strip() or read_positionapi_key(Path(args.config))
+    api_key = args.api_key.strip() or read_dotenv_key(Path(args.env_file)) or read_positionapi_key(Path(args.config))
     if not api_key:
-        print("ERROR: PositionAPI key not found (env POSITIONAPI_API_KEY or ~/.config/opencode/opencode.jsonc)", file=sys.stderr)
+        print("ERROR: API key not found (--api-key, --env-file, env POSITIONAPI_API_KEY, or ~/.config/opencode/opencode.jsonc)", file=sys.stderr)
         return 2
     prism = Path(args.prism_bin)
     prism_mcp = Path(args.prism_mcp)
@@ -697,6 +780,10 @@ def main(argv: list[str] | None = None) -> int:
         "limit": args.limit,
         "max_steps": args.max_steps,
         "temperature": args.temperature,
+        "top_p": args.top_p,
+        "top_k": args.top_k,
+        "disable_thinking": bool(args.disable_thinking),
+        "base_url": args.base_url,
         "task_ids": [t["id"] for t in selected],
         "task_categories": {t["id"]: t["category"] for t in selected},
         "tasks_sha256": hashlib.sha256(Path(args.tasks).read_bytes()).hexdigest(),
@@ -709,8 +796,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     for spec in model_specs:
         recs = [results[spec][t["id"]] for t in selected]
+        provider = "positionapi" if "positionapi" in args.base_url else ("local-llama" if ("127.0.0.1" in args.base_url or "localhost" in args.base_url) else "openai-compatible")
         doc["models"][spec] = {
-            "provider": "positionapi",
+            "provider": provider,
             "model": parse_model_spec(spec)[0],
             "variant": parse_model_spec(spec)[1],
             "summary": summarize_model(recs),
