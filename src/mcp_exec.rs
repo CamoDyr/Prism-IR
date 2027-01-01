@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::process_guard::{spawn_reader, ProcessTree};
+use crate::process_guard::{run_contained_status, spawn_reader, ProcessTree};
 
 static WORK_COUNTER: AtomicU64 = AtomicU64::new(1);
 const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
@@ -174,7 +174,7 @@ pub fn find_python() -> (String, Vec<String>) {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         apply_safe_env(&mut probe);
-        let ok = probe.status().map(|s| s.success()).unwrap_or(false);
+        let ok = run_contained_status(&mut probe, Duration::from_secs(5)).unwrap_or(false);
         if ok {
             return (
                 exe.to_string(),

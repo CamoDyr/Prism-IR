@@ -2,8 +2,10 @@
 //!
 //! The child is placed in its own process group (`setpgid` via
 //! `CommandExt::process_group`), so killing the negated group id reaches every
-//! descendant that stayed in the group. Residual risk: a descendant that calls
-//! `setsid`/`setpgid` itself leaves the group and is not killed.
+//! descendant that stayed in the group. `terminate` consumes the stored group id,
+//! so `Drop` never re-signals a reaped (possibly recycled) pgid.
+//! Residual risk: a descendant that calls `setsid`/`setpgid` itself leaves the
+//! group and is not killed.
 
 use std::io;
 use std::os::unix::process::CommandExt;
@@ -29,7 +31,9 @@ impl Inner {
     }
 
     pub fn terminate(&mut self, child: &mut Child) {
-        if let Some(pgid) = self.pgid {
+        // Take the id so `Drop` cannot signal the group a second time after the
+        // child has been reaped: a recycled pid/pgid must never be killed.
+        if let Some(pgid) = self.pgid.take() {
             // SAFETY: `pgid` is the pid of the child spawned with
             // process_group(0), so it is also that child's process-group id.
             // kill(2) takes two integers and dereferences nothing; a negative

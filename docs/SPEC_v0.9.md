@@ -194,7 +194,7 @@ sandbox path/quotas/taint, LEL module translation and `(example ...)` →
   15 s (max 60 s via config), per-stream 64 KB output cap with `truncated: true`, timeout
   → `E_TOOL_TIMEOUT`.
   **Round 7 — RT13 closed by default:** `require_os_sandbox` defaults to `true`; on Unix the tool is
-  auto-wrapped with `bwrap --unshare-all --die-with-parent --new-session` when available,
+  auto-wrapped with `bwrap --unshare-all --die-with-parent` when available,
   otherwise `E_UNSAFE_TOOL_CONFIG`; on Windows an explicit `sandbox_wrapper` argv array is
   required, otherwise `E_UNSAFE_TOOL_CONFIG`; explicit `"require_os_sandbox": false` is an
   administrator opt-out.

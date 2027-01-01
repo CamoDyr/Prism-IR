@@ -50,7 +50,7 @@ Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
   - **OS sandbox required by default (`require_os_sandbox: true`):** `prism-tools.json` may
     define `sandbox_wrapper` (an argv array prepended to the tool command); on Unix, if no
     wrapper is configured, `prism_exec_tool` automatically wraps the call in `bwrap
-    --unshare-all --die-with-parent --new-session` with read-only `/usr`, `/lib`, `/lib64`,
+    --unshare-all --die-with-parent` with read-only `/usr`, `/lib`, `/lib64`,
     `/bin`, tmpfs `/tmp`, `/proc`, `/dev`, and the sandbox bind-mounted at its path; missing
     `bwrap` returns `E_UNSAFE_TOOL_CONFIG`; on Windows a configured `sandbox_wrapper` is
     mandatory, otherwise the call returns `E_UNSAFE_TOOL_CONFIG`; explicit
@@ -104,7 +104,7 @@ Round 7 (OS-sandbox & environment hardening; `tests/v08_round7_hardening.rs`) cl
 (the former allowlist-only boundary for OS-level interpreters and test runners) at the
 configuration level by default: `prism_exec_tool` requires OS isolation
 (`require_os_sandbox: true`) unless the administrator explicitly opts out. On Unix it
-automatically wraps allowed tools in `bwrap --unshare-all --die-with-parent --new-session` (or
+automatically wraps allowed tools in `bwrap --unshare-all --die-with-parent` (or
 uses the configured `sandbox_wrapper`); on Windows it refuses to run without a configured
 `sandbox_wrapper` (`E_UNSAFE_TOOL_CONFIG`). Every child process also runs with `env_clear()` and
 the minimal base environment listed in Section 2.

@@ -95,7 +95,7 @@ explicit permission — external utilities from the declarative allowlist.
   accepts `sandbox_wrapper` (an argv array prepended to the tool command, for example
   `["bwrap", "--unshare-all", "--die-with-parent", ...]`). On Unix/Linux, if no wrapper is
   configured and `bwrap` is in `PATH`, the tool is automatically run inside `bwrap` with
-  `--unshare-all --die-with-parent --new-session`, read-only `--ro-bind` mounts for `/usr`,
+  `--unshare-all --die-with-parent`, read-only `--ro-bind` mounts for `/usr`,
   `/lib`, `/lib64`, `/bin`, `--tmpfs /tmp`, `--proc /proc`, `--dev /dev`, and the sandbox
   bind-mounted at its real path. If `bwrap` is missing, the call returns
   `E_UNSAFE_TOOL_CONFIG`. On Windows a configured `sandbox_wrapper` (for example Windows Sandbox

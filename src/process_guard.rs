@@ -9,7 +9,10 @@
 use std::io::{self, Read};
 use std::process::{Child, Command};
 use std::sync::mpsc::{self, Receiver};
-use std::{thread, time::Duration};
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
 
 /// Bounded pipe reader. If an escaped process keeps a pipe open after the
 /// tree is killed and the caller's grace period expires, this thread stays
@@ -73,6 +76,37 @@ impl ProcessTree {
     /// Kill the whole tree and reap the child within a bounded wait.
     pub fn terminate(&mut self, child: &mut Child) {
         self.inner.terminate(child);
+    }
+}
+
+/// Spawn `cmd` inside a contained tree with no pipes, wait at most `timeout` for
+/// it to exit, then kill the tree. Returns whether it exited successfully.
+/// Used for short capability probes that must not block the caller forever.
+pub fn run_contained_status(cmd: &mut Command, timeout: Duration) -> io::Result<bool> {
+    let mut tree = ProcessTree::configure(cmd)?;
+    let mut child = cmd.spawn()?;
+    if let Err(e) = tree.attach(&child) {
+        tree.terminate(&mut child);
+        return Err(e);
+    }
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                tree.terminate(&mut child);
+                return Ok(status.success());
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tree.terminate(&mut child);
+                return Err(e);
+            }
+        }
+        if Instant::now() >= deadline {
+            tree.terminate(&mut child);
+            return Ok(false);
+        }
+        thread::sleep(Duration::from_millis(10));
     }
 }
 

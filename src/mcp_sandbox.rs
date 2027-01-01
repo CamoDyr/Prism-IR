@@ -101,10 +101,13 @@ fn unix_bwrap_command(
         ));
     };
     let sb = sandbox_root.to_string_lossy().into_owned();
+    // No `--new-session` here on purpose: it would put bwrap (and the tool) into a
+    // new session, outside the process group that `process_guard_unix` kills, which
+    // would break the containment guarantee. `--die-with-parent` (PR_SET_PDEATHSIG)
+    // covers an orphaned wrapper instead.
     let mut full_args: Vec<String> = [
         "--unshare-all",
         "--die-with-parent",
-        "--new-session",
         "--ro-bind",
         "/usr",
         "/usr",

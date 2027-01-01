@@ -20,6 +20,29 @@ fn undo_diag(rel: &str, message: impl Into<String>) -> Diagnostic {
     )
 }
 
+/// Undo the already-applied entries, collecting failures instead of discarding them.
+/// A failure here means the rollback left partial state, so the caller must report it.
+fn rollback_applied(applied: &[(String, PathBuf, Option<Vec<u8>>)]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (rel, path, prior_bytes) in applied.iter().rev() {
+        match prior_bytes {
+            Some(bytes) => {
+                if let Err(e) = atomic_write(path, bytes) {
+                    errors.push(format!("cannot roll back '{}': {}", rel, e));
+                }
+            }
+            None => {
+                if let Err(e) = fs::remove_file(path) {
+                    if e.kind() != io::ErrorKind::NotFound {
+                        errors.push(format!("cannot roll back '{}': {}", rel, e));
+                    }
+                }
+            }
+        }
+    }
+    errors
+}
+
 impl ShellSession {
     /// Transactionally restore every file touched by this session to its initial state.
     /// Preflights all targets first; on mid-apply failure rolls back already-applied entries.
@@ -76,7 +99,7 @@ impl ShellSession {
             }
             prepared.push((rel, path, original));
         }
-        let mut applied: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
+        let mut applied: Vec<(String, PathBuf, Option<Vec<u8>>)> = Vec::new();
         let mut restored = 0usize;
         let mut removed = 0usize;
         for (rel, path, original) in prepared {
@@ -113,24 +136,60 @@ impl ShellSession {
                 }
             };
             if let Err(e) = result {
-                for (prior_path, prior_bytes) in applied.iter().rev() {
-                    match prior_bytes {
-                        Some(bytes) => {
-                            let _ = atomic_write(prior_path, bytes);
-                        }
-                        None => {
-                            let _ = fs::remove_file(prior_path);
-                        }
-                    }
+                let mut message = format!("Cannot restore '{}': {}", rel, e);
+                let errors = rollback_applied(&applied);
+                if !errors.is_empty() {
+                    message.push_str(&format!("; rollback incomplete ({})", errors.join("; ")));
                 }
-                return Err(undo_diag(&rel, format!("Cannot restore '{}': {}", rel, e)));
+                return Err(undo_diag(&rel, message));
             }
-            applied.push((path, prior));
+            applied.push((rel, path, prior));
         }
         self.snapshots.clear();
         self.clear_authored_files();
         self.snapshot_bytes = 0;
         self.total_written = 0;
         Ok((restored, removed))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("prism_undo_{}_{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn rollback_success_restores_prior_bytes_and_reports_no_errors() {
+        let dir = temp_dir("ok");
+        let file = dir.join("a.txt");
+        fs::write(&file, "partial").unwrap();
+        let applied = vec![("a.txt".to_string(), file.clone(), Some(b"orig".to_vec()))];
+        assert!(rollback_applied(&applied).is_empty());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "orig");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rollback_failure_is_reported_instead_of_silently_dropped() {
+        let dir = temp_dir("fail");
+        // A directory cannot be removed with `remove_file`, so the rollback of a
+        // "file created by this session" fails and must surface as an error.
+        let blocked = dir.join("blocked");
+        fs::create_dir_all(&blocked).unwrap();
+        let applied = vec![("blocked".to_string(), blocked.clone(), None)];
+        let errors = rollback_applied(&applied);
+        assert_eq!(errors.len(), 1, "{:?}", errors);
+        assert!(
+            errors[0].contains("cannot roll back 'blocked'"),
+            "{:?}",
+            errors
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }
