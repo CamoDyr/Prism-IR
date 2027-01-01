@@ -173,7 +173,7 @@ fn emit_loop(l: &LoopExpr, level: usize) -> String {
     let init = emit_outer(&l.init, level + 1);
     let step = emit_outer(&l.step, level + 2);
     format!(
-        "{{\n{inner}crate::prism_fuel_charge(fuel, \"loop_bounded entry\");\n{inner}let {start_tmp}: {idx_ty} = {start};\n{inner}let {end_tmp}: {idx_ty} = {end};\n{inner}let mut {acc}: {acc_ty} = {init};\n{inner}let {span_tmp}: i128 = ({end_tmp} as i128).checked_sub({start_tmp} as i128).unwrap_or(0);\n{inner}assert!({span_tmp} <= {max_steps}i128, \"Loop bound exceeded\");\n{inner}for {index} in {start_tmp}..{end_tmp} {{\n{inner2}crate::prism_fuel_charge(fuel, \"loop_bounded iteration\");\n{inner2}{acc} = {step};\n{inner}}}\n{inner}{acc}\n{close}}}",
+        "{{\n{inner}crate::prism_fuel_charge(fuel, \"loop_bounded entry\");\n{inner}let {start_tmp}: {idx_ty} = {start};\n{inner}let {end_tmp}: {idx_ty} = {end};\n{inner}let {span_tmp}: i128 = ({end_tmp} as i128).checked_sub({start_tmp} as i128).unwrap_or(0);\n{inner}assert!({span_tmp} <= {max_steps}i128, \"Loop bound exceeded\");\n{inner}let mut {acc}: {acc_ty} = {init};\n{inner}for {index} in {start_tmp}..{end_tmp} {{\n{inner2}crate::prism_fuel_charge(fuel, \"loop_bounded iteration\");\n{inner2}{acc} = {step};\n{inner}}}\n{inner}{acc}\n{close}}}",
         acc = l.acc,
         index = l.index,
         max_steps = l.max_steps,

@@ -168,7 +168,7 @@ if (Test-Path -LiteralPath $prismExe) {
                     $man = [System.IO.File]::ReadAllText($outManifest) | ConvertFrom-Json
                     $srcHash = (Get-FileHash -LiteralPath (Join-Path $root 'examples\accuracy.prism') -Algorithm SHA256).Hash.ToLower()
                     $rustHash = (Get-FileHash -LiteralPath $outRs -Algorithm SHA256).Hash.ToLower()
-                    $ok = ($man.schema_version -eq '1.1') -and ($man.compiler_version -eq '0.4.1') -and
+                    $ok = ($man.schema_version -eq '1.1') -and ($man.compiler_version -eq '1.0.0') -and
                           ($man.source_sha256 -eq $srcHash) -and ($man.rust_sha256 -eq $rustHash) -and
                           (@($man.functions).Count -ge 1) -and (Test-PositiveInt $man.test_count) -and
                           (@($man.libraries).Count -eq 0)
@@ -329,7 +329,7 @@ if (Test-Path -LiteralPath $prismExe) {
             else {
                 try {
                     $man = [System.IO.File]::ReadAllText($lelMan) | ConvertFrom-Json
-                    if ($man.schema_version -ne '1.1' -or $man.compiler_version -ne '0.4.1') { $lelBad += 'manifest version mismatch' }
+                    if ($man.schema_version -ne '1.1' -or $man.compiler_version -ne '1.0.0') { $lelBad += 'manifest version mismatch' }
                     $libNames = @($man.libraries | ForEach-Object { $_.name })
                     foreach ($n in @('math', 'finance', 'visual')) {
                         if ($libNames -notcontains $n) { $lelBad += "manifest missing library $n" }
@@ -478,6 +478,29 @@ try {
     if ($bad.Count -eq 0) { Write-Pass 'documentation' 'SKILL line budgets, README present, PrismBench mock PASS' }
     else { Write-Fail 'documentation' ($bad -join '; ') }
 } catch { Write-Fail 'documentation' $_.Exception.Message }
+
+# 15. v1.0 profile smoke examples (v10 arrays/fold, sw-gb no_std, standalone action_notes)
+try {
+    $bad = @()
+    foreach ($case in @(
+        @{ File = 'examples\v10_demo.prism'; Args = @('check', 'examples\v10_demo.prism', '--profile', 'v10', '--lib-dir', 'stdlib') },
+        @{ File = 'examples\swgb_demo.prism'; Args = @('check', 'examples\swgb_demo.prism', '--profile', 'sw-gb', '--lib-dir', 'stdlib') },
+        @{ File = 'examples\action_notes.prism'; Args = @('check', 'examples\action_notes.prism', '--lib-dir', 'stdlib') }
+    )) {
+        if (-not (Test-Path -LiteralPath $case.File)) { $bad += "$($case.File) missing"; continue }
+        $r = Invoke-Native $prismExe $case.Args
+        if ($r.Code -ne 0) { $bad += "$($case.File) exit=$($r.Code): $($r.Output)" }
+    }
+    foreach ($pair in @(
+        @{ Name = 'help'; Args = @('--help') },
+        @{ Name = 'version'; Args = @('--version') }
+    )) {
+        $r = Invoke-Native $prismExe $pair.Args
+        if ($r.Code -ne 0 -or $r.Output.Length -lt 10) { $bad += "prism $($pair.Name) exit=$($r.Code)" }
+    }
+    if ($bad.Count -eq 0) { Write-Pass 'v1.0 profile examples' 'v10/sw-gb/action_notes check + --help/--version OK' }
+    else { Write-Fail 'v1.0 profile examples' ($bad -join '; ') }
+} catch { Write-Fail 'v1.0 profile examples' $_.Exception.Message }
 
 $script:Results | ForEach-Object { Write-Host $_ }
 $failedCount = @($script:Results | Where-Object { $_ -match '^\[FAIL\]' }).Count

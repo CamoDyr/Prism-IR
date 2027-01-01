@@ -79,7 +79,7 @@ pub fn render_json(m: &ProgramMap) -> String {
     let loops = m.nodes.iter().filter(|n| n.has_loop).count();
     let io_fns = m.nodes.iter().filter(|n| !n.io_forms.is_empty()).count();
     format!(
-        "{{\n  \"schema\": \"prism.map/1\",\n  \"generator\": \"VibeMap Native MVP\",\n  \"compiler_version\": \"0.4.1\",\n  \"hardening\": \"v0.6\",\n  \"fuel\": {{\"default\": 100000, \"max_call_depth\": 64}},\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}, \"edges\": {}, \"call_sites\": {}, \"loop_functions\": {}, \"io_functions\": {}, \"by_capability\": {{\"none\": {}, \"fs_read\": {}, \"fs_write\": {}}}}},\n  \"modules\": [\n{}\n  ],\n  \"nodes\": [\n{}\n  ],\n  \"edges\": [\n{}\n  ]\n}}\n",
+        "{{\n  \"schema\": \"prism.map/1\",\n  \"generator\": \"VibeMap Native MVP\",\n  \"compiler_version\": \"1.0.0\",\n  \"hardening\": \"v0.6\",\n  \"fuel\": {{\"default\": 100000, \"max_call_depth\": 64}},\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}, \"edges\": {}, \"call_sites\": {}, \"loop_functions\": {}, \"io_functions\": {}, \"by_capability\": {{\"none\": {}, \"fs_read\": {}, \"fs_write\": {}}}}},\n  \"modules\": [\n{}\n  ],\n  \"nodes\": [\n{}\n  ],\n  \"edges\": [\n{}\n  ]\n}}\n",
         m.source_sha256,
         m.modules.len(),
         m.functions,

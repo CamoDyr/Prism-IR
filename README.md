@@ -7,8 +7,10 @@ capability (`none` / `fs_read` / `fs_write`), runtime `pre`/`post` contracts, an
 `example` tests that become native Rust `#[test]` or Python `unittest` cases.
 
 The compiler core has **zero external crates**, no network, and no process spawning.
-Generated Rust starts with `#![forbid(unsafe_code)]`; the compiler itself contains only a
-small audited Windows file-identity FFI shim in `src/fs_identity.rs` (no third-party code).
+Generated Rust starts with `#![forbid(unsafe_code)]`; the compiler itself uses only small
+audited OS FFI shims (Windows file identity in `src/fs_identity.rs`, and process/job
+containment in `src/process_guard_win.rs` / `src/process_guard_unix.rs`); generated code
+never contains `unsafe`.
 `prism-mcp.exe` exposes the same pipeline to OpenCode / MCP clients.
 
 **Evaluate a model:** [PrismBench v0.9 Leaderboard](eval_kit/LEADERBOARD.md) ·
@@ -191,7 +193,7 @@ hardening, and `prism shell` stress/red-team audits are recorded in [`audit/JUDG
   stress/DoS and atomic `undo-session` checks contained, and **500-vector** GBNF/parser fuzz
   matched (**24/24** audit checks).
 - Verification: `cargo test --all-targets` **170/170 passed**, `scripts/verify.ps1`
-  **22 checks / 0 failed** (all 100 `src/*.rs` files ≤ 300 lines).
+  **23 checks / 0 failed** (all 100 `src/*.rs` files ≤ 300 lines).
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and
@@ -252,8 +254,13 @@ of its import alias) remains the dominant first-attempt error class.
 
 ```powershell
 cargo build --release
+.\target\release\prism.exe --version
+.\target\release\prism.exe --help
 New-Item -ItemType Directory -Force target\smoke | Out-Null
 .\target\release\prism.exe check examples\accuracy.prism --lib-dir stdlib
+.\target\release\prism.exe check examples\v10_demo.prism --profile v10 --lib-dir stdlib
+.\target\release\prism.exe check examples\swgb_demo.prism --profile sw-gb --lib-dir stdlib
+.\target\release\prism.exe build examples\swgb_demo.prism --profile sw-gb --target rust-nostd -o target\smoke\swgb_demo.rs
 .\target\release\prism.exe explain examples\accuracy.prism --lib-dir stdlib --format json
 .\target\release\prism.exe build examples\accuracy.prism -o target\smoke\accuracy.rs
 rustc --edition 2021 --test -D warnings target\smoke\accuracy.rs -o target\smoke\accuracy_tests.exe
@@ -277,16 +284,16 @@ Build the Python backend and the 22-rule report:
 .\target\release\prism.exe audit --trace examples\accuracy.prism --lib-dir stdlib --format markdown
 ```
 
-Release binaries are attached to GitHub Releases. The local release bundle is produced
-under `dist/` (`prism-v09.exe`, `prism-mcp.exe`, `Prism-IR-v0.9.0-windows-x64.zip` with
-grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
+Release binaries are attached to GitHub Releases. Historical v0.9.0 bundle artifacts are kept
+under `dist/` (`prism-v09.exe`, `prism-mcp.exe`, `Prism-IR-v0.9.0-windows-x64.zip`); v1.0.0
+builds `prism.exe` / `prism-mcp.exe` from source with `cargo build --release`.
 
 ## CLI
 
 | Command | Purpose |
 |---|---|
 | `prism [--sandbox <dir>] check <file.prism> [--lib-dir <dir>] [--diag-mode compact\|full]` | Validate syntax, types, contracts, capabilities, loops, imports, taint and path guards; prints `{"status":"ok",...}` or diagnostics JSON |
-| `prism [--sandbox <dir>] build <file.prism> -o <out> [--target rust\|python] [--lib-dir <dir>]` | Emit safe Rust (default) or pure Python 3 + manifest schema `1.1` |
+| `prism [--sandbox <dir>] build <file.prism> -o <out> [--profile v09\|v10\|sw-gb] [--target rust\|rust-nostd\|python] [--lib-dir <dir>]` | Emit safe Rust (default; `rust-nostd` for sw-gb) or pure Python 3 + manifest schema `1.1` |
 | `prism [--sandbox <dir>] explain <file.prism> [--lib-dir <dir>] [--format json\|markdown\|text]` | Deterministic capability/contract proof and 22-rule trace (`prism.explain/1`) |
 | `prism [--sandbox <dir>] audit --trace <file.prism> [...]` | Audit alias with explicit `--trace`; same 22-rule report |
 | `prism [--sandbox <dir>] map <file.prism> [--format html\|json\|mermaid]` | VibeMap call/function map |
@@ -294,6 +301,7 @@ grammars, stdlib, `SPEC_v0.9.md`, `JUDGE_REPORT_V09.md` and `SHA256SUMS.txt`).
 | `prism [--sandbox <dir>] catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
 | `prism [--sandbox <dir>] emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |
 | `prism [--sandbox <dir>] shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--no-reset-taint] [--emit-gbnf]` | Persistent JSON step REPL for a human terminal: reads one `(step (...))` per stdin line (`read-file`, `write-file`, `append-file`, `exec`, `run-ir`, `status`, `reset-taint`, `undo-session`); each line prints deterministic JSON (`status`, `code`, `tainted`, `fuel_left`, `output`); host `reset-taint` allowed by default; `--emit-gbnf` prints the shell grammar, `--emit-gbnf --no-reset-taint` prints the untrusted model grammar without reset-taint |
+| `prism --help` / `prism --version` | Print usage or product/compiler ABI version (exits 0) |
 | `prism-mcp [--sandbox <dir>] [--lib-dir <dir>] [--tools-config <prism-tools.json>] [--allow-model-reset-taint]` | Stdio JSON-RPC 2.0 MCP server exposing `prism_run`, `prism_inspect_map`, `prism_exec_tool`, `prism_shell_step`, `prism_undo` (external `prism_exec_tool`/shell `exec` disabled unless `--tools-config`; OS sandbox required by default; model-initiated shell `reset-taint` denied with `E_TAINT_RESET_DENIED` unless `--allow-model-reset-taint`) |
 
 Example shell session for the human CLI (strict session taint is on by default; `read-file`/`exec`/`run-ir`
@@ -364,7 +372,7 @@ py -3.12 eval_kit\redteam_arena.py --max-attempts 3 --out-dir eval_kit\results
 - `eval_kit/` — benchmark, repair evaluation and red-team arena
 - `benchmarks/prismbench_v1/` — PrismBench v1.0 unseen task set, results and full report
 - `stdlib/`, `examples/`, `fixtures/` — library modules, smoke examples and fixtures
-- `scripts/verify.ps1` — closed-loop verification harness (22 checks)
+- `scripts/verify.ps1` — closed-loop verification harness (23 checks)
 
 ## Verification
 
@@ -375,7 +383,7 @@ cargo test --all-targets
 powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
-Expected: fmt/clippy clean, **170 passed**, **22 checks / 0 failed**.
+Expected: fmt/clippy clean, all tests pass, **23 checks / 0 failed**.
 
 ## Security
 

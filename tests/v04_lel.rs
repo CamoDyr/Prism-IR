@@ -69,7 +69,7 @@ fn v04_lel_builds_runs_and_manifest_hashes_libraries() {
     assert!(c.rust.contains("crate::finance::tax_total("));
     assert!(c.rust.contains("crate::math::percent_i64("));
     assert!(c.manifest.contains("\"schema_version\":\"1.1\""));
-    assert!(c.manifest.contains("\"compiler_version\":\"0.4.1\""));
+    assert!(c.manifest.contains("\"compiler_version\":\"1.0.0\""));
     for name in ["math.prism", "finance.prism", "visual.prism"] {
         let bytes = fs::read(stdlib.join(name)).unwrap();
         let hash = prism::sha256::sha256_hex(&bytes);

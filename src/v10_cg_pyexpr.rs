@@ -154,7 +154,7 @@ impl PyGen {
         inner.insert(l.acc.clone(), av.clone());
         let step = self.expr(&l.step, &inner);
         format!(
-            "_prism_loop({}, {}, {}, lambda {}, {}: {}, {}, fuel)",
+            "_prism_loop({}, {}, lambda: {}, lambda {}, {}: {}, {}, fuel)",
             start, end, init, iv, av, step, l.max_steps
         )
     }

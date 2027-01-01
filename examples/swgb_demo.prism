@@ -1,0 +1,19 @@
+; sw-gb (S&W:GB) no_std profile smoke example:
+;   prism check examples/swgb_demo.prism --profile sw-gb --lib-dir stdlib
+;   prism build examples/swgb_demo.prism --profile sw-gb --target rust-nostd -o out.rs
+
+(fn clamp_small ((x u32)) -> u32
+  (cap none)
+  (pre (<= x 1000))
+  (post (<= result 100))
+  (example (x 7) => 7)
+  (example (x 400) => 100)
+  (if (> x 100) 100 x))
+
+(fn first_byte ((b (bytes 16))) -> u8
+  (cap none)
+  (pre (> (bytes-len b) 0))
+  (post (<= result 255))
+  (example (b b"A") => 65)
+  (example (b b"Bz") => 66)
+  (byte-at-or b 0 0))

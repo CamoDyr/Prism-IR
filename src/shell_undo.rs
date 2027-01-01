@@ -62,8 +62,8 @@ impl ShellSession {
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        let mut prepared: Vec<(String, PathBuf, Option<Vec<u8>>)> =
-            Vec::with_capacity(entries.len());
+        type Prepared = (String, PathBuf, Option<Vec<u8>>, Option<Vec<u8>>);
+        let mut prepared: Vec<Prepared> = Vec::with_capacity(entries.len());
         for (rel, original) in entries {
             let path = self.resolve_path(&rel)?;
             match fs::symlink_metadata(&path) {
@@ -97,12 +97,6 @@ impl ShellSession {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                 Err(e) => return Err(undo_diag(&rel, format!("Cannot inspect '{}': {}", rel, e))),
             }
-            prepared.push((rel, path, original));
-        }
-        let mut applied: Vec<(String, PathBuf, Option<Vec<u8>>)> = Vec::new();
-        let mut restored = 0usize;
-        let mut removed = 0usize;
-        for (rel, path, original) in prepared {
             let prior = match fs::read(&path) {
                 Ok(bytes) => Some(bytes),
                 Err(e) if e.kind() == io::ErrorKind::NotFound => None,
@@ -113,6 +107,12 @@ impl ShellSession {
                     ))
                 }
             };
+            prepared.push((rel, path, original, prior));
+        }
+        let mut applied: Vec<(String, PathBuf, Option<Vec<u8>>)> = Vec::new();
+        let mut restored = 0usize;
+        let mut removed = 0usize;
+        for (rel, path, original, prior) in prepared {
             let result: io::Result<()> = match &original {
                 Some(bytes) => match atomic_write(&path, bytes) {
                     Ok(()) => {

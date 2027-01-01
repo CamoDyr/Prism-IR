@@ -1,0 +1,19 @@
+; v10 profile smoke example: arrays, fold callback, bytes, and taint-safe file I/O are
+; covered across fixtures/tests; this standalone module checks in one command:
+;   prism check examples/v10_demo.prism --profile v10 --lib-dir stdlib
+
+(fn add_i64 ((acc i64) (x i64)) -> i64
+  (cap none)
+  (pre (and (and (>= acc -1000000) (<= acc 1000000)) (and (>= x -1000000) (<= x 1000000))))
+  (post (== result (+ acc x)))
+  (example (acc 0) (x 1) => 1)
+  (example (acc 2) (x 3) => 5)
+  (+ acc x))
+
+(fn sum_list ((a (arr i64 8))) -> i64
+  (cap none)
+  (pre (<= (len a) 8))
+  (post (>= result 0))
+  (example (a (array-cap 8 1 2 3)) => 6)
+  (example (a (array-cap 8 4 5)) => 9)
+  (fold add_i64 0 a))

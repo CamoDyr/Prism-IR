@@ -234,6 +234,12 @@ fn main() {
             exit(2);
         }
     };
+    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
+        prism::cli_support::print_help();
+    }
+    if args.len() == 1 && matches!(args[0].as_str(), "--version" | "-V") {
+        prism::cli_support::print_version();
+    }
     let terminal = std::io::stdin().is_terminal();
     if args.is_empty() && terminal {
         interactive::run();

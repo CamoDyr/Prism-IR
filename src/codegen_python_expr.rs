@@ -173,18 +173,19 @@ impl PyGen {
                 self.emit_value(&l.start, &start, level, env, out);
                 self.emit_value(&l.end, &end, level, env, out);
                 let acc = py_var(&l.acc);
-                self.emit_value(&l.init, &acc, level, env, out);
                 out.push_str(&format!(
                     "{}_prism_fuel_charge(fuel, \"loop_bounded entry\")\n",
                     ind(level)
                 ));
                 out.push_str(&format!("{}{} = ({} - {})\n", ind(level), span, end, start));
                 out.push_str(&format!(
-                    "{}assert {} <= {}, \"Loop bound exceeded\"\n",
+                    "{}if {} > {}:\n{}    raise RuntimeError(\"Loop bound exceeded\")\n",
                     ind(level),
                     span,
-                    l.max_steps
+                    l.max_steps,
+                    ind(level)
                 ));
+                self.emit_value(&l.init, &acc, level, env, out);
                 let idx = py_var(&l.index);
                 out.push_str(&format!(
                     "{}for {} in __prism_range({}, {}):\n",

@@ -269,11 +269,7 @@ pub fn resolve_lib_dir_checked(
     })?;
     let sandbox_canon = fs::canonicalize(sandbox_root).map_err(|e| {
         lib_io(
-            format!(
-                "Cannot canonicalize sandbox '{}': {}",
-                sandbox_root.display(),
-                e
-            ),
+            format!("Cannot canonicalize sandbox '<sandbox>': {}", e),
             "Check sandbox directory permissions.",
         )
     })?;

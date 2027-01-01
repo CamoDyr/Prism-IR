@@ -112,7 +112,7 @@ def _prism_loop(start, end, init, step, max_steps, fuel):
         raise RuntimeError("Loop bound exceeded")
     _prism_charge(fuel, 1, "loop")
     i = start
-    acc = init
+    acc = init()
     while i < end:
         _prism_charge(fuel, 1, "loop")
         acc = step(i, acc)

@@ -86,7 +86,7 @@ use std::path::Path;
 use ast::Module;
 use diagnostics::{DiagMode, Diagnostic};
 
-pub const COMPILER_VERSION: &str = "0.4.1";
+pub const COMPILER_VERSION: &str = "1.0.0";
 pub const PRODUCT_VERSION: &str = "1.0.0";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(c.test_count, 2);
         assert!(c.rust.starts_with("#![forbid(unsafe_code)]\n"));
         assert!(c.manifest.contains("\"schema_version\":\"1.1\""));
-        assert!(c.manifest.contains("\"compiler_version\":\"0.4.1\""));
+        assert!(c.manifest.contains("\"compiler_version\":\"1.0.0\""));
         assert!(c
             .manifest
             .contains("\"params\":[\"hits:u32\",\"total:u32\"]"));

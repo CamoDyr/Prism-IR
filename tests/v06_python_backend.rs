@@ -117,7 +117,7 @@ fn python_backend_cli_manifest_and_examples_pass() {
     }
     let manifest_text = fs::read_to_string(&manifest).unwrap();
     assert!(manifest_text.contains("\"schema_version\":\"1.1\""));
-    assert!(manifest_text.contains("\"compiler_version\":\"0.4.1\""));
+    assert!(manifest_text.contains("\"compiler_version\":\"1.0.0\""));
     let hash = prism::sha256::sha256_hex(code.as_bytes());
     assert!(manifest_text.contains("\"target\":\"python\""));
     assert!(manifest_text.contains(&format!("\"code_sha256\":\"{}\"", hash)));
@@ -343,7 +343,7 @@ assert m.idiv(-7, -2, f()) == 3
 try:
     m.guard(0, f())
     raise SystemExit("precondition did not fail")
-except AssertionError as exc:
+except RuntimeError as exc:
     assert "Precondition failed: (> x 0)" in str(exc), str(exc)
 try:
     m.inc(9223372036854775807, f())

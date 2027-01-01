@@ -19,7 +19,54 @@ use crate::shell_exec::{FUEL_READ, FUEL_WRITE};
 use crate::shell_ops::{FUEL_EXEC, FUEL_RUN_IR};
 use crate::shell_state::ShellSession;
 
-pub(crate) fn annotate(shell: &ShellSession, mut outcome: ToolOutcome) -> ToolOutcome {
+fn path_variants(root: &std::path::Path) -> Vec<String> {
+    let raw = root.to_string_lossy().into_owned();
+    let mut vars = vec![raw.clone()];
+    if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        vars.push(stripped.to_string());
+    }
+    let canon = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let craw = canon.to_string_lossy().into_owned();
+    vars.push(craw.clone());
+    if let Some(stripped) = craw.strip_prefix(r"\\?\") {
+        vars.push(stripped.to_string());
+    }
+    vars.push(raw.replace('\\', "/"));
+    vars.retain(|v| v.len() > 3);
+    vars.sort_by_key(|v| std::cmp::Reverse(v.len()));
+    vars.dedup();
+    vars
+}
+
+fn redact_text(text: &str, vars: &[String]) -> String {
+    let mut out = text.to_string();
+    for v in vars {
+        out = out.replace(v, "<sandbox>");
+        let escaped = v.replace('\\', "\\\\");
+        if escaped != *v {
+            out = out.replace(&escaped, "<sandbox>");
+        }
+    }
+    out
+}
+
+fn redact_json(value: &mut Json, vars: &[String]) {
+    match value {
+        Json::Str(s) => *s = redact_text(s, vars),
+        Json::Arr(items) => items.iter_mut().for_each(|v| redact_json(v, vars)),
+        Json::Obj(items) => {
+            for (_, v) in items {
+                redact_json(v, vars);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn annotate(shell: &ShellSession, mut outcome: ToolOutcome) -> ToolOutcome {
+    let vars = path_variants(&shell.sandbox_root);
+    redact_json(&mut outcome.structured, &vars);
+    outcome.text = redact_text(&outcome.text, &vars);
     let text_is_structured =
         crate::mcp_json::parse(&outcome.text).ok().as_ref() == Some(&outcome.structured);
     if let Json::Obj(items) = &mut outcome.structured {

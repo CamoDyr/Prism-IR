@@ -74,8 +74,23 @@ impl Checker {
         msg: impl Into<String>,
         hint: impl Into<String>,
     ) {
-        self.diags
-            .push(Diagnostic::new(code, node, line, col, msg, hint));
+        const MAX_DIAGNOSTICS: usize = 128;
+        if self.diags.len() < MAX_DIAGNOSTICS {
+            self.diags
+                .push(Diagnostic::new(code, node, line, col, msg, hint));
+        } else if self.diags.len() == MAX_DIAGNOSTICS {
+            self.diags.push(Diagnostic::new(
+                "E_DIAG_LIMIT",
+                "diagnostics",
+                u32::MAX as usize,
+                u32::MAX as usize,
+                format!(
+                    "Diagnostic limit reached ({}); further diagnostics suppressed",
+                    MAX_DIAGNOSTICS
+                ),
+                "Fix the first reported diagnostics; additional ones are omitted to bound output size.",
+            ));
+        }
     }
 
     fn add_edge(&mut self, callee: &str) {

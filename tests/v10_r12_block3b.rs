@@ -156,13 +156,14 @@ fn rule_status_and_manifest_schema_across_profiles_and_targets() {
         let status = |id: &str| report.rules.iter().find(|r| r.id == id).unwrap().status;
         assert_eq!(status("R18"), "not_evaluated");
         assert_eq!(status("R21"), "not_evaluated");
-        assert_eq!(status("R17"), "pass");
         assert_eq!(status("R20"), "pass");
         if target == "python" {
+            assert_eq!(status("R17"), "not_evaluated");
             assert!(report.rust_sha256.is_empty());
             assert_eq!(report.code_sha256.len(), 64);
             assert_eq!(status("R28"), "not_evaluated");
         } else {
+            assert_eq!(status("R17"), "pass");
             assert_eq!(report.rust_sha256, report.code_sha256);
         }
         if target == "rust-nostd" {

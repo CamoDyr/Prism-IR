@@ -369,6 +369,7 @@ shape (same fields and ordering guarantees as v0.9.0):
 | `E_ARRAY_ELEM` | Disallowed non-scalar array element type |
 | `E_BYTES_CAP` | Invalid/missing byte capacity, oversized byte literal, or bare `bytes` in `sw-gb` |
 | `E_STACK_BUDGET` | `sw-gb` call-chain stack accounting exceeds 65536 bytes |
+| `E_DIAG_LIMIT` | More than 128 v10 checker diagnostics were produced; output is bounded with this summary diagnostic |
 | `E_SW_GB_CONTRACT` | Missing required explicit `pre`/`post` contract in `sw-gb` |
 | `E_SW_GB_CAP` | Non-`none` capability, I/O, or impure callback in `sw-gb` |
 | `E_SW_GB_TYPE` | Forbidden type in `sw-gb` (notably `str`) |

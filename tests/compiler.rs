@@ -86,7 +86,7 @@ fn manifest_fields_match_spec_and_hashes() {
     let c = prism::compile_source(&src).unwrap();
     let m = &c.manifest;
     assert!(m.contains("\"schema_version\":\"1.1\""));
-    assert!(m.contains("\"compiler_version\":\"0.4.1\""));
+    assert!(m.contains("\"compiler_version\":\"1.0.0\""));
     assert!(m.contains("\"params\":[\"hits:u32\",\"total:u32\"]"));
     assert!(m.contains("\"return_type\":\"f64\""));
     assert!(m.contains("\"capability\":\"none\""));

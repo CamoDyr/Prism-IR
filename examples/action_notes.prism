@@ -1,3 +1,7 @@
+; Standalone legacy (v09/default) filesystem smoke example.
+; Every function creates the file it reads, so generated tests do not depend
+; on pre-existing files under sandbox/.
+
 (fn save_note ((text str)) -> bool
   (cap fs_write)
   (pre (!= text ""))
@@ -16,12 +20,12 @@
   (cap fs_read)
   (pre true)
   (post true)
-  (example => true)
-  (file-exists "verify_fixtures/note.txt"))
+  (example => false)
+  (file-exists "missing_note.txt"))
 
 (fn read_note () -> str
-  (cap fs_read)
+  (cap fs_write)
   (pre true)
   (post (!= result ""))
   (example => "hello prism")
-  (read-file "verify_fixtures/note.txt"))
+  (if (write-file "notes/read.txt" "hello prism") (read-file "notes/read.txt") ""))

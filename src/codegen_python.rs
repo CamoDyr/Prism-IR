@@ -118,9 +118,10 @@ impl PyGen {
             self.emit_value(&c.expr, &cond, 2, &env, out);
             let msg = format!("Precondition failed: {}", c.expr.canon);
             out.push_str(&format!(
-                "{}assert {}, {}\n",
+                "{}if not {}:\n{}    raise RuntimeError({})\n",
                 ind(2),
                 cond,
+                ind(2),
                 py_string_literal(&msg)
             ));
         }
@@ -136,9 +137,10 @@ impl PyGen {
             self.emit_value(&c.expr, &cond, 2, &post_env, out);
             let msg = format!("Postcondition failed: {}", c.expr.canon);
             out.push_str(&format!(
-                "{}assert {}, {}\n",
+                "{}if not {}:\n{}    raise RuntimeError({})\n",
                 ind(2),
                 cond,
+                ind(2),
                 py_string_literal(&msg)
             ));
         }

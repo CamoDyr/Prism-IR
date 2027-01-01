@@ -1,12 +1,13 @@
-# Security & Threat Model (Prism-IR v0.9.0)
+# Security & Threat Model (Prism-IR v1.0.0)
 
 This document states honestly what Prism-IR guarantees at the compiler/sandbox level, what
 Poka-Yoke guards close by default, and what remains the responsibility of the administrator.
 Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
 `tests/v08_round7_hardening.rs`, and Round 8 `prism shell` stress & red-team audit,
 `tests/v09_prism_shell.rs`) and audit findings are recorded in
-[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v0.9.0 compiler:
-`cargo test --all-targets` **170/170 passed**, `scripts/verify.ps1` **22 checks / 0 failed**.
+[`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v1.0.0 compiler: `cargo test --all-targets` passes, `scripts/verify.ps1`
+**23 checks / 0 failed**. Round 12?13 security reviews and residual risks are summarized in
+the release audit notes.
 
 ## 1. Security guarantees (mathematical / compiler-level)
 
