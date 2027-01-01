@@ -99,6 +99,9 @@ fn prism_sandbox_component_rejected(name: &str) -> bool {
         || name == ".."
         || name.ends_with('.')
         || name.ends_with(' ')
+        // Windows 8.3 short names (`CARGOT~1.TOM`, `CA8A3~1.TOM`) can alias a
+        // protected name on case/8.3-sensitive lookups, so reject the `~` form.
+        || name.contains('~')
         || prism_sandbox_reserved(name)
         || prism_sandbox_protected(name)
 }

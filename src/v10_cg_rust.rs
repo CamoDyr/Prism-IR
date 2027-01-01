@@ -181,7 +181,7 @@ impl RustGen {
             ret_ty
         ));
         out.push_str(
-            "    if depth > 64 {\n        return Err(PrismError::DepthExceeded);\n    }\n",
+            "    if depth >= 64 {\n        return Err(PrismError::DepthExceeded);\n    }\n",
         );
         out.push_str("    prism_charge(fuel, 1)?;\n");
         out.push_str(&format!(

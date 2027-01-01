@@ -82,10 +82,13 @@ def __prism_protected_name(part: str) -> bool:
 
 
 def __prism_component_rejected(part: str) -> bool:
+    # Windows 8.3 short names (`CARGOT~1.TOM`, `CA8A3~1.TOM`) may alias a
+    # protected name; reject the `~` form outright.
     return (
         part in ("", ".", "..")
         or part.endswith(".")
         or part.endswith(" ")
+        or "~" in part
         or __prism_reserved_name(part)
         or __prism_protected_name(part)
     )

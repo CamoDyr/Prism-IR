@@ -321,7 +321,7 @@ fn manifest_and_explain_use_real_library_artifacts() {
     assert!(json.contains("\"profile\": \"v10\""));
     assert!(json.contains("\"target\": \"python\""));
     assert!(json.contains("\"fuel_default\":100010"));
-    assert!(json.contains("\"fs_max_total_write_bytes\":null"));
+    assert!(json.contains("\"fs_max_total_write_bytes\":5242880"));
     assert!(json.contains("\"rust_sha256\": null"));
     let markdown = render_markdown(&report);
     assert!(markdown.contains("Trace of all 28 safety rules"));

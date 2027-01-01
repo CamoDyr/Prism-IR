@@ -5,19 +5,20 @@
 //! inode. Reads are bounded before allocation. The v1.0 Rust backend reuses
 //! these fragments; `str` values are `Cow<'static, str>`, never leaked.
 //!
-//! Hardlink policy: `write-file` atomically replaces the sandbox name (the
-//! outside target is never modified); `read-file`, `file-exists`, and
-//! `append-file` reject hardlinked files before reading, so outside content
-//! is never copied into the sandbox. That rejection uses the Unix `nlink`
-//! count. WAIVED RESIDUAL (Windows generated Rust): safe `std` exposes no
-//! hardlink count on Windows (`number_of_links` is unstable and FFI would
-//! need `unsafe`, which generated code forbids), so Windows Rust
-//! read/exists/append cannot distinguish a hardlink; atomic rename still
-//! protects the outside target from modification. Generated Python rejects
-//! hardlinked read/exists/append on every platform via `st_nlink`, and its
-//! `write-file` likewise atomically replaces the name and returns true.
-//! Tests encode the Windows-Rust residual explicitly instead of claiming
-//! full parity.
+//! Hardlink policy: `write-file` atomically replaces the sandbox name on every
+//! backend, so the outside target is never modified. On Unix (and for generated
+//! Python on every platform, via `st_nlink`) `read-file`, `file-exists`, and
+//! `append-file` reject hardlinked files before reading, so outside content is
+//! never copied into the sandbox. That rejection uses the Unix `nlink` count.
+//! WAIVED RESIDUAL (Windows generated Rust): safe `std` exposes no hardlink
+//! count on Windows (`number_of_links` is unstable and FFI would need `unsafe`,
+//! which generated code forbids), so Windows Rust read/exists/append cannot
+//! distinguish a hardlink and may read or copy the hardlinked content; atomic
+//! rename still guarantees the outside target is never modified. Generated
+//! Python rejects hardlinked read/exists/append on every platform via
+//! `st_nlink`, and its `write-file` likewise atomically replaces the name and
+//! returns true. Tests encode the Windows-Rust residual explicitly instead of
+//! claiming full parity.
 
 pub(crate) const ATOMIC_WRITE: &str = r#"static PRISM_FS_TMP_SEQ: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);

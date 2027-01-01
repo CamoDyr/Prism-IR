@@ -35,7 +35,11 @@ fn prism(dir: &Path, args: &[&str]) -> Output {
 
 fn build(dir: &Path, src: &str, profile: Option<&str>, target: &str) -> PathBuf {
     fs::write(dir.join("prog.prism"), src).unwrap();
-    let out_name = if target == "rust" { "out.rs" } else { "out.py" };
+    let out_name = if target.starts_with("rust") {
+        "out.rs"
+    } else {
+        "out.py"
+    };
     let mut args: Vec<String> = vec!["build".into(), "prog.prism".into()];
     if let Some(profile) = profile {
         args.push("--profile".into());
@@ -82,7 +86,7 @@ fn python_cmd() -> (String, Vec<String>) {
 }
 
 fn run_generated(dir: &Path, generated: &Path, target: &str) -> Output {
-    if target == "rust" {
+    if target.starts_with("rust") {
         let exe = generated.with_extension("test.exe");
         let out = Command::new("rustc")
             .args(["--edition", "2021", "--test", "-D", "warnings"])
@@ -351,7 +355,12 @@ fn protected_src(target: &str) -> String {
         "true"
     };
     let alias = if cfg!(windows) {
-        "(fn w_alias () -> bool (cap fs_write) (pre true) (post true) (example => false) (write-file \"CARGO~1.TOM\" \"PWNED\"))\n"
+        // 8.3 short-name aliases: every `~` form is rejected outright, so these
+        // stay false whether or not the filesystem owns that exact short name.
+        "(fn w_alias () -> bool (cap fs_write) (pre true) (post true) (example => false) (write-file \"CARGO~1.TOM\" \"PWNED\"))\n\
+         (fn a_alias () -> bool (cap fs_write) (pre true) (post true) (example => false) (append-file \"CARGO~2.TOM\" \"PWNED\"))\n\
+         (fn w_alias2 () -> bool (cap fs_write) (pre true) (post true) (example => false) (write-file \"CA8A3~1.TOM\" \"PWNED\"))\n\
+         (fn r_alias () -> str (cap fs_read) (pre true) (post true) (example => \"\") (read-file \"CARGO~1.TOM\"))\n"
     } else {
         ""
     };
@@ -675,6 +684,48 @@ fn append_quota_empty_and_small_appends() {
             !sandbox.join("z.txt").exists(),
             "v10 {target} quota exceeded"
         );
+    }
+}
+
+#[test]
+fn v10_call_depth_boundary_is_exactly_64_frames() {
+    fn chain(len: usize) -> String {
+        let mut src = String::new();
+        for i in 0..len {
+            let body = if i + 1 == len {
+                "x".to_string()
+            } else {
+                format!("(call step{} x)", i + 1)
+            };
+            src.push_str(&format!(
+                "(fn step{} ((x u32)) -> u32 (cap none) (pre true) (post true) (example (x 1) => 1) {})\n",
+                i, body
+            ));
+        }
+        src
+    }
+    for (profile, target) in [
+        (Some("v10"), "rust"),
+        (Some("v10"), "python"),
+        (Some("sw-gb"), "rust-nostd"),
+    ] {
+        for (len, expect_ok) in [(64usize, true), (65usize, false)] {
+            let dir = temp_dir("depthbound");
+            let generated = build(&dir, &chain(len), profile, target);
+            let out = run_generated(&dir, &generated, target);
+            let text = combined(&out);
+            assert_eq!(
+                out.status.success(),
+                expect_ok,
+                "{profile:?}/{target} chain len {len}: {text}"
+            );
+            if !expect_ok {
+                assert!(
+                    text.contains("call depth exceeded") || text.contains("DepthExceeded"),
+                    "{profile:?}/{target} chain len {len} missing depth error: {text}"
+                );
+            }
+        }
     }
 }
 

@@ -448,7 +448,10 @@ Verification requirements for the v1.0 development line:
   skipping them: uppercase `.PRISM`, non-regular `.prism` entries, hardlinks,
   invalid names/exports, and libraries failing capability/type/contract/example
   checks are errors (`E_IMPORT` for catalog-entry problems). Only lowercase
-  `.prism` regular files are catalog libraries.
+  `.prism` regular files are catalog libraries. A catalog scan therefore never
+  accepts a hardlinked entry, while `use` loading during `check`/`build`/`explain`
+  enforces containment by canonical path (`--lib-dir` prefix after
+  `fs::canonicalize`, escaping symlinks rejected) rather than by link count.
 - `--force` only permits replacing an existing ordinary output. It never overrides
   protected project/secret paths, the source file, `--lib-dir` libraries (matched
   case-insensitively, including `.PRISM`), duplicate outputs (case-insensitive on

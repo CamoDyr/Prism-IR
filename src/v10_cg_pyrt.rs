@@ -14,10 +14,9 @@ class _PrismCallGuard:
     _depth = 0
 
     def __enter__(self):
-        _PrismCallGuard._depth += 1
-        if _PrismCallGuard._depth > 64:
-            _PrismCallGuard._depth -= 1
+        if _PrismCallGuard._depth >= 64:
             raise RuntimeError("Prism-IR call depth exceeded (max_call_depth = 64)")
+        _PrismCallGuard._depth += 1
         return self
 
     def __exit__(self, exc_type, exc, tb):

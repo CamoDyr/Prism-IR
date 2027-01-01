@@ -169,7 +169,7 @@ pub fn render_markdown(r: &ExplainReport) -> String {
         }
         _ => {
             out.push_str("| Sandbox max single file | `1_048_576` bytes (1 MiB) |\n");
-            out.push_str("| Sandbox max total write | not enforced by generated runtime |\n");
+            out.push_str("| Sandbox max total write | `5_242_880` bytes (5 MiB) |\n");
         }
     }
     if report_profile(r) != "sw-gb" {

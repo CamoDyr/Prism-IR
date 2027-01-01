@@ -49,8 +49,9 @@ pub(crate) fn resource_bounds_json(r: &ExplainReport) -> String {
     let fuel_default = if profile == "v09" { 100000 } else { 100010 };
     let (file_bytes, total_write) = match profile {
         "sw-gb" => ("null", "null"),
-        "v09" => ("1048576", "5242880"),
-        _ => ("1048576", "null"),
+        // v0.9 and v1.0 generated runtimes both enforce 1 MiB per file and a
+        // 5 MiB per-run total write quota.
+        _ => ("1048576", "5242880"),
     };
     format!(
         "{{\"fuel_param\":{},\"fuel_default\":{},\"max_call_depth\":64,\"fs_max_file_bytes\":{},\"fs_max_total_write_bytes\":{},\"taint_rule\":\"E_TAINT_PATH\"}}",
