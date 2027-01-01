@@ -192,8 +192,8 @@ hardening, and `prism shell` stress/red-team audits are recorded in [`audit/JUDG
   cross-platform hardlink rejection, session taint, MCP TOCTOU), **RS13–RS20** 5,000-step
   stress/DoS and atomic `undo-session` checks contained, and **500-vector** GBNF/parser fuzz
   matched (**24/24** audit checks).
-- Verification: `cargo test --all-targets` **170/170 passed**, `scripts/verify.ps1`
-  **23 checks / 0 failed** (all 100 `src/*.rs` files ≤ 300 lines).
+`cargo test --all-targets` **271 passed**, `scripts/verify.ps1`
+  **23 checks / 0 failed** (all 165 `src/*.rs` files <= 300 lines).
 
 Honest residual limitation (see `SECURITY.md` and report §9.4):
 - **D1 (Windows only; closed on Unix):** on Unix, generated Rust `read-file` and

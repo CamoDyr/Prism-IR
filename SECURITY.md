@@ -2,9 +2,9 @@
 
 This document states honestly what Prism-IR guarantees at the compiler/sandbox level, what
 Poka-Yoke guards close by default, and what remains the responsibility of the administrator.
-Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
-`tests/v08_round7_hardening.rs`, and Round 8 `prism shell` stress & red-team audit,
-`tests/v09_prism_shell.rs`) and audit findings are recorded in
+Audit rounds (including Rounds 1?13: OS-sandbox/environment hardening, shell stress and
+red-team audits, Round 12/13 independent reviews, `tests/v08_round7_hardening.rs`,
+`tests/v09_prism_shell.rs`) and their findings are recorded in
 [`audit/JUDGE_REPORT_V09.md`](audit/JUDGE_REPORT_V09.md). Verification on the v1.0.0 compiler: `cargo test --all-targets` passes, `scripts/verify.ps1`
 **23 checks / 0 failed**. Round 12?13 security reviews and residual risks are summarized in
 the release audit notes.
