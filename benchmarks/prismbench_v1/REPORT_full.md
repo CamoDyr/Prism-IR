@@ -125,7 +125,8 @@
   - `v10_files_taint`: файловые операции `fs_read`/`fs_write` и taint-изоляция (read-file нельзя использовать как путь или условие записи);
   - `repair_1step`: 30 модулей с намеренной ошибкой и реальной диагностикой `prism check --diag-mode compact`.
 - Для generation-задач в текст добавлены точные required imports/signatures (`(fn name ((p T)) -> Ret)`) и эталонные `(example ...)` клаузы; скрытые hidden examples остаются только в task JSON и подставляются в кандидат при проверке.
-- Итоговый `tasks.jsonl`: 306 931 Б, sha256 `8ba936ea44e9cd559b5520bd5a680084eda7f24cba78794e400f954c7cc37d9b`; `tasks_manifest.json`: 120 задач, профили sw-gb 85 / v10 35, Jaccard max **0.2667**, reference_verified=true.
+- Итоговый `tasks.jsonl`: 306 931 (historical first run) Б, sha256 `8ba936ea44e9cd559b5520bd5a680084eda7f24cba78794e400f954c7cc37d9b`; `tasks_manifest.json`: 120 задач, профили sw-gb 85 / v10 35, Jaccard max **0.2667**, reference_verified=true.
+- **v1.0.0 update (2027-01-01):** strict duplicate-example validation (R11/R12) exposed 31 hidden-example sets that duplicated visible required examples (30x v10_files_taint ex_* + pb1-comp-07 bump_*), so gold references failed hidden verification. Generator fixed (unique hidden paths/inputs); tasks.jsonl regenerated and all 120 references re-verified on 6041a5e: 306 827 B, sha256 `c1790550ed65e9305e211e7603efe3c817314519bc749d74fea17fc6da5a9ee6`; tasks_manifest.json updated (broken_codes for pb1-rep-15/26 refreshed).
 - Проверка Jaccard: token-set Jaccard `task` против 3500 SFT-задач, 600 GRPO-задач и eval_kit (jsonl/md); порог ≤ 0.50 соблюдён с большим запасом.
 
 ### 4.2 Баги, найденные при локальной верификации эталонов
@@ -258,7 +259,7 @@
 | Отчёт | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\REPORT_full.md` |
 | Генератор задач | `C:\Users\Arsen\Desktop\Prism-IR\scripts\prismbench_v1_generate.py` |
 | Раннер бенчмарка | `C:\Users\Arsen\Desktop\Prism-IR\scripts\prismbench_v1_runner.py` |
-| Задачи | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\tasks.jsonl` (`sha256 8ba936ea44e9cd559b5520bd5a680084eda7f24cba78794e400f954c7cc37d9b`) |
+| Задачи | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\tasks.jsonl` (`sha256 c1790550ed65e9305e211e7603efe3c817314519bc749d74fea17fc6da5a9ee6`) |
 | Манифест задач | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\tasks_manifest.json` |
 | Итоговый JSON | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\PrismBench_v1_results.json` |
 | Результаты по моделям | `C:\Users\Arsen\Desktop\Prism-IR\benchmarks\prismbench_v1\results\*.json` |
@@ -289,5 +290,5 @@
 - Удалены временные артефакты: `games\snake\`, `benchmarks\prism_mcp_sandbox\agent_demo\` (вместе с пустым `prism_mcp_sandbox\`), `benchmarks\prismbench_v1\opencode.spectrum-local.json`, `benchmarks\gen.log`.
 - Результаты по моделям перенесены в `benchmarks\prismbench_v1\results\` (`student-Q4_K_M.json`, `student-Q8_0.json`, `teacher-Q4_K_M.json`), как и указано в разделах 1.2 и 8.
 - В `C:\Users\Arsen\.config\opencode\opencode.jsonc` блоки провайдера `spectrum-local` и MCP-сервера `prism-ir` закомментированы (мертвый endpoint `127.0.0.1:8080`); остальная конфигурация не тронута.
-- Тестовый API-key в отчёте отредактирован; в `tasks.jsonl` секретов нет, SHA-256 совпадает с `tasks_manifest.json` (`8ba936ea44e9cd559b5520bd5a680084eda7f24cba78794e400f954c7cc37d9b`).
+- Тестовый API-key в отчёте отредактирован; в `tasks.jsonl` секретов нет, SHA-256 совпадает с `tasks_manifest.json` (`c1790550ed65e9305e211e7603efe3c817314519bc749d74fea17fc6da5a9ee6`).
 - Примечание по именам моделей: в отчёте используются короткие рабочие имена `3B`/`32B` (файлы `student-*.gguf` / `teacher-Q4_K_M.gguf`); фактический размер student-модели — около 4.17B параметров (4B-класс), teacher-модели — 32B.

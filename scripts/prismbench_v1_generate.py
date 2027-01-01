@@ -451,9 +451,12 @@ def gen_swgb_compositional() -> list[dict[str, Any]]:
             reference = "\n\n".join([keep_src, bump_src, add_src, run_src]) + "\n"
             hvals = [thick + 5, -20, thick + 1, 61]
             hvals2 = [-50, thick + 40]
+            # Hidden examples must differ from the visible example inputs
+            # (visible bump examples use -9 and 31).
+            hx = thick + 2 if thick + 2 not in (-9, 31) else thick + 4
             hidden = {
                 keep: [clause_example([("x", str(thick + 1))], "true"), clause_example([("x", str(thick))], "false")],
-                bump: [clause_example([("x", "-17")], str(17 + delta)), clause_example([("x", str(thick + 2))], str(min(700, thick + 2 + delta)))],
+                bump: [clause_example([("x", "-17")], str(17 + delta)), clause_example([("x", str(hx))], str(min(700, hx + delta)))],
                 add: [clause_example([("acc", "7"), ("x", "9")], "16")],
                 runf: [clause_example([("raw", 'b"HQ"'), ("a", f"(array-cap {n} " + " ".join(map(str, hvals)) + ")")], str(calc(hvals, 2))),
                        clause_example([("raw", 'b"HQ"'), ("a", f"(array-cap {n} " + " ".join(map(str, hvals2)) + ")")], str(calc(hvals2, 2)))],
@@ -594,6 +597,7 @@ def gen_v10_files() -> list[dict[str, Any]]:
         p1, p2 = f"out/pb1_{tag}_a.txt", f"out/pb1_{tag}_b.txt"
         h1, h2 = f"hid/pb1_{tag}_a.txt", f"hid/pb1_{tag}_b.txt"
         absent1, absent2 = f"void/pb1_{tag}_x.txt", f"void/pb1_{tag}_y.txt"
+        absent_h = f"void/pb1_{tag}_h.txt"
         w_src = fn(w, [("p", "str"), ("body", "str")], "bool",
                    '(and (not (== p "")) (not (== body "")))', "(== result true)",
                    [clause_example([("p", f'"{p1}"'), ("body", '"PAYLOAD-A"')], "true"),
@@ -633,7 +637,7 @@ def gen_v10_files() -> list[dict[str, Any]]:
             hidden = {
                 w: [clause_example([("p", f'"{h1}"'), ("body", '"HID-A"')], "true")],
                 ap: [clause_example([("p", f'"{h2}"'), ("tail", '"-H"')], "true")],
-                exf: [clause_example([("p", f'"{absent1}"')], "0")],
+                exf: [clause_example([("p", f'"{absent_h}"')], "0")],
                 mt: [clause_example([("p", f'"{absent2}"'), ("want", '"NOPE"')], "0")],
                 sp: [clause_example([("p", f'"{h1}"'), ("body", '"PROBE-H"')], "1")],
             }
@@ -649,7 +653,7 @@ def gen_v10_files() -> list[dict[str, Any]]:
             hidden = {
                 w: [clause_example([("p", f'"{h1}"'), ("body", '"H-BODY"')], "true")],
                 ap: [clause_example([("p", f'"{h2}"'), ("tail", '"-TAIL-H"')], "true")],
-                exf: [clause_example([("p", f'"{absent1}"')], "0")],
+                exf: [clause_example([("p", f'"{absent_h}"')], "0")],
                 wt: [clause_example([("p", f'"{h1}"'), ("body", '"ROUNDTRIP"')], "1")],
                 st: [clause_example([("p", f'"{h2}"'), ("ok", "false")], "true")],
             }
@@ -663,7 +667,7 @@ def gen_v10_files() -> list[dict[str, Any]]:
             ref_fns = [w_src, ex_src, mt_src, sp_src, st_src]
             hidden = {
                 w: [clause_example([("p", f'"{h1}"'), ("body", '"V-C"')], "true")],
-                exf: [clause_example([("p", f'"{absent2}"')], "0")],
+                exf: [clause_example([("p", f'"{absent_h}"')], "0")],
                 mt: [clause_example([("p", f'"{absent1}"'), ("want", '"NOFILE"')], "0")],
                 sp: [clause_example([("p", f'"{h2}"'), ("body", '"V-PROBE"')], "1")],
                 st: [clause_example([("p", f'"{h1}"'), ("ok", "true")], "true")],
