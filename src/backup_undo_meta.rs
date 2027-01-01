@@ -143,7 +143,7 @@ pub(super) fn validate_meta_target(text: &str, root_canon: &Path) -> Result<Path
     let in_backup = rel_canon.components().any(|c| {
         matches!(c, Component::Normal(n) if n.to_string_lossy().eq_ignore_ascii_case(BACKUP_DIR))
     });
-    if in_backup || is_protected_path(&canonical) {
+    if in_backup || is_protected_path(rel_canon) {
         return Err(undo_diag(
             &lexical,
             format!("Snapshot target '{}' is protected", lexical.display()),

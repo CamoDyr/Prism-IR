@@ -71,15 +71,6 @@ pub(super) fn validate_target(
             ),
         ));
     }
-    if !force && (is_protected_path(path) || is_protected_path(&abs)) {
-        return Err(protected_diag(
-            path,
-            format!(
-                "Refusing to overwrite protected project file '{}'",
-                path.display()
-            ),
-        ));
-    }
     let meta = match fs::symlink_metadata(&abs) {
         Ok(m) => Some(m),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
@@ -130,7 +121,12 @@ pub(super) fn validate_target(
                 ),
             ));
         }
-        if !force && is_protected_path(&canon) {
+        if !force
+            && canon
+                .strip_prefix(root_canon)
+                .map(is_protected_path)
+                .unwrap_or(false)
+        {
             return Err(protected_diag(
                 path,
                 format!(
@@ -149,7 +145,12 @@ pub(super) fn validate_target(
                 format!("Cannot resolve parent of '{}': {}", path.display(), e),
             )
         })?;
-        if !force && is_protected_path(&canon) {
+        if !force
+            && canon
+                .strip_prefix(root_canon)
+                .map(is_protected_path)
+                .unwrap_or(false)
+        {
             return Err(protected_diag(
                 path,
                 format!(

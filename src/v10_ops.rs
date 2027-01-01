@@ -98,12 +98,14 @@ impl Checker {
         cap: usize,
     ) -> (Ty, bool) {
         let mut taint = false;
+        let mut escape = false;
         let had_expected = expected_t.is_some();
         let t = if let Some(t) = expected_t {
             t
         } else if let Some(first) = elems.first_mut() {
             let ty = self.check_expr(first, None, scope, cond);
             taint |= first.taint;
+            escape |= first.escape;
             ty
         } else {
             Ty::U32
@@ -113,7 +115,7 @@ impl Checker {
             if i == 0 && !had_expected {
                 continue;
             }
-            let et = self.check_expr(e, Some(&t), scope, cond);
+            let et = self.check_expr(e, Some(&t), scope, cond || escape);
             if et != t && et != Ty::Never {
                 self.diag(
                     "E_TYPE",
@@ -129,9 +131,10 @@ impl Checker {
                 );
             }
             taint |= e.taint;
+            escape |= e.escape;
         }
         let _ = cap;
-        (t, taint)
+        (t, taint || escape)
     }
 
     pub(crate) fn check_array(

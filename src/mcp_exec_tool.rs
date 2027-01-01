@@ -16,12 +16,13 @@ fn diag_obj(code: &str, node: &str, message: &str, hint: &str) -> Json {
     ])
 }
 
-fn denied(tool: &str, d: &Diagnostic) -> ToolOutcome {
+fn denied(tool: &str, d: &Diagnostic, spawned: bool) -> ToolOutcome {
     let structured = obj(vec![
         ("ok", b(false)),
         ("status", s("error")),
         ("stage", s("exec")),
         ("tool", s(tool)),
+        ("spawned", b(spawned)),
         ("exit_code", Json::Null),
         ("stdout", s("")),
         ("stderr", s("")),
@@ -51,6 +52,7 @@ fn timeout_outcome(tool: &str, timeout_ms: u64, out: &exec_guard::ExecOutcome) -
         ("status", s("error")),
         ("stage", s("exec")),
         ("tool", s(tool)),
+        ("spawned", b(true)),
         ("exit_code", Json::Null),
         ("stdout", s(&out.stdout)),
         ("stderr", s(&out.stderr)),
@@ -78,7 +80,7 @@ fn parse_tool_args(args: &Json) -> Result<(String, Vec<String>), String> {
         None => return Err("missing required argument 'tool'".into()),
     };
     let values = match args.get("args") {
-        None | Some(Json::Null) => Vec::new(),
+        None => Vec::new(),
         Some(Json::Arr(items)) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
@@ -108,7 +110,7 @@ pub fn tool_exec(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> 
             format!("External tool '{}' is disabled (Safe-by-Default)", tool),
             "Pass --tools-config <path-to-prism-tools.json outside sandbox> when launching prism-mcp to enable an explicit safe whitelist.",
         );
-        return Ok(denied(&tool, &d));
+        return Ok(denied(&tool, &d, false));
     };
     match exec_guard::exec_tool_in_sandbox(
         config,
@@ -118,6 +120,17 @@ pub fn tool_exec(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> 
         &tool_args,
     ) {
         Ok(out) if out.timed_out => Ok(timeout_outcome(&tool, config.timeout_ms, &out)),
+        Ok(out) if out.denied_after_spawn => {
+            let d = Diagnostic::new(
+                "E_TOOL_DENIED",
+                &tool,
+                1,
+                1,
+                out.stderr.clone(),
+                "Ensure the platform process-tree containment facility is available.",
+            );
+            Ok(denied(&tool, &d, true))
+        }
         Ok(out) => {
             let exit_code = out.exit_code;
             let ok = exit_code == Some(0);
@@ -126,6 +139,7 @@ pub fn tool_exec(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> 
                 ("status", s(if ok { "ok" } else { "exit" })),
                 ("stage", s("done")),
                 ("tool", s(&tool)),
+                ("spawned", b(true)),
                 (
                     "exit_code",
                     exit_code.map(|c| n(c as i64)).unwrap_or(Json::Null),
@@ -141,6 +155,6 @@ pub fn tool_exec(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> 
                 structured,
             })
         }
-        Err(d) => Ok(denied(&tool, &d)),
+        Err(d) => Ok(denied(&tool, &d, false)),
     }
 }

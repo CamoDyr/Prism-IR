@@ -469,8 +469,20 @@ class Big(unittest.TestCase):
     let parsed = mcp_json::parse(&result_text(&res)).expect("structured text json");
     assert_eq!(str_field(&parsed, "status"), Some("ok"));
 
+    // A spawned exec taints the session; a repeat exec is locked until the host resets it.
+    let repeat = c.exec("python", &["-m", "unittest", "-q", "test_big_output"]);
+    assert_eq!(error_code(&repeat), "E_SESSION_TAINT");
+    c.finish();
+
+    // Fresh session (untainted) for the bounded-output check.
+    let mut c = McpClient::start(&sandbox, Some(&cfg), &[], prefix.as_deref());
     let big = c.exec("python", &["-m", "unittest", "-q", "test_big_output"]);
-    assert_eq!(big.get("isError").and_then(Json::as_bool), Some(false));
+    assert_eq!(
+        big.get("isError").and_then(Json::as_bool),
+        Some(false),
+        "{}",
+        result_text(&big)
+    );
     let big_sc = big.get("structuredContent").unwrap();
     assert_eq!(num_field(big_sc, "exit_code"), Some(0));
     assert_eq!(big_sc.get("truncated").and_then(Json::as_bool), Some(true));

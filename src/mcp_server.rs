@@ -5,39 +5,16 @@ use std::process::exit;
 
 use crate::exec_guard;
 use crate::mcp_exec;
-use crate::mcp_json::{self, arr, b, n, obj, s, Json};
+use crate::mcp_json::{arr, b, obj, s, Json};
+use crate::mcp_policy;
+use crate::mcp_rpc::{
+    self, error_response, rpc_err, success_response, Envelope, Lifecycle, Request,
+};
 use crate::mcp_schema::tools_schema;
 use crate::mcp_tools::{self, ToolContext, ToolOutcome};
 use crate::sandbox_guard;
 use crate::shell_ops;
 use crate::shell_state::ShellSession;
-
-struct RpcError {
-    code: i64,
-    message: String,
-}
-
-fn rpc_err(code: i64, message: impl Into<String>) -> RpcError {
-    RpcError {
-        code,
-        message: message.into(),
-    }
-}
-
-fn error_response(id: Json, code: i64, message: &str) -> Json {
-    obj(vec![
-        ("jsonrpc", s("2.0")),
-        ("id", id),
-        (
-            "error",
-            obj(vec![("code", n(code)), ("message", s(message))]),
-        ),
-    ])
-}
-
-fn success_response(id: Json, result: Json) -> Json {
-    obj(vec![("jsonrpc", s("2.0")), ("id", id), ("result", result)])
-}
 
 fn tool_result(outcome: ToolOutcome) -> Json {
     obj(vec![
@@ -57,13 +34,13 @@ fn handle_tools_call(
     ctx: &ToolContext,
     shell: &mut ShellSession,
     params: &Json,
-) -> Result<Json, RpcError> {
+) -> Result<Json, mcp_rpc::RpcError> {
     let name = match params.get("name").and_then(Json::as_str) {
         Some(n) => n,
         None => return Err(rpc_err(-32602, "Invalid params: missing tool name")),
     };
     let args = match params.get("arguments") {
-        None | Some(Json::Null) => obj(vec![]),
+        None => obj(vec![]),
         Some(v @ Json::Obj(_)) => v.clone(),
         Some(_) => {
             return Err(rpc_err(
@@ -73,11 +50,11 @@ fn handle_tools_call(
         }
     };
     let outcome = match name {
-        "prism_run" => mcp_tools::tool_run(ctx, &args),
-        "prism_inspect_map" => crate::mcp_map_tool::tool_inspect_map(ctx, &args),
-        "prism_exec_tool" => crate::mcp_exec_tool::tool_exec(ctx, &args),
+        "prism_run" => mcp_policy::tool_run(ctx, shell, &args),
+        "prism_inspect_map" => mcp_policy::tool_inspect_map(ctx, shell, &args),
+        "prism_exec_tool" => mcp_policy::tool_exec(ctx, shell, &args),
         "prism_shell_step" => shell_ops::tool_shell_step(shell, &args),
-        "prism_undo" => crate::mcp_undo_tool::tool_undo(ctx, &args),
+        "prism_undo" => mcp_policy::tool_undo(ctx, shell, &args),
         other => return Err(rpc_err(-32602, format!("Unknown tool '{}'", other))),
     };
     match outcome {
@@ -91,78 +68,92 @@ fn handle_tools_call(
     }
 }
 
+fn handle_initialize(params: &Json, state: &mut Lifecycle) -> Result<Json, mcp_rpc::RpcError> {
+    if *state != Lifecycle::Uninitialized {
+        return Err(rpc_err(-32600, "Invalid Request: duplicate initialize"));
+    }
+    if ["capabilities", "clientInfo"]
+        .iter()
+        .any(|key| matches!(params.get(key), Some(v) if !matches!(v, Json::Obj(_))))
+    {
+        return Err(rpc_err(
+            -32602,
+            "Invalid params: capabilities/clientInfo must be objects",
+        ));
+    }
+    // Explicit negotiation: echo a supported client version, reject others.
+    let version = match params.get("protocolVersion") {
+        Some(Json::Str(value)) if mcp_rpc::SUPPORTED_VERSIONS.contains(&value.as_str()) => {
+            value.clone()
+        }
+        _ => {
+            return Err(rpc_err(
+                -32602,
+                "Invalid params: missing or unsupported protocolVersion",
+            ))
+        }
+    };
+    *state = Lifecycle::Initializing;
+    Ok(obj(vec![
+        ("protocolVersion", s(&version)),
+        ("capabilities", obj(vec![("tools", obj(vec![]))])),
+        (
+            "serverInfo",
+            obj(vec![
+                ("name", s("prism-mcp")),
+                ("version", s(crate::PRODUCT_VERSION)),
+            ]),
+        ),
+        (
+            "instructions",
+            s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for v09 dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, prism_shell_step for persistent taint-tracked prism shell steps, and prism_undo for sandbox-scoped snapshot rollback."),
+        ),
+    ]))
+}
+
 fn dispatch(
     ctx: &ToolContext,
     shell: &mut ShellSession,
-    method: &str,
-    params: &Json,
-) -> Result<Json, RpcError> {
-    match method {
-        "initialize" => {
-            let version = params
-                .get("protocolVersion")
-                .and_then(Json::as_str)
-                .unwrap_or("2025-06-18");
-            Ok(obj(vec![
-                ("protocolVersion", s(version)),
-                ("capabilities", obj(vec![("tools", obj(vec![]))])),
-                (
-                    "serverInfo",
-                    obj(vec![("name", s("prism-mcp")), ("version", s(crate::PRODUCT_VERSION))]),
-                ),
-                (
-                    "instructions",
-                    s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for v09 dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, prism_shell_step for persistent taint-tracked prism shell steps, and prism_undo for sandbox-scoped snapshot rollback."),
-                ),
-            ]))
-        }
-        "ping" => Ok(obj(vec![])),
+    state: &mut Lifecycle,
+    req: &Request,
+) -> Result<Json, mcp_rpc::RpcError> {
+    if req.method == "initialize" {
+        return handle_initialize(&req.params, state);
+    }
+    // MCP allows ping at any lifecycle stage; every other request waits for initialize.
+    if req.method == "ping" {
+        return Ok(obj(vec![]));
+    }
+    if *state == Lifecycle::Uninitialized {
+        return Err(rpc_err(-32002, "Server not initialized"));
+    }
+    if req.method == "tools/call" && *state == Lifecycle::Initializing {
+        return Err(rpc_err(
+            -32002,
+            "Server not initialized: send notifications/initialized first",
+        ));
+    }
+    match req.method.as_str() {
         "tools/list" => Ok(obj(vec![("tools", tools_schema())])),
-        "tools/call" => handle_tools_call(ctx, shell, params),
-        "notifications/initialized" => Ok(obj(vec![])),
+        "tools/call" => handle_tools_call(ctx, shell, &req.params),
         other => Err(rpc_err(-32601, format!("Method not found: {}", other))),
     }
 }
 
-fn handle_line(ctx: &ToolContext, shell: &mut ShellSession, line: &str) -> Option<Json> {
-    let msg = match mcp_json::parse(line) {
-        Ok(v) => v,
-        Err(_) => return Some(error_response(Json::Null, -32700, "Parse error")),
+fn handle_line(
+    ctx: &ToolContext,
+    shell: &mut ShellSession,
+    state: &mut Lifecycle,
+    line: &str,
+) -> Option<Json> {
+    let req = match mcp_rpc::parse_envelope(line, state) {
+        Ok(Envelope::Call(req)) => req,
+        Ok(Envelope::Notify(resp)) => return resp,
+        Err(resp) => return resp,
     };
-    let Json::Obj(_) = &msg else {
-        return Some(error_response(Json::Null, -32600, "Invalid Request"));
-    };
-    let method = match msg.get("method").and_then(Json::as_str) {
-        Some(m) => m,
-        None => {
-            return Some(error_response(
-                msg.get("id").cloned().unwrap_or(Json::Null),
-                -32600,
-                "Invalid Request",
-            ))
-        }
-    };
-    let id_present = msg.get("id").is_some();
-    let id = msg.get("id").cloned().unwrap_or(Json::Null);
-    let params = msg.get("params").cloned().unwrap_or(Json::Null);
-    if method.starts_with("notifications/") && !id_present {
-        return None;
-    }
-    match dispatch(ctx, shell, method, &params) {
-        Ok(result) => {
-            if id_present {
-                Some(success_response(id, result))
-            } else {
-                None
-            }
-        }
-        Err(e) => {
-            if id_present {
-                Some(error_response(id, e.code, &e.message))
-            } else {
-                None
-            }
-        }
+    match dispatch(ctx, shell, state, &req) {
+        Ok(result) => Some(success_response(req.id, result)),
+        Err(e) => Some(error_response(req.id, e.code, &e.message)),
     }
 }
 
@@ -203,6 +194,7 @@ pub fn run_cli() -> ! {
         ctx.exec_tools.clone(),
     );
     shell.allow_model_reset_taint = allow_model_reset_taint;
+    let mut initialized = Lifecycle::Uninitialized;
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -223,12 +215,12 @@ pub fn run_cli() -> ! {
                 if trimmed.is_empty() {
                     continue;
                 }
-                handle_line(&ctx, &mut shell, trimmed)
+                handle_line(&ctx, &mut shell, &mut initialized, trimmed)
             }
             Err(_) => Some(error_response(Json::Null, -32700, "Parse error")),
         };
         if let Some(resp) = response {
-            let text = mcp_json::to_string(&resp);
+            let text = crate::mcp_json::to_string(&resp);
             if writeln!(out, "{}", text).is_err() {
                 break;
             }

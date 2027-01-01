@@ -149,7 +149,7 @@ impl Checker {
                 "Apply not to a bool expression.",
             );
         }
-        (Ty::Bool, inner.taint)
+        (Ty::Bool, inner.taint || inner.escape)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -188,7 +188,7 @@ impl Checker {
                 "Cast a numeric expression.",
             );
         }
-        (t, inner.taint)
+        (t, inner.taint || inner.escape)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -281,6 +281,6 @@ impl Checker {
             );
         }
         self.check_io_cap("fs_write", line, col, node);
-        (Ty::Bool, false)
+        (Ty::Bool, true)
     }
 }

@@ -33,23 +33,49 @@ fn protected_name(lower: &str) -> bool {
     lower == "cargo.toml"
         || lower == "package.json"
         || lower == "prism-tools.json"
+        || lower == "build.rs"
+        || lower == "rust-toolchain"
+        || lower == "rust-toolchain.toml"
+        || lower == ".gitmodules"
+        || lower == ".gitattributes"
+        || lower == "opencode.json"
+        || lower == "opencode.jsonc"
+        || lower == "credentials"
+        || lower == ".netrc"
+        || lower == ".npmrc"
+        || lower == ".pypirc"
+        || matches!(
+            lower,
+            "id_rsa" | "id_dsa" | "id_ecdsa" | "id_ed25519" | "id_ecdsa_sk" | "id_ed25519_sk"
+        )
         || lower.starts_with(".env")
         || lower.ends_with(".pem")
+        || lower.ends_with(".key")
+        || lower.ends_with(".p12")
+        || lower.ends_with(".pfx")
         || lower == ".ssh"
 }
 
 pub fn is_protected_path(path: &Path) -> bool {
-    for comp in path.components() {
-        if let Component::Normal(name) = comp {
+    path.components().any(|comp| match comp {
+        Component::Normal(name) => {
             let lower = name.to_string_lossy().to_ascii_lowercase();
-            if lower == ".git" || lower == ".ssh" {
-                return true;
-            }
+            matches!(
+                lower.as_str(),
+                ".git"
+                    | ".ssh"
+                    | ".aws"
+                    | ".azure"
+                    | ".cargo"
+                    | ".config"
+                    | ".gnupg"
+                    | ".kube"
+                    | ".prism_backup"
+                    | ".prism_mcp"
+            ) || protected_name(&lower)
         }
-    }
-    path.file_name()
-        .map(|n| protected_name(&n.to_string_lossy().to_lowercase()))
-        .unwrap_or(false)
+        _ => false,
+    })
 }
 
 /// Parse a strict snapshot directory name: `run-` followed by exactly 8 ASCII digits.

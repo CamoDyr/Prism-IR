@@ -110,12 +110,15 @@ impl<'a> Pass<'a> {
                 let (_, pe) = self.taint_expr(path, env, cond);
                 (true, pe)
             }
-            VExprKind::FileExists(path) => self.taint_expr(path, env, cond),
+            VExprKind::FileExists(path) => {
+                let (_, pe) = self.taint_expr(path, env, cond);
+                (true, pe)
+            }
             VExprKind::WriteFile(a, b) | VExprKind::AppendFile(a, b) => {
                 self.direct_write = true;
                 let (_, ae) = self.taint_expr(a, env, cond);
                 let (_, be) = self.taint_expr(b, env, cond || ae);
-                (false, ae || be)
+                (true, ae || be)
             }
             VExprKind::Call(name, args) => self.call(name, args, env, cond),
             VExprKind::Loop(l) => {
@@ -123,8 +126,8 @@ impl<'a> Pass<'a> {
                 let (en, ee) = self.taint_expr(&l.end, env, cond || se);
                 let (init, ie) = self.taint_expr(&l.init, env, cond || se || ee);
                 let mut local = env.clone();
-                local.insert(l.index.clone(), false);
-                local.insert(l.acc.clone(), init);
+                local.insert(l.index.clone(), st || en);
+                local.insert(l.acc.clone(), init || se || ee);
                 let step_cond = cond || st || en || init || se || ee || ie;
                 let (step, spe) = self.taint_expr(&l.step, &local, step_cond);
                 let esc = se || ee || ie || spe;
@@ -150,11 +153,12 @@ impl<'a> Pass<'a> {
             }
             VExprKind::Map(cb, a) | VExprKind::Filter(cb, a) => {
                 let (t, esc) = self.taint_expr(a, env, cond);
+                let cb_ret = self.ret.get(cb).copied().unwrap_or(false);
                 self.callees.insert(cb.clone());
                 if t {
                     self.update_param(cb, 0);
                 }
-                (t || esc, esc)
+                (t || esc || cb_ret, esc)
             }
             VExprKind::Fold(cb, init, a) => {
                 let (it, ie) = self.taint_expr(init, env, cond);
@@ -167,7 +171,10 @@ impl<'a> Pass<'a> {
                     self.update_param(cb, 1);
                 }
                 let esc = ie || ae;
-                (it || at || esc, esc)
+                (
+                    it || at || esc || self.ret.get(cb).copied().unwrap_or(false),
+                    esc,
+                )
             }
         }
     }

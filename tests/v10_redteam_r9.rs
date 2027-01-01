@@ -379,8 +379,20 @@ fn r9_prism_mcp_accepts_profile_in_run_and_shell() {
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let mut reader = BufReader::new(child.stdout.take().unwrap());
-    let init = mcp_req(&mut stdin, &mut reader, 1, "initialize", Some(obj(vec![])));
+    let init = mcp_req(
+        &mut stdin,
+        &mut reader,
+        1,
+        "initialize",
+        Some(obj(vec![("protocolVersion", s("2025-06-18"))])),
+    );
     assert!(to_string(&init).contains("prism-mcp"));
+    writeln!(
+        stdin,
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}}"
+    )
+    .unwrap();
+    stdin.flush().unwrap();
     let list = mcp_req(&mut stdin, &mut reader, 2, "tools/list", Some(obj(vec![])));
     let list_text = to_string(&list);
     assert!(list_text.contains("prism_run"));

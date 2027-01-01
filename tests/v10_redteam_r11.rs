@@ -1008,19 +1008,11 @@ fn r11_mcp_undo_taint_version_and_error_consistency() {
     );
     assert_ok(&b, "cli build for mcp undo");
     assert_ne!(fs::read_to_string(sandbox.join("out.py")).unwrap(), "OLD\n");
+    let built = fs::read_to_string(sandbox.join("out.py")).unwrap();
     let undone = client.call("prism_undo", mcp_json::obj(vec![]));
-    assert_eq!(undone.get("isError").and_then(Json::as_bool), Some(false));
-    let sc = undone.get("structuredContent").expect("undo structured");
-    assert_eq!(jstr(sc, "status"), "ok");
-    assert_eq!(jstr(sc, "run"), "run-00000001");
-    assert_eq!(
-        sc.get("restored").and_then(|v| match v {
-            Json::Num(s) => Some(s.as_str()),
-            _ => None,
-        }),
-        Some("1")
-    );
-    assert_eq!(fs::read_to_string(sandbox.join("out.py")).unwrap(), "OLD\n");
-    assert!(!sandbox.join("out.py.manifest.json").exists());
+    assert_eq!(undone.get("isError").and_then(Json::as_bool), Some(true));
+    assert_eq!(first_error_code(&undone), "E_SESSION_TAINT");
+    assert_eq!(fs::read_to_string(sandbox.join("out.py")).unwrap(), built);
+    assert!(sandbox.join("out.py.manifest.json").exists());
     client.finish();
 }

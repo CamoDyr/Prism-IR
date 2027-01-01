@@ -99,12 +99,33 @@ impl McpClient {
             .expect("spawn prism-mcp");
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
-        McpClient {
+        let mut client = McpClient {
             child,
             stdin,
             stdout,
             next_id: 0,
-        }
+        };
+        let init = client.request(
+            "initialize",
+            obj(vec![("protocolVersion", s("2025-06-18"))]),
+        );
+        assert!(
+            init.get("result").is_some(),
+            "{}",
+            mcp_json::to_string(&init)
+        );
+        client.notify("notifications/initialized");
+        client
+    }
+
+    fn notify(&mut self, method: &str) {
+        writeln!(
+            self.stdin,
+            "{}",
+            mcp_json::to_string(&obj(vec![("jsonrpc", s("2.0")), ("method", s(method))]))
+        )
+        .unwrap();
+        self.stdin.flush().unwrap();
     }
 
     fn read_response(&mut self) -> Json {
@@ -417,7 +438,7 @@ fn v08_round5_mcp_survives_invalid_utf8_and_continues() {
 
     client.stdin.write_all(b"\n\n   \n").unwrap();
     client.stdin.flush().unwrap();
-    let ping = client.request("ping", Json::Null);
+    let ping = client.request("ping", obj(vec![]));
     assert!(
         ping.get("result").is_some(),
         "{}",

@@ -185,7 +185,7 @@ impl Checker {
             );
         }
         let st = self.check_expr(&mut l.start, Some(&l.index_ty), scope, cond);
-        let en = self.check_expr(&mut l.end, Some(&l.index_ty), scope, cond);
+        let en = self.check_expr(&mut l.end, Some(&l.index_ty), scope, cond || l.start.escape);
         if st != l.index_ty && st != Ty::Never {
             self.diag(
                 "E_LOOP_BOUND",
@@ -206,7 +206,12 @@ impl Checker {
                 "Match the loop index type.",
             );
         }
-        let it = self.check_expr(&mut l.init, Some(&l.acc_ty), scope, cond);
+        let it = self.check_expr(
+            &mut l.init,
+            Some(&l.acc_ty),
+            scope,
+            cond || l.start.escape || l.end.escape,
+        );
         if it != l.acc_ty && it != Ty::Never {
             self.diag(
                 "E_LOOP_BOUND",
@@ -232,14 +237,14 @@ impl Checker {
             l.index.clone(),
             VarInfo {
                 ty: l.index_ty.clone(),
-                taint: false,
+                taint: l.start.taint || l.end.taint,
             },
         );
         inner.insert(
             l.acc.clone(),
             VarInfo {
                 ty: l.acc_ty.clone(),
-                taint: l.init.taint,
+                taint: l.init.taint || l.start.escape || l.end.escape,
             },
         );
         let step_cond = cond

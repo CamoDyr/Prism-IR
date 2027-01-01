@@ -1,7 +1,7 @@
 //! External tool and run-ir step execution plus the MCP `prism_shell_step` wrapper.
 
 use crate::exec_guard;
-use crate::mcp_json::{self, obj, s, Json};
+use crate::mcp_json::{self, arr, b, n, obj, s, Json};
 use crate::mcp_tools::{self, ToolContext, ToolOutcome};
 use crate::shell_state::ShellSession;
 
@@ -44,6 +44,14 @@ impl ShellSession {
             Ok(out) => {
                 self.fuel_left -= FUEL_EXEC;
                 self.tainted = true;
+                self.clear_authored_files();
+                if out.denied_after_spawn {
+                    return self.err_with_output(
+                        "E_TOOL_DENIED",
+                        &format!("Tool '{}' spawned but containment failed", tool),
+                        &out.stderr,
+                    );
+                }
                 if out.timed_out {
                     return self.err_json(
                         "E_TOOL_TIMEOUT",
@@ -72,9 +80,15 @@ impl ShellSession {
     }
 
     pub(crate) fn step_run_ir(&mut self, code: &str) -> String {
+        if let Some(err) = self.taint_gate() {
+            return err;
+        }
         if self.fuel_left < FUEL_RUN_IR {
             return self.err_json("E_FUEL_EXHAUSTED", "Session fuel exhausted");
         }
+        self.fuel_left -= FUEL_RUN_IR;
+        self.tainted = true;
+        self.clear_authored_files();
         let ctx = ToolContext {
             sandbox_root: self.sandbox_root.clone(),
             sandbox_id: self.sandbox_id,
@@ -98,28 +112,66 @@ impl ShellSession {
                     .unwrap_or_else(|| ("E_RUN_IR".to_string(), out.text.clone()));
                 self.err_json(&code_name, &message)
             }
-            Ok(out) => {
-                self.fuel_left -= FUEL_RUN_IR;
-                self.tainted = true;
-                self.ok_json(&mcp_tools::trunc(&out.text, 2000))
-            }
+            Ok(out) => self.ok_json(&mcp_tools::trunc(&out.text, 2000)),
             Err(message) => self.err_json("E_RUN_IR", &message),
         }
     }
 }
 
+fn arg_outcome(session: &ShellSession, message: &str) -> ToolOutcome {
+    let structured = obj(vec![
+        ("ok", b(false)),
+        ("status", s("error")),
+        ("stage", s("args")),
+        (
+            "errors",
+            arr(vec![obj(vec![
+                ("code", s("E_TOOL_ARGS")),
+                ("message", s(message)),
+                (
+                    "hint",
+                    s("Fix the tool arguments to match the tool inputSchema."),
+                ),
+            ])]),
+        ),
+        ("tainted", b(session.tainted)),
+        (
+            "fuel_left",
+            n(session.fuel_left.min(i64::MAX as u64) as i64),
+        ),
+    ]);
+    ToolOutcome {
+        is_error: true,
+        text: mcp_json::to_string(&structured),
+        structured,
+    }
+}
+
 /// MCP wrapper for `prism_shell_step(step)` backed by the connection's `ShellSession`.
 pub fn tool_shell_step(session: &mut ShellSession, args: &Json) -> Result<ToolOutcome, String> {
-    mcp_tools::check_keys(args, &["step", "profile"])?;
+    if let Err(message) = mcp_tools::check_keys(args, &["step", "profile"]) {
+        return Ok(arg_outcome(session, &message));
+    }
     let step = match args.get("step") {
         Some(Json::Str(value)) if !value.trim().is_empty() => value.clone(),
-        Some(Json::Str(_)) => return Err("argument 'step' must be a non-empty string".into()),
-        Some(_) => return Err("argument 'step' must be a string".into()),
-        None => return Err("missing required argument 'step'".into()),
+        Some(Json::Str(_)) => {
+            return Ok(arg_outcome(
+                session,
+                "argument 'step' must be a non-empty string",
+            ))
+        }
+        Some(_) => return Ok(arg_outcome(session, "argument 'step' must be a string")),
+        None => return Ok(arg_outcome(session, "missing required argument 'step'")),
     };
-    let profile_s = mcp_tools::optional_str(args, "profile", "v09")?;
+    let profile_s = match mcp_tools::optional_str(args, "profile", "v09") {
+        Ok(value) => value,
+        Err(message) => return Ok(arg_outcome(session, &message)),
+    };
     let Some(profile) = crate::v10::profile::Profile::parse(&profile_s) else {
-        return Err("argument 'profile' must be 'v09', 'v10', or 'sw-gb'".into());
+        return Ok(arg_outcome(
+            session,
+            "argument 'profile' must be 'v09', 'v10', or 'sw-gb'",
+        ));
     };
     let text = session.step_with_profile(&step, profile);
     let structured = mcp_json::parse(&text)

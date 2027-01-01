@@ -11,6 +11,20 @@ fn truncate_output(e: &ExecResult) -> (String, String) {
     (trunc(&e.stdout, 2000), trunc(&e.stderr, 2000))
 }
 
+fn spawned_error(e: &ExecResult) -> ToolOutcome {
+    let mut out = simple_error(
+        "run",
+        "E_TOOL_DENIED",
+        e.error.as_deref().unwrap_or("spawned process failed"),
+        "Ensure the platform process-tree containment facility is available.",
+    );
+    if let Json::Obj(items) = &mut out.structured {
+        items.push(("spawned".into(), crate::mcp_json::b(true)));
+    }
+    out.text = mcp_json::to_string(&out.structured);
+    out
+}
+
 pub(crate) fn execute_run(
     target: &str,
     out_path: &std::path::Path,
@@ -22,6 +36,9 @@ pub(crate) fn execute_run(
         cmd.args(&ctx.python.1).arg(out_path);
         mcp_exec::apply_safe_env(&mut cmd);
         let res = mcp_exec::run_command(&mut cmd, workdir, Duration::from_secs(30))?;
+        if res.error.is_some() {
+            return Ok(spawned_error(&res));
+        }
         if res.timed_out {
             return Ok(simple_error(
                 "run",
@@ -76,6 +93,9 @@ pub(crate) fn execute_run(
             cmd.env("SYSTEMDRIVE", drive);
         }
         let build = mcp_exec::run_command(&mut cmd, workdir, Duration::from_secs(60))?;
+        if build.error.is_some() {
+            return Ok(spawned_error(&build));
+        }
         if build.timed_out || !build.success() || !exe.is_file() {
             let msg = if build.timed_out {
                 "rustc timed out".to_string()
@@ -93,6 +113,9 @@ pub(crate) fn execute_run(
         run.arg("--test-threads=1");
         mcp_exec::apply_safe_env(&mut run);
         let res = mcp_exec::run_command(&mut run, workdir, Duration::from_secs(30))?;
+        if res.error.is_some() {
+            return Ok(spawned_error(&res));
+        }
         if res.timed_out {
             return Ok(simple_error(
                 "run",

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::backup;
 use crate::diagnostics::Diagnostic;
 use crate::fs_identity;
-use crate::shell_state::resolve_sandbox_path;
+use crate::shell_path::resolve_sandbox_path;
 
 pub const MAX_FILE_BYTES: usize = 1_048_576;
 pub const MAX_SESSION_WRITE_BYTES: u64 = 5_242_880;
@@ -29,11 +29,21 @@ fn protected_component(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower == ".git"
         || lower == ".ssh"
+        || lower == ".aws"
+        || lower == ".azure"
+        || lower == ".cargo"
+        || lower == ".config"
+        || lower == ".gnupg"
+        || lower == ".kube"
         || lower == ".prism_backup"
         || lower == ".prism_mcp"
+        || lower == "cargo.toml"
+        || lower == "package.json"
+        || lower == "prism-tools.json"
         || lower == ".env"
         || lower.starts_with(".env.")
         || lower.ends_with(".pem")
+        || lower.ends_with(".key")
 }
 
 pub(crate) fn is_protected_path_abs(path: &Path) -> bool {
@@ -98,7 +108,21 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let parent = path.parent().ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no parent")
     })?;
-    fs::create_dir_all(parent)?;
+    let mut created = Vec::new();
+    let mut probe = parent;
+    while !probe.exists() {
+        created.push(probe.to_path_buf());
+        match probe.parent() {
+            Some(next) => probe = next,
+            None => break,
+        }
+    }
+    if let Err(e) = fs::create_dir_all(parent) {
+        for dir in &created {
+            let _ = fs::remove_dir(dir);
+        }
+        return Err(e);
+    }
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -124,12 +148,23 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
                 }
                 if result.is_err() {
                     let _ = fs::remove_file(&tmp);
+                    for dir in &created {
+                        let _ = fs::remove_dir(dir);
+                    }
                 }
                 return result;
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
+            Err(e) => {
+                for dir in &created {
+                    let _ = fs::remove_dir(dir);
+                }
+                return Err(e);
+            }
         }
+    }
+    for dir in &created {
+        let _ = fs::remove_dir(dir);
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::AlreadyExists,

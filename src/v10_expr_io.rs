@@ -38,6 +38,6 @@ impl Checker {
             );
         }
         self.check_io_cap("fs_read", line, col, node);
-        (Ty::Bool, arg.taint)
+        (Ty::Bool, true)
     }
 }

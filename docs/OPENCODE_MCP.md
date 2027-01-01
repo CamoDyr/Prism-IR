@@ -34,6 +34,32 @@ explicit permission — external utilities from the declarative allowlist.
   `structuredContent` (`isError: true` when `status` is `error`).
 - `prism_undo()` — sandbox-scoped rollback of the latest `.prism_backup` snapshot
   (`prism undo`), with preflight and rollback on failure.
+- **Session taint and fuel across tools:** all five tools share one connection-scoped
+  `ShellSession`. Argument/taint/fuel denials are free (no dispatch, no fuel, no taint).
+  Dispatched work charges fuel (`prism_run`/`run-ir` 2,000, `exec` 1,000, `prism_undo`/
+  `undo-session`/write 100, `prism_inspect_map` 100); validation failures (`E_TOOL_ARGS`,
+  `E_PROFILE_TARGET`) are refunded. Taint is one-way until a host-owned reset:
+  `read-file`, `exec`, `run-ir`, an external `prism_run` `file`/`lib_dir`, and any spawned
+  process taint the session. Inline `code` and a `file` whose bytes are exactly a
+  session-authored file do not taint. Once tainted, further `prism_run`, `prism_exec_tool`,
+  `prism_undo` and shell `write-file`/`append-file`/`exec`/`run-ir`/`undo-session` are denied
+  with `E_SESSION_TAINT` (including after a single exec whose output is returned). Authored
+  provenance follows appends only when the file was new or its bytes were exactly the
+  previous authored entry; appending to an external or modified file does not make it
+  authored. Tool responses always carry `tainted` and `fuel_left` and keep
+  `content[0].text` identical to `structuredContent` after annotation.
+- **JSON-RPC lifecycle:** `initialize` -> `notifications/initialized` -> ready. `ping` is
+  accepted at any stage; duplicate `initialize`, requests before `initialize`, `tools/call`
+  before `notifications/initialized`, non-`2.0` `jsonrpc`, null/array/float `id`, non-object
+  `params`, missing/unsupported `protocolVersion` (`2025-06-18`, `2025-03-26`, `2024-11-05`)
+  and `id` on notifications are rejected (`-32600`/`-32602`/`-32002`/`-32700`).
+- **Process-tree containment:** every spawned child (`prism_run`, `exec`, `run-ir`) is
+  contained in a process tree (Unix: own process group; Windows: kill-on-close job object,
+  child created suspended, assigned, then resumed). The tree is terminated on timeout and on
+  normal completion; waits are bounded (~500 ms) and pipe readers are bounded so a surviving
+  holder cannot block the call. If containment fails after spawn, the call returns an explicit
+  `spawned: true` denial and still charges fuel/taint. Residual: a Unix descendant that calls
+  `setsid` escapes the group; a Windows host that forbids job nesting fails closed.
 - **Step-by-step composition (v1.0.0):** combine the persistent `prism_shell_step` session
   with `prism_run` to validate one function at a time (for example with `profile="sw-gb",
   target="rust-nostd"`) and then assemble several validated functions into a multi-function

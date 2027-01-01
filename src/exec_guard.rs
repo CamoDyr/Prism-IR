@@ -38,6 +38,8 @@ pub struct ExecOutcome {
     pub duration_ms: u64,
     pub truncated: bool,
     pub timed_out: bool,
+    pub spawned: bool,
+    pub denied_after_spawn: bool,
 }
 
 fn diag(code: &str, node: &str, message: impl Into<String>, hint: impl Into<String>) -> Diagnostic {

@@ -31,6 +31,7 @@ impl Checker {
             }
         };
         let mut out = Ty::U32;
+        let cb_taint = self.taint.ret.get(cb).copied().unwrap_or(false);
         if let Some(sig) = self.get_callback(cb, line, col) {
             if sig.params.len() != 1 || sig.params[0] != t {
                 self.diag(
@@ -45,7 +46,7 @@ impl Checker {
             out = sig.ret.clone();
             self.scalar_elem_ok(&out, line, col);
         }
-        (Ty::Arr(Box::new(out), n), a.taint)
+        (Ty::Arr(Box::new(out), n), a.taint || a.escape || cb_taint)
     }
 
     pub(crate) fn check_filter(
@@ -57,6 +58,7 @@ impl Checker {
         line: usize,
         col: usize,
     ) -> (Ty, bool) {
+        let cb_taint = self.taint.ret.get(cb).copied().unwrap_or(false);
         let at = self.check_expr(a, None, scope, cond);
         let (t, n) = match at {
             Ty::Arr(t, n) => (*t, n),
@@ -88,7 +90,7 @@ impl Checker {
                 );
             }
         }
-        (Ty::Arr(Box::new(t), n), a.taint)
+        (Ty::Arr(Box::new(t), n), a.taint || a.escape || cb_taint)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -102,7 +104,13 @@ impl Checker {
         line: usize,
         col: usize,
     ) -> (Ty, bool) {
-        let at = self.check_expr(a, None, scope, cond);
+        let cb_taint = self.taint.ret.get(cb).copied().unwrap_or(false);
+        let sig = self.get_callback(cb, line, col);
+        let acc_ty = sig.as_ref().and_then(|sig| {
+            (sig.params.len() == 2 && sig.ret == sig.params[0]).then(|| sig.params[0].clone())
+        });
+        let it = self.check_expr(init, acc_ty.as_ref(), scope, cond);
+        let at = self.check_expr(a, None, scope, cond || init.escape);
         let (t, _n) = match at {
             Ty::Arr(t, n) => (*t, n),
             other => {
@@ -117,8 +125,7 @@ impl Checker {
                 (Ty::U32, 1)
             }
         };
-        let mut acc_ty: Option<Ty> = None;
-        if let Some(sig) = self.get_callback(cb, line, col) {
+        if let Some(sig) = &sig {
             if sig.params.len() != 2 || sig.params[1] != t || sig.ret != sig.params[0] {
                 self.diag(
                     "E_TYPE",
@@ -132,11 +139,9 @@ impl Checker {
                     ),
                     "Use a pure binary accumulator callback.",
                 );
-            } else {
-                acc_ty = Some(sig.params[0].clone());
             }
         }
-        let it = self.check_expr(init, acc_ty.as_ref(), scope, cond);
+        let flow = init.taint || a.taint || init.escape || a.escape || cb_taint;
         if let Some(a_ty) = acc_ty {
             if it != a_ty && it != Ty::Never {
                 self.diag(
@@ -152,9 +157,9 @@ impl Checker {
                     "Use an initial value matching the accumulator type.",
                 );
             }
-            (a_ty, init.taint || a.taint)
+            (a_ty, flow)
         } else {
-            (it, init.taint || a.taint)
+            (it, flow)
         }
     }
 }

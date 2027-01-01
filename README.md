@@ -157,7 +157,10 @@ lattice (`fs_write` covers `fs_read`); duplicate capability clauses are rejected
   5 MiB/session write quota (`E_WRITE_QUOTA`), read limit (`E_READ_LIMIT`), protected paths
   (`E_PROTECTED_PATH`), per-step sandbox identity re-verification (`E_SANDBOX`),
   transactional `(step (undo-session))` rollback (`E_UNDO`), `exec` non-zero exit
-  (`E_TOOL_EXIT`), `run-ir`, whitelisted `exec`, and the `prism_shell_step` MCP tool;
+  (`E_TOOL_EXIT`), `run-ir`, whitelisted `exec`, and the `prism_shell_step` MCP tool.
+  All MCP tools share this one session: a tainted session also denies
+  `prism_run`, `prism_exec_tool` (repeat exec) and `prism_undo` with `E_SESSION_TAINT`; only
+  inline `prism_run` code and exactly session-authored files are untainted sources.
   `prism shell --emit-gbnf` exports `docs/prism_shell.gbnf` and `--no-reset-taint` exports
   `docs/prism_shell_untrusted.gbnf` without the reset rule.
 - **Python backend** — `prism build ... --target python` emits pure Python 3 preserving

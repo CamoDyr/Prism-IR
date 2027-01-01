@@ -7,13 +7,18 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::process_guard::{spawn_reader, ProcessTree};
+
 static WORK_COUNTER: AtomicU64 = AtomicU64::new(1);
+const MAX_COMMAND_OUTPUT_BYTES: usize = 1_048_576;
 
 pub struct ExecResult {
     pub code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
     pub timed_out: bool,
+    pub spawned: bool,
+    pub error: Option<String>,
 }
 
 impl ExecResult {
@@ -46,57 +51,105 @@ pub fn apply_safe_env(cmd: &mut Command) {
     }
 }
 
-fn drain_pipe<R: std::io::Read>(pipe: Option<R>) -> Vec<u8> {
-    let mut buf = Vec::new();
-    if let Some(mut reader) = pipe {
-        let _ = reader.read_to_end(&mut buf);
-    }
-    buf
-}
-
 pub fn run_command(cmd: &mut Command, cwd: &Path, timeout: Duration) -> Result<ExecResult, String> {
     cmd.current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    let mut tree = ProcessTree::configure(cmd)
+        .map_err(|e| format!("failed to contain process tree: {}", e))?;
     let mut child = cmd.spawn().map_err(|e| format!("spawn failed: {}", e))?;
-    // Drain both pipes concurrently with the child: waiting first and reading only after exit
-    // deadlocks as soon as the child fills a pipe buffer (~64 KiB on Windows).
-    let stdout_pipe = child.stdout.take();
-    let stderr_pipe = child.stderr.take();
-    let stdout_reader = std::thread::spawn(move || drain_pipe(stdout_pipe));
-    let stderr_reader = std::thread::spawn(move || drain_pipe(stderr_pipe));
+    if let Err(e) = tree.attach(&child) {
+        tree.terminate(&mut child);
+        return Ok(ExecResult {
+            code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            timed_out: false,
+            spawned: true,
+            error: Some(format!("failed to contain process tree after spawn: {}", e)),
+        });
+    }
+    let stdout_rx = spawn_reader(
+        child.stdout.take().expect("stdout pipe"),
+        MAX_COMMAND_OUTPUT_BYTES,
+    );
+    let stderr_rx = spawn_reader(
+        child.stderr.take().expect("stderr pipe"),
+        MAX_COMMAND_OUTPUT_BYTES,
+    );
     let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {
-                if start.elapsed() >= timeout {
-                    let _ = child.kill();
-                    let _ = child.wait();
+    let deadline = start + timeout;
+    let mut timed_out = false;
+    let mut grace_deadline = None;
+    let mut status = None;
+    let mut tree_done = false;
+    let mut stdout_result = None;
+    let mut stderr_result = None;
+    loop {
+        if status.is_none() {
+            match child.try_wait() {
+                Ok(Some(done)) => status = Some(done),
+                Ok(None) => {}
+                Err(e) => {
+                    tree.terminate(&mut child);
                     return Ok(ExecResult {
                         code: None,
                         stdout: String::new(),
                         stderr: String::new(),
-                        timed_out: true,
+                        timed_out: false,
+                        spawned: true,
+                        error: Some(format!("wait failed after spawn: {}", e)),
                     });
                 }
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("wait failed: {}", e));
             }
         }
-    };
-    let stdout = stdout_reader.join().unwrap_or_default();
-    let stderr = stderr_reader.join().unwrap_or_default();
+        if status.is_some() && !tree_done {
+            tree.terminate(&mut child);
+            tree_done = true;
+        }
+        if stdout_result.is_none() {
+            if let Ok(value) = stdout_rx.try_recv() {
+                stdout_result = Some(value);
+            }
+        }
+        if stderr_result.is_none() {
+            if let Ok(value) = stderr_rx.try_recv() {
+                stderr_result = Some(value);
+            }
+        }
+        if status.is_some() && stdout_result.is_some() && stderr_result.is_some() {
+            break;
+        }
+        let now = Instant::now();
+        if !timed_out && now >= deadline {
+            timed_out = true;
+            tree.terminate(&mut child);
+            tree_done = true;
+            if status.is_none() {
+                status = child.try_wait().ok().flatten();
+            }
+            grace_deadline = Some(now + Duration::from_millis(500));
+            continue;
+        }
+        if timed_out && grace_deadline.is_some_and(|grace| now >= grace) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let stdout = stdout_result.map(|(bytes, _)| bytes).unwrap_or_default();
+    let stderr = stderr_result.map(|(bytes, _)| bytes).unwrap_or_default();
     Ok(ExecResult {
-        code: status.code(),
+        code: if timed_out {
+            None
+        } else {
+            status.and_then(|done| done.code())
+        },
         stdout: String::from_utf8_lossy(&stdout).into_owned(),
         stderr: String::from_utf8_lossy(&stderr).into_owned(),
-        timed_out: false,
+        timed_out,
+        spawned: true,
+        error: None,
     })
 }
 

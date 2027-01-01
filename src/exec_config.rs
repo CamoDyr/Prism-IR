@@ -6,19 +6,11 @@ use crate::diagnostics::Diagnostic;
 use crate::exec_guard::{ToolConfig, ToolSpec, DEFAULT_MAX_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use crate::mcp_json::Json;
 
-pub const STOP_LIST: &[&str] = &[
-    "rm",
-    "del",
-    "rmdir",
-    "format",
-    "sh",
-    "bash",
-    "cmd",
-    "powershell",
-    "pwsh",
-    "curl",
-    "wget",
-];
+#[path = "exec_config_validate.rs"]
+mod validate;
+
+pub use validate::STOP_LIST;
+use validate::{alias_value, reject_unknown_keys};
 
 pub(crate) fn unsafe_cfg(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(
@@ -116,6 +108,29 @@ fn parse_tokens(value: &Json, node: &str) -> Result<Vec<String>, Diagnostic> {
 }
 
 fn parse_spec(name: &str, obj: &Json) -> Result<ToolSpec, Diagnostic> {
+    reject_unknown_keys(
+        obj,
+        &[
+            "name",
+            "binary",
+            "command",
+            "subcommands",
+            "allowed_subcommands",
+            "flags",
+            "allowed_flags",
+            "allow_positional",
+            "max_args",
+        ],
+        &format!("tool '{}'", name),
+    )?;
+    if let Some(name_value) = obj.get("name") {
+        if name_value.as_str() != Some(name) {
+            return Err(unsafe_cfg(format!(
+                "tool '{}' has a mismatched name field",
+                name
+            )));
+        }
+    }
     if !safe_identifier(name) {
         return Err(unsafe_cfg(format!("invalid tool name '{}'", name)));
     }
@@ -125,9 +140,7 @@ fn parse_spec(name: &str, obj: &Json) -> Result<ToolSpec, Diagnostic> {
             name
         )));
     }
-    let binary = obj
-        .get("binary")
-        .or_else(|| obj.get("command"))
+    let binary = alias_value(obj, "binary", "command", &format!("tool '{}'", name))?
         .and_then(Json::as_str)
         .ok_or_else(|| unsafe_cfg(format!("tool '{}' requires a binary field", name)))?
         .trim()
@@ -138,9 +151,12 @@ fn parse_spec(name: &str, obj: &Json) -> Result<ToolSpec, Diagnostic> {
             name, binary
         )));
     }
-    let sub_value = obj
-        .get("subcommands")
-        .or_else(|| obj.get("allowed_subcommands"));
+    let sub_value = alias_value(
+        obj,
+        "subcommands",
+        "allowed_subcommands",
+        &format!("tool '{}'", name),
+    )?;
     let mut subcommands: Vec<Vec<String>> = Vec::new();
     if let Some(value) = sub_value {
         match value {
@@ -160,7 +176,7 @@ fn parse_spec(name: &str, obj: &Json) -> Result<ToolSpec, Diagnostic> {
             }
         }
     }
-    let flags_value = obj.get("flags").or_else(|| obj.get("allowed_flags"));
+    let flags_value = alias_value(obj, "flags", "allowed_flags", &format!("tool '{}'", name))?;
     let mut flags: Vec<String> = Vec::new();
     if let Some(value) = flags_value {
         let Json::Arr(items) = value else {
@@ -198,8 +214,14 @@ fn parse_spec(name: &str, obj: &Json) -> Result<ToolSpec, Diagnostic> {
     let max_args = match obj.get("max_args") {
         None => 16,
         Some(v) => json_u64(v)
-            .map(|n| n.min(64) as usize)
-            .ok_or_else(|| unsafe_cfg(format!("tool '{}' max_args must be integer", name)))?,
+            .filter(|n| *n <= 64)
+            .map(|n| n as usize)
+            .ok_or_else(|| {
+                unsafe_cfg(format!(
+                    "tool '{}' max_args must be an integer in 0..=64",
+                    name
+                ))
+            })?,
     };
     Ok(ToolSpec {
         name: name.to_string(),
@@ -217,16 +239,30 @@ pub(crate) fn parse_config(text: &str) -> Result<ToolConfig, Diagnostic> {
     let Json::Obj(_) = &root else {
         return Err(unsafe_cfg("prism-tools.json root must be an object"));
     };
-    let timeout_ms = root
-        .get("timeout_ms")
-        .and_then(json_u64)
-        .map(|v| v.clamp(10, 60_000))
-        .unwrap_or(DEFAULT_TIMEOUT_MS);
-    let max_output_bytes = root
-        .get("max_output_bytes")
-        .and_then(json_u64)
-        .map(|v| v.clamp(16, DEFAULT_MAX_OUTPUT_BYTES as u64) as usize)
-        .unwrap_or(DEFAULT_MAX_OUTPUT_BYTES);
+    reject_unknown_keys(
+        &root,
+        &[
+            "timeout_ms",
+            "max_output_bytes",
+            "require_os_sandbox",
+            "sandbox_wrapper",
+            "tools",
+        ],
+        "prism-tools.json",
+    )?;
+    let timeout_ms = match root.get("timeout_ms") {
+        None => DEFAULT_TIMEOUT_MS,
+        Some(value) => json_u64(value)
+            .filter(|v| (10..=60_000).contains(v))
+            .ok_or_else(|| unsafe_cfg("timeout_ms must be an integer in 10..=60000"))?,
+    };
+    let max_output_bytes = match root.get("max_output_bytes") {
+        None => DEFAULT_MAX_OUTPUT_BYTES,
+        Some(value) => json_u64(value)
+            .filter(|v| (16..=DEFAULT_MAX_OUTPUT_BYTES as u64).contains(v))
+            .map(|v| v as usize)
+            .ok_or_else(|| unsafe_cfg("max_output_bytes must be an integer in 16..=65536"))?,
+    };
     let require_os_sandbox = crate::mcp_sandbox::parse_require_os_sandbox(&root)?;
     let sandbox_wrapper = crate::mcp_sandbox::parse_sandbox_wrapper(&root)?;
     let mut tools = HashMap::new();
@@ -242,6 +278,9 @@ pub(crate) fn parse_config(text: &str) -> Result<ToolConfig, Diagnostic> {
                     let Some(name) = spec.get("name").and_then(Json::as_str) else {
                         return Err(unsafe_cfg("each tool array entry requires a name"));
                     };
+                    if tools.contains_key(name) {
+                        return Err(unsafe_cfg(format!("duplicate tool '{}'", name)));
+                    }
                     tools.insert(name.to_string(), parse_spec(name, spec)?);
                 }
             }

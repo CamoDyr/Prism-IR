@@ -1,5 +1,8 @@
-//! Static I/O taint analysis for v0.6: data returned by `read-file` is untrusted external
-//! input and may never flow (directly, via `let`, or across calls) into a file path argument.
+//! Static I/O taint analysis: external filesystem data may never flow into a
+//! file path, and effectful writes may never be controlled by such data.
+//! Each expression yields `(taint, escape)`: escape means a tainted early
+//! return may skip later sequenced operands, so those operands run under
+//! implicit tainted control.
 
 use std::collections::HashMap;
 
@@ -16,6 +19,7 @@ struct FnInfo<'a> {
 struct TaintState {
     ret: Vec<bool>,
     params: Vec<Vec<bool>>,
+    writes: Vec<bool>,
 }
 
 struct Pass<'a> {
@@ -24,13 +28,12 @@ struct Pass<'a> {
     updates: Option<&'a mut Vec<Vec<bool>>>,
     sinks: Option<&'a mut Vec<Diagnostic>>,
     func_name: &'a str,
-    implicit: bool,
+    direct_write: bool,
 }
 
 impl<'a> Pass<'a> {
-    fn sink(&mut self, form: &str, arg: &Expr, module: usize) {
+    fn sink(&mut self, form: &str, arg: &Expr) {
         if let Some(sinks) = self.sinks.as_deref_mut() {
-            let _ = module;
             sinks.push(Diagnostic::new(
                 "E_TAINT_PATH",
                 &arg.node(),
@@ -53,22 +56,38 @@ impl<'a> Pass<'a> {
                 expr.line,
                 expr.col,
                 format!(
-                    "Implicit flow: '{}' is inside an if branch whose condition depends on tainted read-file data in function '{}'",
+                    "Implicit flow: '{}' execution is controlled by tainted external I/O data in function '{}'",
                     form, self.func_name
                 ),
-                "Do not place write-file/append-file in an if branch controlled by read-file data; branch on trusted values or validate external data first.",
+                "Do not place writes or writer calls under control of read-file data; branch on trusted values.",
             ));
         }
     }
 
-    fn analyze_call(&mut self, c: &CallExpr, env: &HashMap<String, bool>, module: usize) -> bool {
+    fn analyze_call(
+        &mut self,
+        e: &Expr,
+        c: &CallExpr,
+        env: &HashMap<String, bool>,
+        module: usize,
+        cond: bool,
+    ) -> (bool, bool) {
         let mut arg_taints = Vec::with_capacity(c.args.len());
+        let mut escape = false;
         for arg in &c.args {
-            arg_taints.push(self.taint(arg, env, module));
+            let (t, e2) = self.taint(arg, env, module, cond || escape);
+            arg_taints.push(t);
+            escape |= e2;
         }
         let Some(&callee) = self.module_calls[module].get(&c.name) else {
-            return false;
+            return (escape, escape);
         };
+        if self.state.writes[callee] {
+            self.direct_write = true;
+            if cond || escape {
+                self.implicit_sink(&c.name, e);
+            }
+        }
         if let Some(updates) = self.updates.as_deref_mut() {
             for (i, tainted) in arg_taints.into_iter().enumerate() {
                 if tainted && i < updates[callee].len() {
@@ -76,80 +95,90 @@ impl<'a> Pass<'a> {
                 }
             }
         }
-        self.state.ret[callee]
+        (self.state.ret[callee] || escape, escape)
     }
 
-    fn taint(&mut self, e: &Expr, env: &HashMap<String, bool>, module: usize) -> bool {
+    fn taint(
+        &mut self,
+        e: &Expr,
+        env: &HashMap<String, bool>,
+        module: usize,
+        cond: bool,
+    ) -> (bool, bool) {
         match &e.kind {
-            ExprKind::Lit(_) => false,
-            ExprKind::Ident(name) => env.get(name).copied().unwrap_or(false),
+            ExprKind::Lit(_) => (false, false),
+            ExprKind::Ident(name) => (env.get(name).copied().unwrap_or(false), false),
             ExprKind::Let(bs, body) => {
                 let mut local = env.clone();
+                let mut escape = false;
                 for b in bs {
-                    let tainted = self.taint(&b.init, &local, module);
-                    local.insert(b.name.clone(), tainted);
+                    let (t, e2) = self.taint(&b.init, &local, module, cond || escape);
+                    local.insert(b.name.clone(), t);
+                    escape |= e2;
                 }
-                self.taint(body, &local, module)
+                let (bt, be) = self.taint(body, &local, module, cond || escape);
+                (bt || escape, escape || be)
             }
-            ExprKind::If(cond, then_e, else_e) => {
-                let cond_tainted = self.taint(cond, env, module);
-                let old_implicit = self.implicit;
-                if cond_tainted {
-                    self.implicit = true;
-                }
-                let t_true = self.taint(then_e, env, module);
-                let t_false = self.taint(else_e, env, module);
-                self.implicit = old_implicit;
-                cond_tainted || t_true || t_false
+            ExprKind::If(c, then_e, else_e) => {
+                let (ct, ce) = self.taint(c, env, module, cond);
+                let branch = cond || ct || ce;
+                let (tt, te) = self.taint(then_e, env, module, branch);
+                let (et, ee) = self.taint(else_e, env, module, branch);
+                (ct || tt || et || ce || te || ee, ce || te || ee)
             }
-            ExprKind::Binary(_, l, r) => {
-                let tl = self.taint(l, env, module);
-                let tr = self.taint(r, env, module);
-                tl || tr
+            ExprKind::Binary(op, l, r) => {
+                let (lt, le) = self.taint(l, env, module, cond);
+                let short = matches!(*op, BinOp::And | BinOp::Or);
+                let right = cond || le || (short && lt);
+                let (rt, re) = self.taint(r, env, module, right);
+                (lt || rt || le || re, le || re)
             }
-            ExprKind::Not(x) | ExprKind::ToF64(x) | ExprKind::Ret(x) => self.taint(x, env, module),
+            ExprKind::Not(x) | ExprKind::ToF64(x) => {
+                let (t, e2) = self.taint(x, env, module, cond);
+                (t || e2, e2)
+            }
+            ExprKind::Ret(x) => {
+                let (t, e2) = self.taint(x, env, module, cond);
+                (t || cond || e2, cond || e2)
+            }
             ExprKind::ReadFile(path) => {
-                if self.taint(path, env, module) {
-                    self.sink("read-file", path, module);
+                let (pt, pe) = self.taint(path, env, module, cond);
+                if pt {
+                    self.sink("read-file", path);
                 }
-                true
+                (true, pe)
             }
             ExprKind::FileExists(path) => {
-                if self.taint(path, env, module) {
-                    self.sink("file-exists", path, module);
+                let (pt, pe) = self.taint(path, env, module, cond);
+                if pt {
+                    self.sink("file-exists", path);
                 }
-                false
+                (true, pe)
             }
-            ExprKind::WriteFile(path, content) => {
-                if self.implicit {
+            ExprKind::WriteFile(path, content) | ExprKind::AppendFile(path, content) => {
+                self.direct_write = true;
+                let (pt, pe) = self.taint(path, env, module, cond);
+                let (_, ce) = self.taint(content, env, module, cond || pe);
+                if cond || pe || ce {
                     self.implicit_sink("write-file", e);
                 }
-                if self.taint(path, env, module) {
-                    self.sink("write-file", path, module);
+                if pt {
+                    self.sink("write-file", path);
                 }
-                self.taint(content, env, module);
-                false
+                (true, pe || ce)
             }
-            ExprKind::AppendFile(path, content) => {
-                if self.implicit {
-                    self.implicit_sink("append-file", e);
-                }
-                if self.taint(path, env, module) {
-                    self.sink("append-file", path, module);
-                }
-                self.taint(content, env, module);
-                false
-            }
-            ExprKind::Call(c) => self.analyze_call(c, env, module),
+            ExprKind::Call(c) => self.analyze_call(e, c, env, module, cond),
             ExprKind::Loop(l) => {
-                self.taint(&l.start, env, module);
-                self.taint(&l.end, env, module);
-                let init_taint = self.taint(&l.init, env, module);
+                let (st, se) = self.taint(&l.start, env, module, cond);
+                let (en, ee) = self.taint(&l.end, env, module, cond || se);
+                let (init, ie) = self.taint(&l.init, env, module, cond || se || ee);
                 let mut local = env.clone();
-                local.insert(l.index.clone(), false);
-                local.insert(l.acc.clone(), init_taint);
-                let step_taint = self.taint(&l.step, &local, module);
-                init_taint || step_taint
+                local.insert(l.index.clone(), st || en);
+                local.insert(l.acc.clone(), init || se || ee);
+                let step_cond = cond || st || en || init || se || ee || ie;
+                let (step, spe) = self.taint(&l.step, &local, module, step_cond);
+                let esc = se || ee || ie || spe;
+                (init || st || en || step || esc, esc)
             }
         }
     }
@@ -198,6 +227,15 @@ fn build_indexes<'a>(program: &'a Program) -> (Vec<FnInfo<'a>>, Vec<HashMap<Stri
     (infos, module_calls)
 }
 
+fn env_for(info: &FnInfo, params: &[bool]) -> HashMap<String, bool> {
+    info.func
+        .params
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.name.clone(), params[i]))
+        .collect()
+}
+
 pub fn check(program: &Program) -> Vec<Diagnostic> {
     let (infos, module_calls) = build_indexes(program);
     let mut state = TaintState {
@@ -206,86 +244,49 @@ pub fn check(program: &Program) -> Vec<Diagnostic> {
             .iter()
             .map(|info| vec![false; info.func.params.len()])
             .collect(),
+        writes: vec![false; infos.len()],
     };
     loop {
-        let mut next_params = state.params.clone();
-        let mut next_ret = state.ret.clone();
+        let mut next = state.clone();
         for (gid, info) in infos.iter().enumerate() {
-            let env: HashMap<String, bool> = info
-                .func
-                .params
-                .iter()
-                .enumerate()
-                .map(|(i, p)| (p.name.clone(), state.params[gid][i]))
-                .collect();
+            let env = env_for(info, &state.params[gid]);
             let mut pass = Pass {
                 module_calls: &module_calls,
                 state: &state,
-                updates: Some(&mut next_params),
+                updates: Some(&mut next.params),
                 sinks: None,
                 func_name: &info.func.name,
-                implicit: false,
+                direct_write: false,
             };
-            let tainted = pass.taint(&info.func.body, &env, info.module);
+            let (tainted, _) = pass.taint(&info.func.body, &env, info.module, false);
             if tainted {
-                next_ret[gid] = true;
+                next.ret[gid] = true;
+            }
+            if pass.direct_write {
+                next.writes[gid] = true;
             }
         }
-        if next_ret == state.ret && next_params == state.params {
+        if next == state {
             break;
         }
-        state = TaintState {
-            ret: next_ret,
-            params: next_params,
-        };
+        state = next;
     }
     let mut diags = Vec::new();
     for (gid, info) in infos.iter().enumerate() {
-        let env: HashMap<String, bool> = info
-            .func
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| (p.name.clone(), state.params[gid][i]))
-            .collect();
+        let env = env_for(info, &state.params[gid]);
         let mut pass = Pass {
             module_calls: &module_calls,
             state: &state,
             updates: None,
             sinks: Some(&mut diags),
             func_name: &info.func.name,
-            implicit: false,
+            direct_write: false,
         };
-        pass.taint(&info.func.body, &env, info.module);
+        pass.taint(&info.func.body, &env, info.module, false);
     }
     diags
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::lexer::lex;
-    use crate::parser::parse;
-
-    fn compile_codes(src: &str) -> Vec<String> {
-        let r = lex(src);
-        let (mut m, _) = parse(&r.tokens);
-        let _ = crate::types::check(&mut m);
-        let prog = Program {
-            main: m,
-            libs: Vec::new(),
-        };
-        check(&prog).into_iter().map(|d| d.code).collect()
-    }
-
-    #[test]
-    fn flags_read_file_taint_in_paths_and_allows_content() {
-        let bad = r#"(fn f () -> bool (cap fs_write) (pre true) (post true) (example => true) (write-file (read-file "notes/out.txt") "x"))"#;
-        assert_eq!(compile_codes(bad), vec!["E_TAINT_PATH"]);
-        let ok = r#"(fn f () -> bool (cap fs_write) (pre true) (post true) (example => true) (write-file "notes/out.txt" (read-file "notes/in.txt")))"#;
-        assert!(compile_codes(ok).is_empty());
-        let implicit = r#"(fn f () -> bool (cap fs_write) (pre true) (post true) (example => true) (if (== (read-file "notes/in.txt") "go") (write-file "notes/a.txt" "x") (append-file "notes/b.txt" "y")))"#;
-        let codes = compile_codes(implicit);
-        assert!(codes.iter().any(|c| c == "E_TAINT_IMPLICIT"), "{:?}", codes);
-    }
-}
+#[path = "taint_tests.rs"]
+mod tests;

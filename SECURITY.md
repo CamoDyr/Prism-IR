@@ -77,7 +77,10 @@ Eight audit rounds (including Round 7 OS-sandbox & environment hardening,
   `E_TAINT_RESET_DENIED` unless the host explicitly starts `prism-mcp` with
   `--allow-model-reset-taint`; `prism shell --emit-gbnf --no-reset-taint` exports
   `docs/prism_shell_untrusted.gbnf` without the reset-taint rule so constrained models cannot
-  even generate the boundary-crossing command. Fuel is `500_000`
+  even generate the boundary-crossing command. The same session taint locks the MCP tools
+  `prism_run`, `prism_exec_tool` and `prism_undo` (including `exec -> repeat exec` and
+  `exec -> write/run-ir/undo`); appending to an external or modified file never marks it
+  authored. Fuel is `500_000`
   units (`read-file`/`write-file`/`append-file` 100, `exec` 1,000, `run-ir` 2,000);
   exhaustion returns `E_FUEL_EXHAUSTED`; reads above 1 MiB return `E_READ_LIMIT` and
   non-zero `exec` exits return `E_TOOL_EXIT`. Writes are capped at 1 MiB/file and 5 MiB per
@@ -139,8 +142,16 @@ behavior. Do not allow arbitrary `python -m unittest` over user scripts without 
 - **Round 7 — library directory confinement (RT26 closed):** `prism_run` canonicalizes
   `lib_dir` and rejects directories outside the sandbox or configured library root with
   `E_LIB_IO`.
+- **Process-tree containment (`src/process_guard*.rs`):** every MCP child process is placed
+  in a contained tree: Unix uses a new process group killed with `kill(-pgid, 9)`; Windows
+  creates the child suspended, assigns it to a kill-on-close job object, then resumes it, and
+  terminates the job on timeout and on normal completion. Waits and pipe readers are bounded.
+  Residual: a Unix descendant that calls `setsid` leaves the group, and a Windows host that
+  forbids job nesting fails closed (`E_TOOL_DENIED`, `spawned: true`) after terminating the
+  child. These modules contain the MCP server's only `unsafe` FFI (platform APIs only, no
+  pointers retained); the compiler and generated Rust remain `#![forbid(unsafe_code)]`.
 - **Resource limits:** fuel/depth limit generated Prism tests and 15 s/64 KB limit exec tools,
-  but CPU/RAM/disk quotas, process trees, and GPU memory are OS/container responsibilities.
+  but CPU/RAM/disk quotas and GPU memory are OS/container responsibilities.
 - **Network:** generated Prism/Rust does not use the network; however an explicitly whitelisted
   external tool could use the network if its binary/subcommands permit it. Deny such tools or
   isolate the host network.

@@ -96,7 +96,7 @@ pub(crate) fn get_code(args: &Json) -> Result<String, String> {
 
 pub(crate) fn optional_str(args: &Json, key: &str, default: &str) -> Result<String, String> {
     match args.get(key) {
-        None | Some(Json::Null) => Ok(default.to_string()),
+        None => Ok(default.to_string()),
         Some(Json::Str(v)) => Ok(v.clone()),
         Some(_) => Err(format!("argument '{}' must be a string", key)),
     }
@@ -169,7 +169,7 @@ pub(crate) fn explain_summary(report: &crate::explain::ExplainReport) -> Json {
 }
 
 fn get_run_source(ctx: &ToolContext, args: &Json) -> Result<Result<String, Diagnostic>, String> {
-    let present = |key: &str| args.get(key).is_some_and(|v| !matches!(v, Json::Null));
+    let present = |key: &str| args.get(key).is_some();
     match (present("code"), present("file")) {
         (true, true) => Err("provide either 'code' or 'file', not both".into()),
         (false, false) => Err("missing required argument 'code' or 'file'".into()),
@@ -201,9 +201,7 @@ pub fn tool_run(ctx: &ToolContext, args: &Json) -> Result<ToolOutcome, String> {
     let default_target = if profile.is_sw_gb() { "rust" } else { "python" };
     let target = optional_str(args, "target", default_target)?;
     let lib_input = optional_str(args, "lib_dir", &ctx.default_lib)?;
-    let explicit_lib = args
-        .get("lib_dir")
-        .is_some_and(|v| !matches!(v, Json::Null));
+    let explicit_lib = args.get("lib_dir").is_some();
     let lib = match mcp_exec::resolve_lib_dir_checked(
         &lib_input,
         &ctx.sandbox_root,

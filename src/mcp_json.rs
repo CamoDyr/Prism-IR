@@ -150,6 +150,10 @@ impl<'a> Parser<'a> {
                 loop {
                     self.skip_ws();
                     let key = self.parse_string()?;
+                    if items.iter().any(|(existing, _)| existing == &key) {
+                        return Err(format!("duplicate object key '{}'", key));
+                    }
+                    self.skip_ws();
                     self.expect(':')?;
                     let val = self.parse_value(depth + 1)?;
                     items.push((key, val));

@@ -156,6 +156,10 @@ impl ShellSession {
         if let Some(err) = self.taint_gate() {
             return err;
         }
+        if self.fuel_left < FUEL_WRITE {
+            return self.err_json("E_FUEL_EXHAUSTED", "Session fuel exhausted");
+        }
+        self.fuel_left -= FUEL_WRITE;
         match self.undo_session() {
             Ok((restored, removed)) => {
                 self.ok_json(&format!("restored={} removed={}", restored, removed))
@@ -172,6 +176,8 @@ impl ShellSession {
         if self.fuel_left < FUEL_READ {
             return self.err_json("E_FUEL_EXHAUSTED", "Session fuel exhausted");
         }
+        self.fuel_left -= FUEL_READ;
+        self.tainted = true;
         let meta = match fs::metadata(&path) {
             Ok(meta) => meta,
             Err(_) => return self.err_json("E_IO", &format!("Cannot read '{}'", rel)),
@@ -200,19 +206,19 @@ impl ShellSession {
                 &format!("File '{}' exceeds the 1 MiB read limit", rel),
             );
         }
-        self.fuel_left -= FUEL_READ;
-        self.tainted = true;
         self.ok_json(&text)
     }
 
     fn step_write(&mut self, rel: &str, content: &str, append: bool) -> String {
-        if let Some(err) = self.taint_gate() {
-            return err;
-        }
+        // Path validation first: protected/sandbox rejections are reported
+        // as such even in a tainted session; no write happens either way.
         let path = match self.resolve_path(rel) {
             Ok(path) => path,
             Err(d) => return self.err_json(&d.code, &d.message),
         };
+        if let Some(err) = self.taint_gate() {
+            return err;
+        }
         let extra = content.as_bytes();
         if extra.len() > MAX_FILE_BYTES {
             return self.err_json(
@@ -262,21 +268,27 @@ impl ShellSession {
         if self.fuel_left < FUEL_WRITE {
             return self.err_json("E_FUEL_EXHAUSTED", "Session fuel exhausted");
         }
-        if let Err(d) = self.record_original(rel, &path) {
-            return self.err_json(&d.code, &d.message);
-        }
+        let inserted_snapshot = match self.record_original(rel, &path) {
+            Ok(inserted) => inserted,
+            Err(d) => return self.err_json(&d.code, &d.message),
+        };
         let data = if append {
-            let mut data = existing;
+            let mut data = existing.clone();
             data.extend_from_slice(extra);
             data
         } else {
             extra.to_vec()
         };
+        self.fuel_left -= FUEL_WRITE;
         if let Err(e) = atomic_write(&path, &data) {
+            if let Some(key) = inserted_snapshot.as_deref() {
+                self.rollback_snapshot(key);
+            }
             return self.err_json("E_IO", &format!("Cannot write '{}': {}", rel, e));
         }
-        self.fuel_left -= FUEL_WRITE;
         self.total_written += added;
+        let before = (append && existing_meta.is_some()).then_some(existing.as_slice());
+        self.record_authored(&path, &data, append, before);
         let verb = if append { "appended" } else { "wrote" };
         self.ok_json(&format!("{} {} bytes to {}", verb, added, rel))
     }

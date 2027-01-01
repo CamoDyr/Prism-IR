@@ -128,6 +128,7 @@ impl ShellSession {
             applied.push((path, prior));
         }
         self.snapshots.clear();
+        self.clear_authored_files();
         self.snapshot_bytes = 0;
         self.total_written = 0;
         Ok((restored, removed))
