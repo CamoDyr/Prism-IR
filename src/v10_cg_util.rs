@@ -14,7 +14,13 @@ pub fn rust_ty(ty: &Ty, profile: Profile) -> String {
         Ty::I64 => "i64".into(),
         Ty::F64 => "f64".into(),
         Ty::Bool => "bool".into(),
-        Ty::Str => "&'static str".into(),
+        Ty::Str => {
+            if profile.is_sw_gb() {
+                "&'static str".into()
+            } else {
+                "std::borrow::Cow<'static, str>".into()
+            }
+        }
         Ty::Bytes { cap, .. } => {
             if profile.is_sw_gb() {
                 format!("PrismBytes<{}>", cap)
@@ -132,7 +138,13 @@ pub fn rust_number(raw: &str, ty: &Ty) -> String {
 pub fn rust_lit(lit: &VLit, ty: &Ty, profile: Profile) -> String {
     match lit {
         VLit::Bool(b) => if *b { "true" } else { "false" }.into(),
-        VLit::Str(s) => format!("\"{}\"", escape_rust_str(s)),
+        VLit::Str(s) => {
+            if profile.is_sw_gb() {
+                format!("\"{}\"", escape_rust_str(s))
+            } else {
+                format!("std::borrow::Cow::Borrowed(\"{}\")", escape_rust_str(s))
+            }
+        }
         VLit::Number(raw) => rust_number(raw, ty),
         VLit::Bytes(bytes) => {
             let cap = ty.bytes_cap().unwrap_or(bytes.len().max(1));

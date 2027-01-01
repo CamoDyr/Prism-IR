@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
+use crate::codegen_py_fs_runtime::PY_FS_RUNTIME;
 use crate::codegen_py_runtime::PY_RUNTIME;
 use crate::codegen_python_util::{ind, py_literal, py_reserved, py_string_literal, py_var};
 use crate::lel::Program;
@@ -207,6 +208,7 @@ impl PyGen {
 pub(crate) fn generate_program(program: &Program) -> String {
     let mut gen = PyGen::new(program);
     let mut out = String::from(PY_RUNTIME);
+    out.push_str(PY_FS_RUNTIME);
     for lib in &program.libs {
         gen.emit_module(&lib.name, true, &lib.module, &mut out);
     }

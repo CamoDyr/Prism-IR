@@ -1,4 +1,5 @@
-//! Type-expression parser for v1.0 profiles.
+//! Type-expression parser for v1.0 profiles (scalar-only array elements;
+//! nested `(arr ...)` is diagnosed once and skipped iteratively, A1-01).
 
 use crate::v10::ast::Ty;
 use crate::v10::lex::TokKind;
@@ -82,8 +83,7 @@ impl<'a> Parser<'a> {
                             "Expected type constructor",
                             "Use (arr T N) or (bytes N).",
                         );
-                        self.skip_to_close();
-                        self.expect_close("type");
+                        self.skip_balanced_body();
                         return Ty::U32;
                     }
                 };
@@ -97,28 +97,12 @@ impl<'a> Parser<'a> {
                     };
                 }
                 if head == "arr" {
-                    let elem = self.parse_type();
+                    let Some(elem) = self.parse_arr_elem_type(line, col) else {
+                        self.expect_close("array type");
+                        return Ty::Arr(Box::new(Ty::U32), 1);
+                    };
                     let n = self.parse_cap_usize("E_ARRAY_LEN", "array capacity", 1, MAX_ARRAY_LEN);
                     self.expect_close("array type");
-                    if matches!(elem, Ty::Arr(_, _)) {
-                        self.err(
-                            "E_ARRAY_NESTED",
-                            "arr",
-                            line,
-                            col,
-                            "Nested arrays are forbidden",
-                            "Use only one-dimensional scalar arrays: (arr T N).",
-                        );
-                    } else if !elem.is_scalar() {
-                        self.err(
-                            "E_ARRAY_ELEM",
-                            "arr",
-                            line,
-                            col,
-                            format!("Array element type {} is not scalar", elem.label()),
-                            "Array elements must be u8/u16/u32/u64/i32/i64/f64/bool.",
-                        );
-                    }
                     return Ty::Arr(Box::new(elem), n.unwrap_or(1));
                 }
                 self.err(
@@ -129,8 +113,7 @@ impl<'a> Parser<'a> {
                     format!("Unknown parameterized type '{}'", head),
                     "Only (arr T N) and (bytes N) are supported.",
                 );
-                self.skip_to_close();
-                self.expect_close("type");
+                self.skip_balanced_body();
                 Ty::U32
             }
             _ => {
@@ -144,6 +127,126 @@ impl<'a> Parser<'a> {
                     "Specify a type such as u32 or (arr u8 8).",
                 );
                 Ty::U32
+            }
+        }
+    }
+
+    /// Skip tokens until the close paren matching an already-consumed `(` (iterative).
+    fn skip_balanced_body(&mut self) {
+        let mut depth = 1usize;
+        while let Some(tok) = self.bump() {
+            match tok.kind {
+                TokKind::LParen => depth += 1,
+                TokKind::RParen => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Parse an `(arr T N)` element type: scalar atoms only; a parenthesized
+    /// form is diagnosed once and skipped balanced. `None` = element missing.
+    fn parse_arr_elem_type(&mut self, line: usize, col: usize) -> Option<Ty> {
+        let Some(tok) = self.peek() else {
+            self.err(
+                "E_ARRAY_ELEM",
+                "arr",
+                line,
+                col,
+                "Missing array element type",
+                "Use only one-dimensional scalar arrays: (arr T N).",
+            );
+            return None;
+        };
+        let (el, ec) = (tok.line, tok.col);
+        match &tok.kind {
+            TokKind::Atom(s) => {
+                let s = s.clone();
+                self.bump();
+                if let Some(ty) = Ty::from_scalar_name(&s) {
+                    if ty.is_scalar() {
+                        return Some(ty);
+                    }
+                    self.err(
+                        "E_ARRAY_ELEM",
+                        "arr",
+                        el,
+                        ec,
+                        format!("Array element type {} is not scalar", ty.label()),
+                        "Array elements must be u8/u16/u32/u64/i32/i64/f64/bool.",
+                    );
+                    return Some(Ty::U32);
+                }
+                if s == "bytes" {
+                    self.err(
+                        "E_ARRAY_ELEM",
+                        "arr",
+                        el,
+                        ec,
+                        "Array element type bytes is not scalar",
+                        "Array elements must be u8/u16/u32/u64/i32/i64/f64/bool.",
+                    );
+                    return Some(Ty::U32);
+                }
+                self.err(
+                    "E_TYPE",
+                    &s,
+                    el,
+                    ec,
+                    format!("Unknown type '{}'", s),
+                    "Use u8/u16/u32/u64/i32/i64/f64/bool/str, (bytes N), or (arr T N).",
+                );
+                Some(Ty::U32)
+            }
+            TokKind::LParen => {
+                if self.peek_head() == Some("arr") {
+                    self.err(
+                        "E_ARRAY_NESTED",
+                        "arr",
+                        el,
+                        ec,
+                        "Nested arrays are forbidden",
+                        "Use only one-dimensional scalar arrays: (arr T N).",
+                    );
+                } else {
+                    self.err(
+                        "E_ARRAY_ELEM",
+                        "arr",
+                        el,
+                        ec,
+                        "Array element type is not scalar",
+                        "Array elements must be u8/u16/u32/u64/i32/i64/f64/bool.",
+                    );
+                }
+                self.skip_form();
+                Some(Ty::U32)
+            }
+            TokKind::RParen => {
+                self.err(
+                    "E_ARRAY_ELEM",
+                    "arr",
+                    el,
+                    ec,
+                    "Missing array element type",
+                    "Use only one-dimensional scalar arrays: (arr T N).",
+                );
+                None
+            }
+            _ => {
+                self.bump();
+                self.err(
+                    "E_ARRAY_ELEM",
+                    "arr",
+                    el,
+                    ec,
+                    "Array element type is not scalar",
+                    "Array elements must be u8/u16/u32/u64/i32/i64/f64/bool.",
+                );
+                Some(Ty::U32)
             }
         }
     }

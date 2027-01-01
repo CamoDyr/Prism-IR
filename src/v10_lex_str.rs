@@ -187,6 +187,20 @@ pub(super) fn scan_bytes(cur: &mut Cursor, errors: &mut Vec<Diagnostic>) -> Opti
             out.push(c as u8);
         }
     }
+    if !closed
+        && !errors
+            .iter()
+            .any(|e| e.line == line && e.col == col && e.message == "Unterminated byte literal")
+    {
+        errors.push(err(
+            "E_LEX",
+            "b\"",
+            line,
+            col,
+            "Unterminated byte literal",
+            "Add a closing '\"' to finish the byte literal.",
+        ));
+    }
     if out.len() > MAX_BYTES_CAP {
         errors.push(err(
             "E_BYTES_CAP",

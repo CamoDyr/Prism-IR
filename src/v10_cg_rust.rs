@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::codegen_fs::generate_helpers_public;
 use crate::v10::ast::*;
 use crate::v10::profile::Profile;
 
@@ -265,6 +266,8 @@ impl RustGen {
             out.push_str(RUNTIME_BASE);
             out.push_str(RUNTIME_CAST);
             out.push_str(RUNTIME_STD);
+            let usage = crate::v10::cg::fs_usage::module_fs_usage(module);
+            out.push_str(&generate_helpers_public(usage));
         }
         for f in &module.functions {
             out.push_str(&self.emit_function(f));

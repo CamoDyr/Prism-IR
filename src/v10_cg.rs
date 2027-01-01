@@ -1,5 +1,7 @@
 //! v1.0 code generation entry points and shared runtime helpers.
 
+#[path = "v10_cg_fs_usage.rs"]
+pub mod fs_usage;
 #[path = "v10_cg_ident.rs"]
 pub mod ident;
 #[path = "v10_cg_py.rs"]

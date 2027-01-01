@@ -17,7 +17,7 @@ impl RustGen {
                     .get(name)
                     .cloned()
                     .unwrap_or_else(|| format!("v_{}", crate::v10::cg::ident::ident_part(name)));
-                if !self.profile.is_sw_gb() && matches!(e.ty, Some(Ty::Bytes { .. })) {
+                if !self.profile.is_sw_gb() && matches!(e.ty, Some(Ty::Bytes { .. } | Ty::Str)) {
                     format!("{}.clone()", base)
                 } else {
                     base
@@ -60,10 +60,14 @@ impl RustGen {
             VExprKind::WriteFile(a, b) | VExprKind::AppendFile(a, b) => {
                 let p = self.expr(a, env);
                 let c = self.expr(b, env);
-                let append = matches!(e.kind, VExprKind::AppendFile(_, _));
+                let helper = if matches!(e.kind, VExprKind::AppendFile(_, _)) {
+                    "prism_append_file"
+                } else {
+                    "prism_write_file"
+                };
                 format!(
-                    "{{ let __p = {}; let __c = {}; prism_charge(fuel, 1)?; prism_write_file(__p, __c, {}) }}",
-                    p, c, append
+                    "{{ let __p = {}; let __c = {}; prism_charge(fuel, 1)?; {}(__p, __c) }}",
+                    p, c, helper
                 )
             }
             VExprKind::FileExists(arg) => {

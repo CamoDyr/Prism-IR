@@ -5,10 +5,10 @@
 //! `false`, and `read-file` returns an empty string.
 
 use crate::ast::{Expr, ExprKind, Module};
-use crate::codegen_fs_runtime::{
-    APPEND_FILE, ATOMIC_WRITE, FILE_EXISTS, FS_LIMITS, READ_FILE, SANDBOX_PATH, SANDBOX_ROOT,
-    WRITE_FILE,
+use crate::codegen_fs_ops_runtime::{
+    APPEND_FILE, ATOMIC_WRITE, FILE_EXISTS, READ_FILE, WRITE_FILE,
 };
+use crate::codegen_fs_runtime::{FS_LIMITS, SANDBOX_PATH, SANDBOX_ROOT};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FsUsage {
@@ -93,7 +93,19 @@ fn expr_usage(e: &Expr, u: &mut FsUsage) {
 }
 
 /// Build the helper block for the exact set of I/O forms used by the program.
+/// Legacy generated code keeps the operation helpers private (they are only
+/// called from inside the generated crate).
 pub fn generate_helpers(usage: FsUsage) -> String {
+    generate_helpers_with_visibility(usage, false)
+}
+
+/// Same helper block with public operation helpers, as the v1.0 Rust backend
+/// has always exposed them.
+pub fn generate_helpers_public(usage: FsUsage) -> String {
+    generate_helpers_with_visibility(usage, true)
+}
+
+fn generate_helpers_with_visibility(usage: FsUsage, public: bool) -> String {
     if !usage.any() {
         return String::new();
     }
@@ -115,7 +127,11 @@ pub fn generate_helpers(usage: FsUsage) -> String {
     ] {
         if used {
             out.push('\n');
-            out.push_str(body);
+            if public {
+                out.push_str(body);
+            } else {
+                out.push_str(&body.replacen("pub fn prism_", "fn prism_", 1));
+            }
         }
     }
     out
@@ -216,6 +232,13 @@ mod tests {
         ] {
             assert!(hall.contains(name), "missing {name}");
         }
+        assert!(
+            !hall.contains("pub fn prism_"),
+            "legacy helpers stay private"
+        );
+        let hpub = generate_helpers_public(all);
+        assert!(hpub.contains("pub fn prism_read_file"));
+        assert!(hpub.contains("pub fn prism_write_file"));
         assert_panic_free(&hall);
     }
 

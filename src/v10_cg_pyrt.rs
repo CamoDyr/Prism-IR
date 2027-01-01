@@ -188,50 +188,17 @@ def _prism_cast(v, ty):
     return v
 
 
-def _prism_safe_path(path):
-    if not path or "\\" in path or ":" in path or path.startswith("/"):
-        return None
-    parts = [p for p in path.split("/") if p not in ("", ".")]
-    if any(p == ".." for p in parts):
-        return None
-    for p in parts:
-        low = p.lower()
-        if (low in ("cargo.toml", "package.json", "prism-tools.json", ".ssh", ".git")
-                or low.startswith(".env") or low.endswith(".pem")):
-            return None
-    return os.path.join("sandbox", *parts)
-
 
 def _prism_read_file(path):
-    p = _prism_safe_path(path)
-    if p is None:
-        return ""
-    try:
-        if os.path.getsize(p) > 1048576:
-            return ""
-        with open(p, "r", encoding="utf-8") as f:
-            return f.read()
-    except Exception:
-        return ""
+    return __prism_read_file(path)
 
 
 def _prism_write_file(path, content, append):
-    p = _prism_safe_path(path)
-    if p is None:
-        return False
-    try:
-        parent = os.path.dirname(p)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        mode = "a" if append else "w"
-        with open(p, mode, encoding="utf-8") as f:
-            f.write(content)
-        return True
-    except Exception:
-        return False
+    if append:
+        return __prism_append_file(path, content)
+    return __prism_write_file(path, content)
 
 
 def _prism_file_exists(path):
-    p = _prism_safe_path(path)
-    return bool(p is not None and os.path.isfile(p))
+    return __prism_file_exists(path)
 "#;
