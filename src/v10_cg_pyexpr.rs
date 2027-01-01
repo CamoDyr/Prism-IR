@@ -39,7 +39,10 @@ impl PyGen {
                 let e2 = self.expr(el, env);
                 format!("(({}) if ({}) else ({}))", th, cond, e2)
             }
-            VExprKind::Ret(inner) => self.expr(inner, env),
+            VExprKind::Ret(inner) => format!(
+                "(_ for _ in ()).throw(_PrismReturn({}))",
+                self.expr(inner, env)
+            ),
             VExprKind::Not(inner) => format!("(not ({}))", self.expr(inner, env)),
             VExprKind::Bin(op, l, r) => self.emit_bin(*op, l, r, e, env),
             VExprKind::Cast(target, inner) => self.emit_cast(target, inner, env),

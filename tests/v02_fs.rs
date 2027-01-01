@@ -79,7 +79,7 @@ fn fs_fixtures_compile_and_generated_tests_pass() {
     )
     .unwrap();
     assert!(generated.rust.contains("prism_sandbox_path"));
-    assert!(generated.rust.contains("std::fs::write"));
+    assert!(generated.rust.contains("prism_fs_atomic_write"));
     assert!(generated.rust.contains("prism_write_file"));
     assert!(generated.rust.contains("prism_append_file"));
     assert!(!generated.rust.contains("prism_read_file"));

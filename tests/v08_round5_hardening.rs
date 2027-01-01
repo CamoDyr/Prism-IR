@@ -582,6 +582,7 @@ fn v08_round5_concurrent_builds_allocate_unique_snapshot_runs() {
         .unwrap()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("run-"))
         .collect();
     assert_eq!(
         names.len(),
@@ -589,6 +590,18 @@ fn v08_round5_concurrent_builds_allocate_unique_snapshot_runs() {
         "each build must get a unique run dir: {:?}",
         names
     );
+    let registry = fs::read_to_string(backup.join("registry.txt")).unwrap();
+    assert_eq!(registry.lines().count(), 8, "registry: {}", registry);
+    for name in &names {
+        assert!(
+            registry
+                .lines()
+                .any(|line| line.starts_with(&format!("{}\t", name))),
+            "registry missing {}: {}",
+            name,
+            registry
+        );
+    }
     for name in &names {
         assert!(name.starts_with("run-") && name.len() == 12, "{}", name);
         assert!(

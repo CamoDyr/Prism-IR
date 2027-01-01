@@ -7,6 +7,9 @@ pub(crate) fn ind(level: usize) -> String {
 }
 
 pub(crate) fn py_reserved(name: &str) -> bool {
+    if name.starts_with("_prism_") || name.starts_with("__prism_") || name.starts_with("prism_") {
+        return true;
+    }
     matches!(
         name,
         "False"
@@ -45,6 +48,9 @@ pub(crate) fn py_reserved(name: &str) -> bool {
             | "with"
             | "yield"
             | "math"
+            | "os"
+            | "sys"
+            | "tempfile"
             | "pathlib"
             | "unittest"
             | "RuntimeError"

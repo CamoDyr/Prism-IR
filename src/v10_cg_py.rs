@@ -139,7 +139,7 @@ impl PyGen {
         let mut body = String::new();
         self.emit_stmt(&f.body, "__value", &env, 3, &mut body);
         format!(
-            "\ndef {}({}):\n    with _PrismCallGuard():\n        _prism_fuel_charge(fuel, 'fn {}')\n        if not ({}):\n            raise RuntimeError('Prism-IR precondition failed')\n        def __body():\n            __value = None\n{}            return __value\n        result = __body()\n        if not ({}):\n            raise RuntimeError('Prism-IR postcondition failed')\n        return result\n",
+            "\ndef {}({}):\n    with _PrismCallGuard():\n        _prism_fuel_charge(fuel, 'fn {}')\n        if not ({}):\n            raise RuntimeError('Prism-IR precondition failed')\n        def __body():\n            __value = None\n{}            return __value\n        try:\n            result = __body()\n        except _PrismReturn as __prism_ret:\n            result = __prism_ret.value\n        if not ({}):\n            raise RuntimeError('Prism-IR postcondition failed')\n        return result\n",
             fname,
             params.join(", "),
             fname,
@@ -154,39 +154,46 @@ impl PyGen {
         for f in &module.functions {
             let fname = self.py_name(&f.name);
             for (i, ex) in f.examples.iter().enumerate() {
-                let mut args = Vec::new();
-                let mut complete = true;
-                for p in &f.params {
-                    let val = ex
-                        .args
-                        .iter()
-                        .find(|(n, _)| n == &p.name)
-                        .and_then(|(_, v)| py_const(v, &p.ty));
-                    match val {
-                        Some(c) => args.push(c),
-                        None => {
-                            complete = false;
-                            break;
-                        }
-                    }
+                if ex.args.len() != f.params.len() {
+                    panic!(
+                        "internal error: checked example {} of '{}' has wrong arity",
+                        i + 1,
+                        f.name
+                    );
                 }
-                if !complete {
-                    continue;
+                let mut args = Vec::new();
+                for (p, (_, val)) in f.params.iter().zip(ex.args.iter()) {
+                    let Some(c) = py_const(val, &p.ty) else {
+                        panic!(
+                            "internal error: checked example {} of '{}' has a non-literal argument",
+                            i + 1,
+                            f.name
+                        );
+                    };
+                    args.push(c);
                 }
                 let Some(exp) = py_const(&ex.expected, &f.ret) else {
-                    continue;
+                    panic!(
+                        "internal error: checked example {} of '{}' has a non-literal expected value",
+                        i + 1,
+                        f.name
+                    );
                 };
                 let call = if args.is_empty() {
                     format!("{}(fuel)", fname)
                 } else {
                     format!("{}({}, fuel)", fname, args.join(", "))
                 };
+                let assertion = if f.ret == Ty::F64 {
+                    format!("self.assertLess(abs({} - {}), 1e-9)", call, exp)
+                } else {
+                    format!("self.assertEqual({}, {})", call, exp)
+                };
                 methods.push_str(&format!(
-                    "    def test_{}_{}(self):\n        fuel = [100_010]\n        self.assertEqual({}, {})\n",
+                    "    def test_{}_{}(self):\n        fuel = [100_010]\n        {}\n",
                     fname,
                     i + 1,
-                    call,
-                    exp
+                    assertion
                 ));
             }
         }

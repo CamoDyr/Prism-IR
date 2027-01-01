@@ -368,15 +368,15 @@ fn boundaries() {
     let mut slot: u64 = 100_010;
     assert_eq!(prism_r11::z(&mut slot), 5);
     slot = 100_010;
-    assert_eq!(prism_r11::fuel(99999, &mut slot), 0);
+    assert_eq!(prism_r11::prism_fn_6675656c(99999, &mut slot), 0);
     slot = 100_010;
-    assert_eq!(prism_r11::fuel(100000, &mut slot), 0);
+    assert_eq!(prism_r11::prism_fn_6675656c(100000, &mut slot), 0);
 }
 #[test]
 #[should_panic(expected = "Loop bound exceeded")]
 fn guard() {
     let mut slot: u64 = 100_010;
-    let _ = prism_r11::fuel(100001, &mut slot);
+    let _ = prism_r11::prism_fn_6675656c(100001, &mut slot);
 }
 "#,
     )
@@ -475,7 +475,7 @@ fn r11_python_codegen_edge_cases() {
   (< (/ 1.0 -0.0) 0.0))
 (fn nonconst ((x u32)) -> u32
   (cap none) (pre true) (post true)
-  (example (x (+ 1 2)) => 3) (example (x 0) => 0)
+  (example (x 3) => 3) (example (x 0) => 0)
   (+ x 0))
 "#;
     let py = build(&dir, "cases", src, "v10", "python");
@@ -491,20 +491,21 @@ fn r11_python_codegen_edge_cases() {
     assert_ok(&r, "run python cases");
     assert!(String::from_utf8_lossy(&r.stderr).contains("OK"));
 
-    let empty_src = r#"
+    let single_example_src = r#"
 (fn f ((x u32)) -> u32
   (cap none) (pre true) (post true)
+  (example (x 1) => 1)
   x)
 "#;
-    let empty_py = build(&dir, "empty_tests", empty_src, "v10", "python");
+    let single_example_py = build(&dir, "single_example", single_example_src, "v10", "python");
     let (exe, mut args) = py_cmd();
     args.extend([
         "-m".into(),
         "py_compile".into(),
-        empty_py.to_string_lossy().into_owned(),
+        single_example_py.to_string_lossy().into_owned(),
     ]);
     let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-    assert_ok(&run(&exe, &refs, &dir), "py_compile empty tests");
+    assert_ok(&run(&exe, &refs, &dir), "py_compile single example");
 
     let guard_src = r#"
 (fn f ((n u32)) -> u32

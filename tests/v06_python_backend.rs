@@ -106,7 +106,7 @@ fn python_backend_cli_manifest_and_examples_pass() {
         "Prism-IR fuel exhausted",
         "Prism-IR call depth exceeded (max_call_depth = 64)",
         "class _PrismCallGuard",
-        "import pathlib",
+        "import os, pathlib, stat, tempfile",
         "import math",
         "import unittest",
         "class _PrismExamplesTest",
@@ -119,7 +119,9 @@ fn python_backend_cli_manifest_and_examples_pass() {
     assert!(manifest_text.contains("\"schema_version\":\"1.1\""));
     assert!(manifest_text.contains("\"compiler_version\":\"0.4.1\""));
     let hash = prism::sha256::sha256_hex(code.as_bytes());
-    assert!(manifest_text.contains(&format!("\"rust_sha256\":\"{}\"", hash)));
+    assert!(manifest_text.contains("\"target\":\"python\""));
+    assert!(manifest_text.contains(&format!("\"code_sha256\":\"{}\"", hash)));
+    assert!(!manifest_text.contains("\"rust_sha256\""));
     let cwd = workdir("accuracy_run");
     let run = run_python(&out, &cwd);
     assert!(run.status.success(), "{}", combined(&run));

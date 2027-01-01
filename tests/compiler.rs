@@ -125,14 +125,14 @@ fn example_rendering_handles_strings_bools_and_float_integers() {
 "#;
     let c = prism::compile_source(src).unwrap();
     assert!(c.rust.contains(
-        "check(std::borrow::Cow::Borrowed(\"a\\\"b\"), -3i64, &mut fuel), true, \"example 1\""
+        "check(std::borrow::Cow::Borrowed(\"a\\\"b\"), -3i64, &mut __prism_test_fuel), true, \"example 1\""
     ));
-    assert!(c
-        .rust
-        .contains("assert!((half(3u32, &mut fuel) - 1.5).abs() < 1e-9, \"example 1\")"));
-    assert!(c
-        .rust
-        .contains("assert!((whole(2u32, &mut fuel) - 4.0).abs() < 1e-9, \"example 1\")"));
+    assert!(c.rust.contains(
+        "assert!((half(3u32, &mut __prism_test_fuel) - 1.5).abs() < 1e-9, \"example 1\")"
+    ));
+    assert!(c.rust.contains(
+        "assert!((whole(2u32, &mut __prism_test_fuel) - 4.0).abs() < 1e-9, \"example 1\")"
+    ));
     assert!(!c.rust.contains("unsafe {"));
 }
 

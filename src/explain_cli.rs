@@ -1,12 +1,12 @@
 //! CLI front-end for `prism explain` and `prism audit --trace`.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::exit;
 
 use crate::diagnostics::{error_json, DiagMode, Diagnostic};
 
-const USAGE: &str = "Usage: prism explain <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] [--format markdown|json|text] [--json] [--out <path>] | prism audit --trace <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] [--format markdown|json|text] [--json] [--out <path>]";
+const USAGE: &str = "Usage: prism explain <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] [--format markdown|json|text] [--json] [--out <path>] [--force] (--force never overrides protected, source, library, duplicate, or manifest-alias outputs)";
 
 fn fail_usage(message: &str, node: &str) -> ! {
     let d = Diagnostic::new("E_USAGE", node, 1, 1, message, USAGE);
@@ -132,9 +132,17 @@ fn run(command: &str, args: &[String]) -> ! {
     };
     if let Some(path) = out {
         let target = PathBuf::from(&path);
-        if let Err(d) =
-            crate::backup::write_outputs_code(&[(&target, text.as_bytes())], force, "E_IO_WRITE")
-        {
+        let reserved = crate::backup::reserved_inputs(Path::new(&file), lib_dir.as_deref())
+            .unwrap_or_else(|d| {
+                println!("{}", error_json(&[d]));
+                exit(2);
+            });
+        if let Err(d) = crate::backup::write_outputs_code_reserved(
+            &[(&target, text.as_bytes())],
+            &reserved,
+            force,
+            "E_IO_WRITE",
+        ) {
             println!("{}", error_json(&[d]));
             exit(2);
         }

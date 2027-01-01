@@ -192,6 +192,14 @@ pub struct VLib {
 }
 
 #[derive(Clone, Debug)]
+pub struct VLibraryInfo {
+    pub name: String,
+    pub file_name: String,
+    pub source_sha256: String,
+    pub exports: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
 pub struct VFunc {
     pub name: String,
     pub line: usize,

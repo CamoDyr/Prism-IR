@@ -12,7 +12,9 @@ use crate::v10::profile::Profile;
 mod cycles;
 #[path = "v10_entry.rs"]
 mod entry;
-pub use entry::{check_source, explain_source};
+#[path = "v10_check_examples.rs"]
+mod examples;
+pub use entry::{check_source, explain_source, explain_source_with_target};
 
 #[path = "v10_expr.rs"]
 mod expr;
@@ -51,6 +53,9 @@ pub struct Checker {
 pub struct Checked {
     pub profile: Profile,
     pub module: VModule,
+    pub modules: usize,
+    pub origins: Vec<String>,
+    pub libraries: Vec<VLibraryInfo>,
     pub functions: usize,
     pub tests: usize,
     pub rules: Vec<RuleTrace>,
@@ -230,70 +235,6 @@ impl Checker {
                 ),
                 "Return the declared type or use an explicit cast.",
             );
-        }
-    }
-
-    fn check_examples(&mut self, f: &mut VFunc, params: &HashMap<String, VarInfo>) {
-        for ex in &mut f.examples {
-            let mut used = Vec::new();
-            for (name, val) in &mut ex.args {
-                let Some(p) = params.get(name) else {
-                    self.diag(
-                        "E_EXAMPLE",
-                        name,
-                        ex.line,
-                        ex.col,
-                        format!("Example references unknown parameter '{}'", name),
-                        "Use parameter names declared by the function.",
-                    );
-                    let _ = self.check_expr(val, None, &mut HashMap::new(), false);
-                    continue;
-                };
-                used.push(name.clone());
-                let mut empty = HashMap::new();
-                let ty = self.check_expr(val, Some(&p.ty), &mut empty, false);
-                if ty != p.ty && ty != Ty::Never {
-                    self.diag(
-                        "E_TYPE",
-                        name,
-                        val.line,
-                        val.col,
-                        format!(
-                            "Example argument '{}' has type {}, expected {}",
-                            name,
-                            ty.label(),
-                            p.ty.label()
-                        ),
-                        "Use a literal matching the parameter type.",
-                    );
-                }
-            }
-            if used.len() != f.params.len() {
-                self.diag(
-                    "E_EXAMPLE",
-                    &f.name,
-                    ex.line,
-                    ex.col,
-                    "Example lists the wrong number of parameters",
-                    "Provide every function parameter once.",
-                );
-            }
-            let mut empty = HashMap::new();
-            let ety = self.check_expr(&mut ex.expected, Some(&f.ret), &mut empty, false);
-            if ety != f.ret && ety != Ty::Never {
-                self.diag(
-                    "E_TYPE",
-                    &f.name,
-                    ex.expected.line,
-                    ex.expected.col,
-                    format!(
-                        "Example expected type {} does not match return type {}",
-                        ety.label(),
-                        f.ret.label()
-                    ),
-                    "Use a literal of the return type.",
-                );
-            }
         }
     }
 }

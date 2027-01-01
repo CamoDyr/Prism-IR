@@ -251,18 +251,18 @@ pub(crate) fn emit_tests(f: &Func, test_key: &str, order: usize, out: &mut Strin
         if !args.is_empty() {
             call.push_str(", ");
         }
-        call.push_str("&mut fuel)");
+        call.push_str("&mut __prism_test_fuel)");
         let expected = render_literal(&ex.expected, f.ret);
         if f.ret == Type::F64 {
             out.push_str(&format!(
-                "        {{\n            let mut fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert!(({} - {}).abs() < 1e-9, \"example {}\");\n        }}\n",
+                "        {{\n            let mut __prism_test_fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert!(({} - {}).abs() < 1e-9, \"example {}\");\n        }}\n",
                 call,
                 expected,
                 i + 1
             ));
         } else {
             out.push_str(&format!(
-                "        {{\n            let mut fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert_eq!({}, {}, \"example {}\");\n        }}\n",
+                "        {{\n            let mut __prism_test_fuel: u64 = crate::PRISM_DEFAULT_FUEL;\n            assert_eq!({}, {}, \"example {}\");\n        }}\n",
                 call,
                 expected,
                 i + 1
@@ -290,7 +290,7 @@ mod tests {
         assert!(rust.contains("assert!(x > 0u32, \"Precondition failed: (> x 0)\")"));
         assert!(rust.contains("assert!(result >= 1u32, \"Postcondition failed: (>= result 1)\")"));
         assert!(rust.contains("(|| -> u32 { return x; })()"));
-        assert!(rust.contains("f(1u32, &mut fuel), 1u32, \"example 1\""));
+        assert!(rust.contains("f(1u32, &mut __prism_test_fuel), 1u32, \"example 1\""));
         assert!(!rust.contains("unsafe {"));
     }
 }

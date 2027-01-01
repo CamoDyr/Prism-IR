@@ -1,7 +1,7 @@
 //! Command implementations for the v1.0 CLI.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::backup;
 use crate::diagnostics::{build_ok_json, check_ok_json, error_json, Diagnostic};
@@ -60,21 +60,6 @@ fn check_target(profile: Profile, target: Option<Target>) -> Result<Option<Targe
         ));
     }
     Ok(effective)
-}
-
-fn make_manifest(
-    profile: Profile,
-    target: Target,
-    source: &str,
-    code: &str,
-    tests: usize,
-) -> String {
-    let src_hash = crate::sha256::sha256_hex(source.as_bytes());
-    let code_hash = crate::sha256::sha256_hex(code.as_bytes());
-    format!(
-        "{{\"schema_version\":\"1.1\",\"compiler_version\":\"{}\",\"profile\":\"{}\",\"target\":\"{}\",\"source_sha256\":\"{}\",\"rust_sha256\":\"{}\",\"libraries\":[],\"functions\":[],\"test_count\":{}}}",
-        crate::COMPILER_VERSION, profile.as_str(), target.as_str(), src_hash, code_hash, tests
-    )
 }
 
 pub(crate) fn run_check(o: &Opts) -> i32 {
@@ -143,11 +128,19 @@ pub(crate) fn run_build(o: &Opts) -> i32 {
         };
         let ob = PathBuf::from(out_path);
         let mb = PathBuf::from(&man_path);
-        if let Err(d) = backup::write_outputs_code(
+        let reserved = match backup::reserved_inputs(Path::new(file), o.lib_dir.as_deref()) {
+            Ok(v) => v,
+            Err(d) => {
+                println!("{}", error_json(&[d]));
+                return 2;
+            }
+        };
+        if let Err(d) = backup::write_outputs_code_reserved(
             &[
                 (&ob, compiled.rust.as_bytes()),
                 (&mb, compiled.manifest.as_bytes()),
             ],
+            &reserved,
             o.force,
             "E_IO",
         ) {
@@ -167,11 +160,27 @@ pub(crate) fn run_build(o: &Opts) -> i32 {
     } else {
         crate::v10::cg::rust::generate(p, &checked.module)
     };
-    let manifest = make_manifest(p, target, &src, &code, checked.tests);
+    let manifest = crate::manifest::build_v10_manifest(
+        (p.as_str(), target.as_str()),
+        &src,
+        &code,
+        &checked.module,
+        &checked.origins,
+        &checked.libraries,
+        checked.tests,
+    );
     let ob = PathBuf::from(out_path);
     let mb = PathBuf::from(&man_path);
-    if let Err(d) = backup::write_outputs_code(
+    let reserved = match backup::reserved_inputs(Path::new(file), o.lib_dir.as_deref()) {
+        Ok(v) => v,
+        Err(d) => {
+            println!("{}", error_json(&[d]));
+            return 2;
+        }
+    };
+    if let Err(d) = backup::write_outputs_code_reserved(
         &[(&ob, code.as_bytes()), (&mb, manifest.as_bytes())],
+        &reserved,
         o.force,
         "E_IO",
     ) {
@@ -184,6 +193,17 @@ pub(crate) fn run_build(o: &Opts) -> i32 {
 
 pub(crate) fn run_explain(o: &Opts) -> i32 {
     let p = o.profile.unwrap_or(Profile::V09);
+    let target = match check_target(p, o.target) {
+        Ok(t) => t.unwrap(),
+        Err(c) => return c,
+    };
+    if p.is_v09() && target == Target::Python {
+        return usage(
+            "E_PROFILE_TARGET",
+            "explain --target python requires --profile v10",
+            "--target",
+        );
+    }
     let file = o.file.as_deref().unwrap_or("");
     let src = match read_source(file) {
         Ok(s) => s,
@@ -196,7 +216,12 @@ pub(crate) fn run_explain(o: &Opts) -> i32 {
             o.mode.unwrap_or_default(),
         )
     } else {
-        crate::v10::check::explain_source(p, &src, o.lib_dir.as_deref())
+        crate::v10::check::explain_source_with_target(
+            p,
+            &src,
+            o.lib_dir.as_deref(),
+            target.as_str(),
+        )
     };
     let fmt = if o.json {
         "json"
@@ -210,9 +235,19 @@ pub(crate) fn run_explain(o: &Opts) -> i32 {
     };
     if let Some(path) = &o.out {
         let target = PathBuf::from(path);
-        if let Err(d) =
-            backup::write_outputs_code(&[(&target, text.as_bytes())], o.force, "E_IO_WRITE")
-        {
+        let reserved = match backup::reserved_inputs(Path::new(file), o.lib_dir.as_deref()) {
+            Ok(v) => v,
+            Err(d) => {
+                println!("{}", error_json(&[d]));
+                return 2;
+            }
+        };
+        if let Err(d) = backup::write_outputs_code_reserved(
+            &[(&target, text.as_bytes())],
+            &reserved,
+            o.force,
+            "E_IO_WRITE",
+        ) {
             println!("{}", error_json(&[d]));
             return 2;
         }

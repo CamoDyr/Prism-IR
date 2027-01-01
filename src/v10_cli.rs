@@ -94,7 +94,7 @@ pub(crate) fn parse_opts(cmd: &str, args: &[String]) -> Result<Opts, i32> {
                 }
                 o.profile = Some(p);
             }
-            "--target" if cmd == "build" => {
+            "--target" if cmd == "build" || cmd == "explain" || cmd == "audit" => {
                 let Some(v) = take(args, &mut i, a) else {
                     return Err(usage("E_USAGE", "Missing value for --target", "--target"));
                 };

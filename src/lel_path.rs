@@ -68,6 +68,9 @@ pub fn validate_lib_name(name: &str) -> Result<(), String> {
             name
         ));
     }
+    if name == "tests" {
+        return Err("library name 'tests' is reserved for generated example tests".into());
+    }
     Ok(())
 }
 

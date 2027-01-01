@@ -6,8 +6,10 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use crate::diagnostics::Diagnostic;
-use crate::fs_identity::canonical_path;
+use crate::fs_identity::{canonical_path, file_id};
 
+#[path = "backup_alias.rs"]
+mod backup_alias;
 #[path = "backup_guard.rs"]
 mod backup_guard;
 #[path = "backup_path.rs"]
@@ -31,6 +33,7 @@ pub(crate) const META_FILE: &str = "meta.txt";
 
 fn protected_name(lower: &str) -> bool {
     lower == "cargo.toml"
+        || lower == "cargo.lock"
         || lower == "package.json"
         || lower == "prism-tools.json"
         || lower == "build.rs"
@@ -41,6 +44,7 @@ fn protected_name(lower: &str) -> bool {
         || lower == "opencode.json"
         || lower == "opencode.jsonc"
         || lower == "credentials"
+        || lower == "credentials.json"
         || lower == ".netrc"
         || lower == ".npmrc"
         || lower == ".pypirc"
@@ -67,7 +71,6 @@ pub fn is_protected_path(path: &Path) -> bool {
                     | ".aws"
                     | ".azure"
                     | ".cargo"
-                    | ".config"
                     | ".gnupg"
                     | ".kube"
                     | ".prism_backup"
@@ -200,13 +203,80 @@ pub(crate) fn canonical_candidate(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
+/// Inputs an output must never alias: the source plus every `.prism` file in `--lib-dir`.
+///
+/// The extension match is case-insensitive so an uppercase `.PRISM` library cannot be
+/// overwritten on a case-insensitive filesystem. Directory listing errors are propagated:
+/// silently treating an unreadable `--lib-dir` as empty would drop alias protection.
+pub fn reserved_inputs(source: &Path, lib_dir: Option<&Path>) -> Result<Vec<PathBuf>, Diagnostic> {
+    let mut out = vec![source.to_path_buf()];
+    if let Some(dir) = lib_dir {
+        let rd = fs::read_dir(dir).map_err(|e| {
+            io_diag(
+                "E_LIB_IO",
+                dir,
+                format!("Cannot list library directory '{}': {}", dir.display(), e),
+            )
+        })?;
+        for entry in rd {
+            let entry = entry.map_err(|e| {
+                io_diag(
+                    "E_LIB_IO",
+                    dir,
+                    format!(
+                        "Cannot read library directory entry in '{}': {}",
+                        dir.display(),
+                        e
+                    ),
+                )
+            })?;
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.eq_ignore_ascii_case("prism"))
+            {
+                out.push(path);
+            }
+        }
+    }
+    Ok(out)
+}
+
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        let a = a.to_string_lossy();
+        let b = b.to_string_lossy();
+        a.eq_ignore_ascii_case(&b)
+    } else {
+        a == b
+    }
+}
+
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
+    match (file_id(a), file_id(b)) {
+        (Ok(x), Ok(y)) => x.same_object(&y),
+        _ => false,
+    }
+}
+
 /// Snapshot the previous state of `files` and then write them, using `write_code` for write failures.
 pub fn write_outputs_code(
     files: &[(&Path, &[u8])],
     force: bool,
     write_code: &str,
 ) -> Result<(), Diagnostic> {
-    backup_guard::write_outputs_code(files, force, write_code)
+    backup_guard::write_outputs_code_reserved(files, &[], force, write_code)
+}
+
+/// Like `write_outputs_code`, but also refuses outputs aliasing any reserved input.
+pub fn write_outputs_code_reserved(
+    files: &[(&Path, &[u8])],
+    reserved: &[PathBuf],
+    force: bool,
+    write_code: &str,
+) -> Result<(), Diagnostic> {
+    backup_guard::write_outputs_code_reserved(files, reserved, force, write_code)
 }
 
 /// Restore the most recent snapshot and return `(run_name, restored_count, removed_count)`.

@@ -56,6 +56,10 @@ impl Checker {
             let code = match &e.kind {
                 VExprKind::Call(_, _) => Some("E_CALL_IN_CONTRACT"),
                 VExprKind::Loop(_) => Some("E_LOOP_IN_CONTRACT"),
+                VExprKind::Ret(_) => Some("E_CONTRACT_TYPE"),
+                VExprKind::Map(_, _) | VExprKind::Filter(_, _) | VExprKind::Fold(_, _, _) => {
+                    Some("E_CALL_IN_CONTRACT")
+                }
                 VExprKind::ReadFile(_)
                 | VExprKind::WriteFile(_, _)
                 | VExprKind::AppendFile(_, _)
@@ -68,7 +72,7 @@ impl Checker {
                     &node,
                     line,
                     col,
-                    "Side-effecting form is forbidden in pre/post contracts",
+                    "This form is forbidden in pre/post contracts",
                     "Contracts must be pure bool expressions.",
                 );
             }

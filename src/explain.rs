@@ -37,6 +37,9 @@ pub struct ExplainReport {
     pub contracts: Vec<ContractRow>,
     pub rules: Vec<RuleTrace>,
     pub diagnostics: Vec<Diagnostic>,
+    pub profile: String,
+    pub target: String,
+    pub code_sha256: String,
     pub rust_sha256: String,
     pub manifest_sha256: String,
 }
@@ -194,6 +197,9 @@ fn error_report(src: &str, mut diagnostics: Vec<Diagnostic>) -> ExplainReport {
         contracts: Vec::new(),
         rules: rules::trace(false, n, 0, 0, 0, "", ""),
         diagnostics,
+        profile: "v09".into(),
+        target: "rust".into(),
+        code_sha256: String::new(),
         rust_sha256: String::new(),
         manifest_sha256: String::new(),
     }
@@ -246,6 +252,9 @@ pub fn explain_source_with_mode(
         contracts,
         rules: rule_trace,
         diagnostics: Vec::new(),
+        profile: "v09".into(),
+        target: "rust".into(),
+        code_sha256: crate::sha256::sha256_hex(rust.as_bytes()),
         rust_sha256: crate::sha256::sha256_hex(rust.as_bytes()),
         manifest_sha256: crate::sha256::sha256_hex(manifest.as_bytes()),
     }

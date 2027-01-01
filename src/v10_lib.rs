@@ -5,11 +5,11 @@ use std::fs;
 use std::path::Path;
 
 use crate::diagnostics::Diagnostic;
-use crate::v10::ast::{VFunc, VModule, VUseItem};
+use crate::v10::ast::{VFunc, VLibraryInfo, VModule, VUseItem};
 use crate::v10::merge::{collect_func_refs, rewrite_func};
 use crate::v10::profile::Profile;
 
-use super::lib_util::{lib_diag, prefix, valid_lib_name};
+use super::lib_util::{lib_diag, library_infos, prefix, retain_functions, valid_lib_name};
 
 struct Loader<'a> {
     profile: Profile,
@@ -19,6 +19,7 @@ struct Loader<'a> {
     exports: HashMap<String, Vec<String>>,
     visiting: Vec<String>,
     order: Vec<String>,
+    sources: HashMap<String, String>,
     type_diags: Vec<(String, Diagnostic)>,
 }
 
@@ -67,6 +68,8 @@ impl<'a> Loader<'a> {
                 return false;
             }
         };
+        self.sources
+            .insert(lib.to_string(), crate::sha256::sha256_hex(src.as_bytes()));
         self.visiting.push(lib.to_string());
         let lexed = crate::v10::lex::lex(&src);
         let had_lex = !lexed.errors.is_empty();
@@ -113,7 +116,7 @@ impl<'a> Loader<'a> {
                 continue;
             }
             for item in &u.items {
-                self.bind_import(&mut map, &mut aliases, &u.lib, item);
+                self.bind_import(&mut map, &mut aliases, &func_names, &u.lib, item);
             }
         }
         for f in &mut module.functions {
@@ -154,53 +157,56 @@ impl<'a> Loader<'a> {
         &mut self,
         map: &mut HashMap<String, String>,
         aliases: &mut HashSet<String>,
+        local_names: &HashSet<String>,
         lib: &str,
         item: &VUseItem,
     ) {
-        let exported = self
-            .exports
-            .get(lib)
-            .map(|v| v.iter().any(|e| e == &item.name))
-            .unwrap_or(false);
-        let defined = self
-            .cache
-            .get(lib)
-            .map(|fs| fs.iter().any(|f| f.name == prefix(lib, &item.name)))
-            .unwrap_or(false);
+        let (exported, defined) =
+            super::lib_util::import_status(&self.exports, &self.cache, lib, &item.name);
+        let mut err = |code: &str, node: &str, msg: String, hint: &str| {
+            self.diags
+                .push(Diagnostic::new(code, node, item.line, item.col, msg, hint));
+        };
         if !exported || !defined {
-            self.diags.push(Diagnostic::new(
+            err(
                 "E_IMPORT",
                 &item.name,
-                item.line,
-                item.col,
                 format!("Library '{}' does not export '{}'", lib, item.name),
                 "Import only functions listed in the library export clause.",
-            ));
+            );
             return;
         }
-        if crate::literals::is_reserved(&item.alias) {
-            self.diags.push(Diagnostic::new(
+        if local_names.contains(&item.alias) {
+            err(
+                "E_IMPORT",
+                &item.alias,
+                format!(
+                    "Import alias '{}' collides with a local function",
+                    item.alias
+                ),
+                "Use a unique alias for the imported function.",
+            );
+            return;
+        }
+        if crate::v10::names::is_reserved_alias(&item.alias) {
+            err(
                 "E_RESERVED_IDENT",
                 &item.alias,
-                item.line,
-                item.col,
                 format!(
                     "Reserved identifier '{}' cannot be used as an import alias",
                     item.alias
                 ),
                 "Choose a non-reserved alias.",
-            ));
+            );
             return;
         }
         if !aliases.insert(item.alias.clone()) {
-            self.diags.push(Diagnostic::new(
+            err(
                 "E_IMPORT",
                 &item.alias,
-                item.line,
-                item.col,
                 format!("Duplicate import alias '{}'", item.alias),
                 "Use unique aliases for imported functions.",
-            ));
+            );
             return;
         }
         map.insert(item.alias.clone(), prefix(lib, &item.name));
@@ -212,9 +218,10 @@ pub fn merge_libraries(
     mut module: VModule,
     lib_dir: Option<&Path>,
     diags: &mut Vec<Diagnostic>,
-) -> VModule {
+) -> (VModule, Vec<String>, Vec<VLibraryInfo>) {
     if module.uses.is_empty() {
-        return module;
+        let origins = vec!["main".to_string(); module.functions.len()];
+        return (module, origins, Vec::new());
     }
     let mut loader = Loader {
         profile,
@@ -224,6 +231,7 @@ pub fn merge_libraries(
         exports: HashMap::new(),
         visiting: Vec::new(),
         order: Vec::new(),
+        sources: HashMap::new(),
         type_diags: Vec::new(),
     };
     let mut map: HashMap<String, String> = HashMap::new();
@@ -235,21 +243,7 @@ pub fn merge_libraries(
             continue;
         }
         for item in &u.items {
-            if local_names.contains(&item.alias) {
-                loader.diags.push(Diagnostic::new(
-                    "E_IMPORT",
-                    &item.alias,
-                    item.line,
-                    item.col,
-                    format!(
-                        "Import alias '{}' collides with a local function",
-                        item.alias
-                    ),
-                    "Use a unique alias for the imported function.",
-                ));
-                continue;
-            }
-            loader.bind_import(&mut map, &mut aliases, &u.lib, item);
+            loader.bind_import(&mut map, &mut aliases, &local_names, &u.lib, item);
         }
     }
     let main_names: Vec<String> = module.functions.iter().map(|f| f.name.clone()).collect();
@@ -257,8 +251,10 @@ pub fn merge_libraries(
         rewrite_func(f, &map, false);
     }
     let mut all = module.functions;
-    for lib in loader.order {
-        if let Some(mut funcs) = loader.cache.remove(&lib) {
+    let mut origins = vec!["main".to_string(); all.len()];
+    for lib in &loader.order {
+        if let Some(mut funcs) = loader.cache.remove(lib) {
+            origins.resize(origins.len() + funcs.len(), lib.clone());
             all.append(&mut funcs);
         }
     }
@@ -284,7 +280,9 @@ pub fn merge_libraries(
                 }
             }
         }
-        all.retain(|f| keep.contains(&f.name));
+        let (kept, kept_origins) = retain_functions(all, origins, &keep);
+        all = kept;
+        origins = kept_origins;
         let kept: Vec<Diagnostic> = loader
             .type_diags
             .iter()
@@ -293,7 +291,8 @@ pub fn merge_libraries(
             .collect();
         loader.diags.extend(kept);
     }
+    let libraries = library_infos(&loader.order, &origins, &loader.sources, &loader.exports);
     module.functions = all;
     module.uses.clear();
-    module
+    (module, origins, libraries)
 }

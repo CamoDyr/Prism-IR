@@ -1,5 +1,45 @@
 //! Safe Rust identifier mangling for v1.0 code generation.
 
+use std::collections::HashSet;
+
+pub const RUNTIME_NAMES: &[&str] = &[
+    "fuel",
+    "depth",
+    "result",
+    "prism_charge",
+    "prism_panic",
+    "prism_map",
+    "prism_filter",
+    "prism_fold",
+    "prism_read_file",
+    "prism_write_file",
+    "prism_file_exists",
+    "prism_bytes_lit",
+    "prism_bytes_len",
+    "prism_bytes_get_or",
+    "prism_trunc_f64",
+    "prism_f64_bits_u64",
+    "prism_u64_bits_f64",
+    "prism_f64_to_u64",
+    "prism_f64_to_i64",
+    "prism_u64_to_f64",
+    "prism_i64_to_f64",
+    "prism_div_u8",
+    "prism_div_u16",
+    "prism_div_u32",
+    "prism_div_u64",
+    "prism_div_i32",
+    "prism_div_i64",
+    "PrismError",
+    "PrismArr",
+    "PrismBytes",
+    "__prism_test_fuel",
+];
+
+pub fn runtime_names() -> HashSet<String> {
+    RUNTIME_NAMES.iter().map(|s| s.to_string()).collect()
+}
+
 fn hex_bytes(s: &str) -> String {
     s.bytes().map(|b| format!("{:02x}", b)).collect()
 }
@@ -25,8 +65,12 @@ fn is_plain_ident(s: &str) -> bool {
 pub fn rust_public_ident(name: &str) -> String {
     if is_plain_ident(name)
         && !is_rust_reserved(name)
+        && name != "fuel"
         && !name.starts_with("prism_")
         && !name.starts_with("Prism")
+        && !name.starts_with("PRISM_")
+        && !name.starts_with("_prism_")
+        && !name.starts_with("__prism_")
     {
         name.to_string()
     } else {

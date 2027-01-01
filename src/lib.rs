@@ -23,6 +23,7 @@ pub mod exec_config;
 pub mod exec_guard;
 pub mod exec_run;
 pub mod explain;
+mod explain_bounds;
 pub mod explain_cli;
 mod explain_render;
 pub mod fs_identity;
@@ -210,7 +211,13 @@ fn compile_inner(
         Backend::Rust => codegen_program::generate_program(&program),
         Backend::Python => codegen_python::generate_program(&program),
     };
-    let manifest = manifest::build_manifest(src, &rust, &program.main, &program.libs);
+    let manifest = manifest::build_manifest_with_target(
+        src,
+        &rust,
+        &program.main,
+        &program.libs,
+        target.as_str(),
+    );
     let functions = program.main.functions.len();
     let mut test_count = program
         .main

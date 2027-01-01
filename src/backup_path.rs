@@ -15,13 +15,14 @@ use crate::fs_identity::{
 
 pub(super) struct SafeTarget {
     pub(super) lexical: PathBuf,
+    pub(super) canonical: PathBuf,
     pub(super) existing: bool,
     pub(super) relative: PathBuf,
 }
 
 pub(super) fn validate_target(
     path: &Path,
-    force: bool,
+    _force: bool,
     root_canon: &Path,
     write_code: &str,
     cwd: &Path,
@@ -67,6 +68,15 @@ pub(super) fn validate_target(
             path,
             format!(
                 "Refusing output path '{}': path contains a symlink/junction/reparse point",
+                path.display()
+            ),
+        ));
+    }
+    if is_protected_path(path) || is_protected_path(&abs) {
+        return Err(protected_diag(
+            path,
+            format!(
+                "Refusing to overwrite protected project file '{}'",
                 path.display()
             ),
         ));
@@ -121,11 +131,10 @@ pub(super) fn validate_target(
                 ),
             ));
         }
-        if !force
-            && canon
-                .strip_prefix(root_canon)
-                .map(is_protected_path)
-                .unwrap_or(false)
+        if canon
+            .strip_prefix(root_canon)
+            .map(is_protected_path)
+            .unwrap_or(false)
         {
             return Err(protected_diag(
                 path,
@@ -145,11 +154,10 @@ pub(super) fn validate_target(
                 format!("Cannot resolve parent of '{}': {}", path.display(), e),
             )
         })?;
-        if !force
-            && canon
-                .strip_prefix(root_canon)
-                .map(is_protected_path)
-                .unwrap_or(false)
+        if canon
+            .strip_prefix(root_canon)
+            .map(is_protected_path)
+            .unwrap_or(false)
         {
             return Err(protected_diag(
                 path,
@@ -183,9 +191,11 @@ pub(super) fn validate_target(
             ),
         ));
     }
+    let relative = rel.to_path_buf();
     Ok(SafeTarget {
         lexical: abs,
+        canonical,
         existing,
-        relative: rel.to_path_buf(),
+        relative,
     })
 }

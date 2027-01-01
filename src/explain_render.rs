@@ -2,6 +2,9 @@
 
 use crate::diagnostics::json_escape;
 use crate::explain::{CapabilityRow, ContractRow, ExplainReport};
+use crate::explain_bounds::{
+    code_hash, json_hash, report_profile, report_target, resource_bounds_json,
+};
 
 fn js(s: &str) -> String {
     format!("\"{}\"", json_escape(s))
@@ -70,11 +73,33 @@ pub fn render_json(r: &ExplainReport) -> String {
         .map(json_diag)
         .collect::<Vec<_>>()
         .join(",\n");
+    let profile = report_profile(r);
+    let target = report_target(r);
+    let rust_hash = if target == "python" {
+        "null".into()
+    } else {
+        json_hash(&r.rust_sha256)
+    };
     format!(
-        "{{\n  \"schema\": \"prism.explain/1\",\n  \"compiler_version\": \"0.4.1\",\n  \"hardening\": \"v0.6\",\n  \"status\": \"{}\",\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}}},\n  \"resource_bounds\": {{\"fuel_param\": \"fuel: &mut u64\", \"fuel_default\": 100000, \"max_call_depth\": 64, \"fs_max_file_bytes\": 1048576, \"fs_max_total_write_bytes\": 5242880, \"taint_rule\": \"E_TAINT_PATH\"}},\n  \"capabilities\": [\n{}\n  ],\n  \"contracts\": [\n{}\n  ],\n  \"rules\": [\n{}\n  ],\n  \"diagnostics\": [\n{}\n  ],\n  \"hashes\": {{\"rust_sha256\": \"{}\", \"manifest_sha256\": \"{}\"}}\n}}\n",
+        "{{\n  \"schema\": \"prism.explain/1\",\n  \"compiler_version\": \"{}\",\n  \"product_version\": \"{}\",\n  \"hardening\": \"{}\",\n  \"profile\": \"{}\",\n  \"target\": \"{}\",\n  \"status\": \"{}\",\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}}},\n  \"resource_bounds\": {},\n  \"capabilities\": [\n{}\n  ],\n  \"contracts\": [\n{}\n  ],\n  \"rules\": [\n{}\n  ],\n  \"diagnostics\": [\n{}\n  ],\n  \"hashes\": {{\"code_sha256\": {}, \"rust_sha256\": {}, \"manifest_sha256\": {}}}\n}}\n",
+        crate::COMPILER_VERSION,
+        crate::PRODUCT_VERSION,
+        if profile == "v09" { "v0.6" } else { "v1.0" },
+        profile,
+        target,
         if r.ok { "ok" } else { "error" },
-        r.source_sha256, r.modules, r.functions, r.tests,
-        caps, contracts, json_rules(r), diags, r.rust_sha256, r.manifest_sha256
+        r.source_sha256,
+        r.modules,
+        r.functions,
+        r.tests,
+        resource_bounds_json(r),
+        caps,
+        contracts,
+        json_rules(r),
+        diags,
+        json_hash(code_hash(r)),
+        rust_hash,
+        json_hash(&r.manifest_sha256)
     )
 }
 
@@ -89,27 +114,69 @@ pub fn render_markdown(r: &ExplainReport) -> String {
         "- Status: **{}**\n",
         if r.ok { "OK" } else { "ERROR" }
     ));
-    out.push_str("- Compiler: prism 0.4.1 (hardening v0.6)\n");
+    out.push_str(&format!(
+        "- Compiler: prism {} (product {}; profile {}; target {})\n",
+        crate::COMPILER_VERSION,
+        crate::PRODUCT_VERSION,
+        report_profile(r),
+        report_target(r)
+    ));
     out.push_str(&format!("- Source SHA-256: `{}`\n", r.source_sha256));
     out.push_str(&format!(
         "- Modules: {}; functions: {}; generated tests: {}\n",
         r.modules, r.functions, r.tests
     ));
-    if r.ok {
-        out.push_str(&format!("- Generated Rust SHA-256: `{}`\n", r.rust_sha256));
+    if r.ok && !code_hash(r).is_empty() {
+        let label = match report_target(r) {
+            "python" => "Generated Python",
+            "rust-nostd" => "Generated Rust (no_std)",
+            _ => "Generated Rust",
+        };
+        out.push_str(&format!("- {} SHA-256: `{}`\n", label, code_hash(r)));
+    }
+    if r.ok && !r.manifest_sha256.is_empty() {
         out.push_str(&format!("- Manifest SHA-256: `{}`\n", r.manifest_sha256));
     }
     out.push_str("\n## Resource bounds\n\n");
     out.push_str("| Runtime guard | Limit |\n|---|---|\n");
-    out.push_str("| Fuel parameter | `fuel: &mut u64` in every user function |\n");
-    out.push_str("| Default fuel per call chain | `100_000` steps |\n");
+    let fuel_param = if report_target(r) == "python" {
+        "fuel: list[int]"
+    } else {
+        "fuel: &mut u64"
+    };
+    let fuel_default = if report_profile(r) == "v09" {
+        "100_000"
+    } else {
+        "100_010"
+    };
+    out.push_str(&format!(
+        "| Fuel parameter | `{}` in every user function |\n",
+        fuel_param
+    ));
+    out.push_str(&format!(
+        "| Default fuel per call chain | `{}` steps |\n",
+        fuel_default
+    ));
     out.push_str("| Loop fuel | charged on loop entry and every iteration |\n");
     out.push_str("| Max call depth | `64` |\n");
-    out.push_str("| Sandbox max single file | `1_048_576` bytes (1 MiB) |\n");
-    out.push_str("| Sandbox max total write | `5_242_880` bytes (5 MiB) |\n");
-    out.push_str(
-        "| I/O taint rule | `E_TAINT_PATH`: `read-file` data may never be used as a path |\n",
-    );
+    match report_profile(r) {
+        "sw-gb" => {
+            out.push_str("| File I/O | not applicable (`cap none` only) |\n");
+        }
+        "v09" => {
+            out.push_str("| Sandbox max single file | `1_048_576` bytes (1 MiB) |\n");
+            out.push_str("| Sandbox max total write | `5_242_880` bytes (5 MiB) |\n");
+        }
+        _ => {
+            out.push_str("| Sandbox max single file | `1_048_576` bytes (1 MiB) |\n");
+            out.push_str("| Sandbox max total write | not enforced by generated runtime |\n");
+        }
+    }
+    if report_profile(r) != "sw-gb" {
+        out.push_str(
+            "| I/O taint rule | `E_TAINT_PATH`: `read-file` data may never be used as a path |\n",
+        );
+    }
 
     out.push_str("\n## 1. Requested capabilities\n\n");
     if r.capabilities.is_empty() {
@@ -167,7 +234,10 @@ pub fn render_markdown(r: &ExplainReport) -> String {
         }
     }
 
-    out.push_str("\n## 3. Trace of all 22 safety rules\n\n");
+    out.push_str(&format!(
+        "\n## 3. Trace of all {} safety rules\n\n",
+        r.rules.len()
+    ));
     out.push_str("| ID | Rule | Category | Status | Evidence |\n|---|---|---|---|---|\n");
     for rule in &r.rules {
         out.push_str(&format!(
@@ -190,7 +260,8 @@ pub fn render_markdown(r: &ExplainReport) -> String {
         }
     }
     out.push_str(&format!(
-        "\n_Rule trace: R01..R22 recorded ({} entries)._\n",
+        "\n_Rule trace: R01..{} recorded ({} entries)._\n",
+        r.rules.last().map(|rule| rule.id).unwrap_or("R00"),
         r.rules.len()
     ));
     out

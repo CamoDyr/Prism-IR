@@ -29,7 +29,19 @@ pub(crate) fn validate_lib_decl(module: &Module, diags: &mut Vec<Diagnostic>) {
         return;
     };
     let names: HashSet<&str> = module.functions.iter().map(|f| f.name.as_str()).collect();
+    let mut seen: HashSet<&str> = HashSet::new();
     for ex in &lib.exports {
+        if !seen.insert(ex.as_str()) {
+            diags.push(Diagnostic::new(
+                "E_IMPORT",
+                ex,
+                lib.line,
+                lib.col,
+                format!("Duplicate export '{}' in library '{}'", ex, lib.name),
+                "List each exported function once in (export ...).",
+            ));
+            continue;
+        }
         if !names.contains(ex.as_str()) {
             diags.push(Diagnostic::new(
                 "E_IMPORT",

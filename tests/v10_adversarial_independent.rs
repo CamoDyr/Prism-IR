@@ -567,6 +567,7 @@ fn adv_rust_codegen_hostile_names_literals_and_v10_bytes() {
   -0)
 (fn silent ((x u32)) -> bool
   (cap none) (pre true) (post true)
+  (example (x 1) => true) (example (x 0) => true)
   true)
 "#;
     fs::write(dir.join("names.prism"), names).unwrap();

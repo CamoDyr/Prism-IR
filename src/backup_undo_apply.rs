@@ -121,25 +121,52 @@ fn ensure_parent(target: &Path, created: &mut Vec<PathBuf>) -> Result<(), Diagno
     Ok(())
 }
 
-fn rollback(entries: &[Entry], originals: &[Original], applied: &[usize]) {
+fn rollback(entries: &[Entry], originals: &[Original], applied: &[usize]) -> Vec<String> {
+    let mut errors = Vec::new();
     for &i in applied.iter().rev() {
         let target = &entries[i].target;
         let original = &originals[i];
         if original.existed {
-            if let Ok(tmp) = write_restore_temp(target, &original.bytes, 900_000 + i) {
-                if fs::rename(&tmp, target).is_err() {
-                    let _ = fs::remove_file(&tmp);
+            match write_restore_temp(target, &original.bytes, 900_000 + i) {
+                Ok(tmp) => {
+                    if let Err(e) = fs::rename(&tmp, target) {
+                        let _ = fs::remove_file(&tmp);
+                        errors.push(format!("cannot roll back '{}': {}", target.display(), e));
+                    }
                 }
+                Err(d) => errors.push(d.message),
             }
-        } else {
-            let _ = fs::remove_file(target);
+        } else if let Err(e) = fs::remove_file(target) {
+            if e.kind() != io::ErrorKind::NotFound {
+                errors.push(format!("cannot roll back '{}': {}", target.display(), e));
+            }
         }
     }
+    errors
 }
 
-fn cleanup_created_dirs(created: &[PathBuf]) {
+fn cleanup_created_dirs(created: &[PathBuf]) -> Vec<String> {
+    let mut errors = Vec::new();
     for dir in created.iter().rev() {
-        let _ = fs::remove_dir(dir);
+        if let Err(e) = fs::remove_dir(dir) {
+            errors.push(format!(
+                "cannot remove created directory '{}': {}",
+                dir.display(),
+                e
+            ));
+        }
+    }
+    errors
+}
+
+fn with_cleanup(diag: Diagnostic, errors: Vec<String>) -> Diagnostic {
+    if errors.is_empty() {
+        diag
+    } else {
+        undo_diag(
+            Path::new(&diag.node),
+            format!("{}; cleanup failed ({})", diag.message, errors.join("; ")),
+        )
     }
 }
 
@@ -162,8 +189,7 @@ pub(super) fn apply_undo(entries: &[Entry], run_dir: &Path) -> Result<(usize, us
                     for tmp in staged.iter().flatten() {
                         let _ = fs::remove_file(tmp);
                     }
-                    cleanup_created_dirs(&created);
-                    return Err(diag);
+                    return Err(with_cleanup(diag, cleanup_created_dirs(&created)));
                 }
             }
         }
@@ -200,25 +226,37 @@ pub(super) fn apply_undo(entries: &[Entry], run_dir: &Path) -> Result<(usize, us
                     removed += 1;
                 }
             }
-            Err(message) => {
+            Err(mut message) => {
                 for tmp in staged.iter().flatten() {
                     let _ = fs::remove_file(tmp);
                 }
-                rollback(entries, &originals, &applied);
-                cleanup_created_dirs(&created);
+                let mut errors = rollback(entries, &originals, &applied);
+                errors.extend(cleanup_created_dirs(&created));
+                if !errors.is_empty() {
+                    message.push_str(&format!(
+                        "; rollback/cleanup incomplete ({})",
+                        errors.join("; ")
+                    ));
+                }
                 return Err(undo_diag(&entry.target, message));
             }
         }
     }
     if let Err(e) = fs::remove_dir_all(run_dir) {
-        rollback(entries, &originals, &applied);
-        cleanup_created_dirs(&created);
+        let mut errors = rollback(entries, &originals, &applied);
+        errors.extend(cleanup_created_dirs(&created));
+        let extra = if errors.is_empty() {
+            String::new()
+        } else {
+            format!("; rollback/cleanup incomplete ({})", errors.join("; "))
+        };
         return Err(undo_diag(
             run_dir,
             format!(
-                "Cannot clean up snapshot directory '{}'; restoration rolled back: {}",
+                "Cannot clean up snapshot directory '{}'; snapshot retained and restoration rolled back: {}{}",
                 run_dir.display(),
-                e
+                e,
+                extra
             ),
         ));
     }

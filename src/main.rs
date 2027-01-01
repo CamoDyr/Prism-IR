@@ -2,17 +2,18 @@
 
 use std::fs;
 use std::io::IsTerminal;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::exit;
 
 use prism::diagnostics::{build_ok_json, check_ok_json, error_json, DiagMode, Diagnostic};
 use prism::Backend;
 
 mod interactive;
+mod main_catalog;
 
-const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf] | (global: --sandbox <dir>)";
+const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf] | (global: --sandbox <dir>) (--force never overrides protected, source, library, duplicate, or manifest-alias outputs)";
 
-fn usage_error(message: &str, node: &str) -> ! {
+pub(crate) fn usage_error(message: &str, node: &str) -> ! {
     let d = Diagnostic::new(
         "E_USAGE",
         if node.is_empty() { "cli" } else { node },
@@ -52,12 +53,12 @@ fn read_source(path: &str) -> String {
     }
 }
 
-fn report_compile_errors(errors: &[Diagnostic]) -> ! {
+pub(crate) fn report_compile_errors(errors: &[Diagnostic]) -> ! {
     println!("{}", error_json(errors));
     exit(1);
 }
 
-fn take_value(args: &[String], i: &mut usize, flag: &str) -> String {
+pub(crate) fn take_value(args: &[String], i: &mut usize, flag: &str) -> String {
     if *i + 1 >= args.len() || args[*i + 1].is_empty() || args[*i + 1].starts_with("--") {
         usage_error(&format!("Missing value for {}", flag), flag);
     }
@@ -173,11 +174,17 @@ fn cmd_build(args: &[String]) {
     };
     let out_buf = PathBuf::from(out_path);
     let man_buf = PathBuf::from(&manifest_path);
-    if let Err(d) = prism::backup::write_outputs_code(
+    let reserved = prism::backup::reserved_inputs(Path::new(&a.file), a.lib_dir.as_deref())
+        .unwrap_or_else(|d| {
+            println!("{}", error_json(&[d]));
+            exit(2);
+        });
+    if let Err(d) = prism::backup::write_outputs_code_reserved(
         &[
             (&out_buf, compiled.rust.as_bytes()),
             (&man_buf, compiled.manifest.as_bytes()),
         ],
+        &reserved,
         a.force,
         "E_IO",
     ) {
@@ -188,50 +195,6 @@ fn cmd_build(args: &[String]) {
         "{}",
         build_ok_json(out_path, &manifest_path, compiled.functions)
     );
-    exit(0);
-}
-
-fn cmd_catalog(args: &[String]) {
-    let mut lib_dir: Option<PathBuf> = None;
-    let mut compact = false;
-    let mut i = 0usize;
-    while i < args.len() {
-        if args[i] == "--compact" {
-            if compact {
-                usage_error("Duplicate --compact option", "--compact");
-            }
-            compact = true;
-        } else if args[i] == "--lib-dir" {
-            if lib_dir.is_some() {
-                usage_error("Duplicate --lib-dir option", "--lib-dir");
-            }
-            let v = take_value(args, &mut i, "--lib-dir");
-            lib_dir = Some(PathBuf::from(v));
-        } else {
-            usage_error(
-                &format!("Unexpected catalog argument '{}'", args[i]),
-                &args[i],
-            );
-        }
-        i += 1;
-    }
-    let Some(dir) = lib_dir else {
-        usage_error("Command 'catalog' requires --lib-dir <dir>", "catalog");
-    };
-    match prism::catalog::catalog(&dir, compact) {
-        Ok(text) => {
-            print!("{}", text);
-            exit(0);
-        }
-        Err(errors) => report_compile_errors(&errors),
-    }
-}
-
-fn cmd_emit_gbnf(args: &[String]) {
-    if !args.is_empty() {
-        usage_error("Command 'emit-gbnf' takes no arguments", "emit-gbnf");
-    }
-    print!("{}", prism::gbnf::grammar());
     exit(0);
 }
 
@@ -291,8 +254,8 @@ fn main() {
         "audit" => prism::explain_cli::run_audit(&args[1..]),
         "map" => prism::vibemap_cli::run_map(&args[1..]),
         "undo" => prism::cli_support::cmd_undo(&args[1..]),
-        "catalog" => cmd_catalog(&args[1..]),
-        "emit-gbnf" => cmd_emit_gbnf(&args[1..]),
+        "catalog" => main_catalog::cmd_catalog(&args[1..]),
+        "emit-gbnf" => main_catalog::cmd_emit_gbnf(&args[1..]),
         "shell" => prism::shell_cli::run_shell(&args[1..]),
         other => usage_error(&format!("Unknown command '{}'", other), other),
     }

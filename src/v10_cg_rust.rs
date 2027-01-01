@@ -1,5 +1,4 @@
 //! Rust code generation for v10 (std) and sw-gb (no_std, Result ABI).
-
 use std::collections::{HashMap, HashSet};
 
 use crate::codegen_fs::generate_helpers_public;
@@ -11,7 +10,6 @@ use crate::v10::cg::runtime::RUNTIME_BASE;
 use crate::v10::cg::runtime_cast::RUNTIME_CAST;
 use crate::v10::cg::runtime_std::RUNTIME_STD;
 use crate::v10::cg::util::{rust_const, rust_ty};
-
 pub(crate) const V10_DEFAULT_FUEL: u64 = 100_010;
 
 pub struct RustGen {
@@ -51,7 +49,7 @@ impl RustGen {
     }
 
     fn build_names(&mut self, module: &VModule) {
-        let mut used: HashSet<String> = HashSet::new();
+        let mut used: HashSet<String> = crate::v10::cg::ident::runtime_names();
         for f in &module.functions {
             let mut cand = rust_public_ident(&f.name);
             if used.contains(&cand) {
@@ -209,19 +207,35 @@ impl RustGen {
             let public = self.public_name(&f.name);
             for (idx, ex) in f.examples.iter().enumerate() {
                 let Some(args) = self.args_const(f, ex) else {
-                    continue;
+                    panic!(
+                        "internal error: checked example {} of '{}' has a non-literal argument",
+                        idx + 1,
+                        f.name
+                    );
                 };
                 let Some(exp) = rust_const(&ex.expected, &f.ret, self.profile) else {
-                    continue;
+                    panic!(
+                        "internal error: checked example {} of '{}' has a non-literal expected value",
+                        idx + 1,
+                        f.name
+                    );
                 };
                 if is_gb {
+                    let assertion = if f.ret == Ty::F64 {
+                        format!(
+                            "assert!(matches!({}({}), Ok(v) if (v - {}).abs() < 1e-9));",
+                            public,
+                            args.join(", "),
+                            exp
+                        )
+                    } else {
+                        format!("assert_eq!({}({}), Ok({}));", public, args.join(", "), exp)
+                    };
                     body.push_str(&format!(
-                        "    #[test]\n    fn test_{}_{}( ) {{\n        assert_eq!({}({}), Ok({}));\n    }}\n",
+                        "    #[test]\n    fn test_{}_{}( ) {{\n        {}\n    }}\n",
                         public,
                         idx + 1,
-                        public,
-                        args.join(", "),
-                        exp
+                        assertion
                     ));
                 } else {
                     let call = if args.is_empty() {
@@ -229,13 +243,17 @@ impl RustGen {
                     } else {
                         format!("{}({}, &mut __prism_test_fuel)", public, args.join(", "))
                     };
+                    let assertion = if f.ret == Ty::F64 {
+                        format!("assert!(({} - {}).abs() < 1e-9);", call, exp)
+                    } else {
+                        format!("assert_eq!({}, {});", call, exp)
+                    };
                     body.push_str(&format!(
-                        "    #[test]\n    fn test_{}_{}( ) {{\n        let mut __prism_test_fuel: u64 = {};\n        assert_eq!({}, {});\n    }}\n",
+                        "    #[test]\n    fn test_{}_{}( ) {{\n        let mut __prism_test_fuel: u64 = {};\n        {}\n    }}\n",
                         public,
                         idx + 1,
                         V10_DEFAULT_FUEL,
-                        call,
-                        exp
+                        assertion
                     ));
                 }
             }

@@ -433,6 +433,47 @@ Verification requirements for the v1.0 development line:
   with `#![no_std]` and no allocator).
 - The v0.9.0 release tag and release assets are not modified by this specification.
 
+### 9.1 Examples, names, catalog, outputs, manifest, and rule status
+
+- Every function requires at least one `(example ...)`; one example is sufficient
+  (training data may use two or more). Example arguments must list every parameter
+  exactly once in declaration order with literal values. Duplicate examples and
+  examples with identical literal arguments but different expected values are
+  `E_EXAMPLE`; zero examples are `E_EXAMPLE_MISSING`.
+- Generated Rust/Python names are allocated after seeding the runtime namespace
+  (`fuel`, `prism_charge`, `prism_panic`, other `prism_*`/`Prism*`/`PRISM_*`/
+  `_prism_*` names). User functions, parameters, and `let` bindings with such names
+  are mangled; using one as an import alias is `E_RESERVED_IDENT`.
+- `prism catalog --lib-dir <dir>` rejects invalid library entries instead of
+  skipping them: uppercase `.PRISM`, non-regular `.prism` entries, hardlinks,
+  invalid names/exports, and libraries failing capability/type/contract/example
+  checks are errors (`E_IMPORT` for catalog-entry problems). Only lowercase
+  `.prism` regular files are catalog libraries.
+- `--force` only permits replacing an existing ordinary output. It never overrides
+  protected project/secret paths, the source file, `--lib-dir` libraries (matched
+  case-insensitively, including `.PRISM`), duplicate outputs (case-insensitive on
+  case-insensitive filesystems), hardlinked outputs, or an output aliasing its
+  manifest. Snapshot cleanup/prune failures are reported with the retained
+  snapshot path instead of being silently ignored.
+- `prism undo` only restores snapshots registered in `.prism_backup/registry.txt`
+  outside the run directory, with a SHA-256 digest over the snapshot metadata and
+  payloads. Forged, tampered, duplicate-target, hardlinked, or legacy unregistered
+  snapshots are rejected without changing targets.
+- Manifest schema `1.1` always contains `profile`, `target`, `source_sha256`, and
+  `code_sha256` (hash of the generated artifact for the selected target).
+  `rust_sha256` is present only for Rust targets and equals `code_sha256` there;
+  Python manifests have `"target":"python"` and no `rust_sha256` field.
+- Explain `actual_io` has direct semantics: it lists I/O forms syntactically present
+  in that function's body, not I/O reached transitively through callees. Capability
+  enforcement itself remains transitive through the call graph.
+- Rule statuses are `pass`, `fail`, `blocked` (compilation diagnostics prevent
+  evaluation), and `not_evaluated` (the current command/profile does not establish
+  the rule). For `v10`/`sw-gb`, `R18` (runtime sandbox-quota parity) and `R21`
+  (repository dependency/line-budget verification) are `not_evaluated` during
+  compilation; `R17`/`R19`/`R20`/`R22` are `not_evaluated` for plain `check` and are
+  evaluated from the generated artifact/manifest by `build`/`explain`. `R28` is
+  `not_evaluated` outside `sw-gb`. `v09` keeps its frozen `R01..R22` report.
+
 ## 10. Normative examples
 
 ```lisp

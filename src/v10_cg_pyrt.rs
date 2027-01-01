@@ -5,6 +5,11 @@ import math
 import os
 
 
+class _PrismReturn(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
 class _PrismCallGuard:
     _depth = 0
 

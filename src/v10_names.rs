@@ -4,11 +4,25 @@ use crate::diagnostics::Diagnostic;
 use crate::literals::is_reserved;
 use crate::v10::ast::*;
 
+fn runtime_reserved(name: &str) -> bool {
+    matches!(name, "fuel" | "prism_charge" | "prism_panic")
+        || name.starts_with("prism_")
+        || name.starts_with("Prism")
+        || name.starts_with("PRISM_")
+        || name.starts_with("_prism_")
+}
+
 fn reserved(name: &str) -> bool {
-    if matches!(name, "fn" | "type" | "struct" | "impl" | "match") {
+    if matches!(name, "fn" | "type" | "struct" | "impl" | "match") || runtime_reserved(name) {
         return false;
     }
     is_reserved(name)
+}
+
+// Runtime helpers are mangled away by codegen, so only import aliases (which are
+// emitted verbatim) must reject them here.
+pub(super) fn is_reserved_alias(name: &str) -> bool {
+    reserved(name) || runtime_reserved(name)
 }
 
 fn bad(diags: &mut Vec<Diagnostic>, name: &str, line: usize, col: usize, what: &str) {

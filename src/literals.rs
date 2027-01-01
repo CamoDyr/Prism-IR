@@ -135,7 +135,10 @@ pub fn is_reserved(name: &str) -> bool {
     }
     matches!(
         name,
-        "result"
+        "fuel"
+            | "_PrismCallGuard"
+            | "_PrismExamplesTest"
+            | "result"
             | "unsafe"
             | "_"
             | "as"

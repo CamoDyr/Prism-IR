@@ -449,7 +449,7 @@ fn v08_round6_d1_hardlink_python_rejects_rust_writes_atomically() {
   (cap fs_read) (pre true) (post true) (example => "")
   (read-file "hl_r.txt"))
 (fn d_write () -> bool
-  (cap fs_write) (pre true) (post true) (example => false)
+  (cap fs_write) (pre true) (post true) (example => true)
   (write-file "hl_w.txt" "PWNED"))
 "#;
     let py = write_and_build(&pproj, py_src, "python");
@@ -473,15 +473,22 @@ fn v08_round6_d1_hardlink_python_rejects_rust_writes_atomically() {
     fs::write(rout.join("hl_a.txt"), "OUTSIDE_ORIG").unwrap();
     fs::hard_link(rout.join("hl_w.txt"), rproj.join("sandbox/hl_w.txt")).unwrap();
     fs::hard_link(rout.join("hl_a.txt"), rproj.join("sandbox/hl_a.txt")).unwrap();
-    let rs_src = r#"
+    // Windows generated Rust cannot inspect hardlink count under safe std, so
+    // append there is the documented residual: it rewrites atomically without
+    // touching the outside target. Unix rejects the hardlinked append.
+    let append_expected = if cfg!(windows) { "true" } else { "false" };
+    let rs_src = format!(
+        r#"
 (fn a_write () -> bool
   (cap fs_write) (pre true) (post true) (example => true)
   (write-file "hl_w.txt" "PWNED"))
 (fn b_append () -> bool
-  (cap fs_write) (pre true) (post true) (example => true)
+  (cap fs_write) (pre true) (post true) (example => {})
   (append-file "hl_a.txt" "PWNED"))
-"#;
-    let rs = write_and_build(&rproj, rs_src, "rust");
+"#,
+        append_expected
+    );
+    let rs = write_and_build(&rproj, &rs_src, "rust");
     let exe = compile_rust_tests(&rs);
     let out = run_generated("rust", &rs, Some(&exe), &rproj);
     assert!(out.status.success(), "rust: {}", combined(&out));
@@ -499,7 +506,11 @@ fn v08_round6_d1_hardlink_python_rejects_rust_writes_atomically() {
     );
     assert_eq!(
         fs::read_to_string(rproj.join("sandbox/hl_a.txt")).unwrap(),
-        "OUTSIDE_ORIGPWNED"
+        if cfg!(windows) {
+            "OUTSIDE_ORIGPWNED"
+        } else {
+            "OUTSIDE_ORIG"
+        }
     );
 }
 
