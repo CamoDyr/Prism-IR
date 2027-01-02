@@ -172,6 +172,19 @@ def run_contract_check(args: Any) -> int:
            and sum(1 for x in ex_fallback["labels"] if x != -100) > 0,
            "tools.trajectory_render", f"native={len(ex_native['input_ids'])} fallback={len(ex_fallback['input_ids'])}",
            failures, lines)
+    # Nanbeige chat template expands tool_call.arguments only when it is a mapping.
+    fake_mapping = FakeTokenizer(tools=True, reasoning=True)
+    fake_mapping.chat_template = "Fake ChatML reasoning_content tool_call.arguments is mapping"
+    prepared_mcp = sft_format._prepare_native_messages(fake_mapping, msgs)
+    mapping_args_ok = any(
+        isinstance(tc.get("function", {}).get("arguments"), dict)
+        for msg in prepared_mcp
+        if msg.get("role") == "assistant"
+        for tc in (msg.get("tool_calls") or [])
+        if isinstance(tc, dict)
+    )
+    _check(mapping_args_ok, "tools.native_mapping_args", "tool_call.arguments converted to mapping for XML template",
+           failures, lines)
 
     # GRPO compiler reward dry-run with real prism 1.0.0 + rustc.
     prism = _find_prism(repo, getattr(args, "prism_bin", None))
@@ -207,6 +220,12 @@ def run_contract_check(args: Any) -> int:
             res_bad = rewards.score_completion(bad_think, profile, prism, stdlib, rustc=rustc)
             _check(res_bad["malformed_think"] and res_bad["reward"] < 1.0, f"reward.think_penalty.{profile}",
                    f"reward={res_bad['reward']}", failures, lines)
+            # Prefilled think token in Nanbeige prompt: completion only closes the think block.
+            prefilled = f"Plan {profile}.\n{thinking.THINK_CLOSE}\n{code}"
+            res_prefill = rewards.score_completion(prefilled, profile, prism, stdlib, rustc=rustc)
+            _check(not res_prefill["malformed_think"] and res_prefill["reward"] == 1.0,
+                   f"reward.prefilled_think.{profile}",
+                   f"reward={res_prefill['reward']} malformed={res_prefill['malformed_think']}", failures, lines)
         code_sw = find_valid_code("sw-gb")
         looped = code_sw + "\n" * 12
         res_loop = rewards.score_completion(looped, "sw-gb", prism, stdlib, rustc=rustc)
@@ -216,6 +235,18 @@ def run_contract_check(args: Any) -> int:
         res_tool = rewards.score_completion(bad_tool, "sw-gb", prism, stdlib, rustc=rustc)
         _check((not res_tool["tool_calls_ok"]) and res_tool["penalties"].get("tool_calls", 0) < 0,
                "reward.tool_penalty", res_tool["tool_calls_reason"], failures, lines)
+        xml_good = code_sw + (
+            "\n<tool_call>\n<function=prism_shell_step>\n<parameter=step>\n"
+            "(step (file-exists \"x\"))\n</parameter>\n</function>\n</tool_call>"
+        )
+        xml_bad = code_sw + (
+            "\n<tool_call>\n<function=prism_shell_step>\n<parameter=bad>\n"
+            "x\n</parameter>\n</function>\n</tool_call>"
+        )
+        ok_good, err_good = rewards.validate_completion_tool_calls(xml_good)
+        ok_bad, err_bad = rewards.validate_completion_tool_calls(xml_bad)
+        _check(ok_good and not ok_bad, "reward.tool_xml",
+               f"valid_xml={ok_good} bad_xml_reason={err_bad or err_good}", failures, lines)
         fn = rewards.make_reward_function(prism, stdlib, rustc=rustc)
         code_v10 = find_valid_code("v10")
         rewards_out = fn(

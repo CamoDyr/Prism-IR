@@ -52,6 +52,15 @@ def split_completion_think(text: str) -> tuple[str, str, bool]:
         idx = raw.find(thinking.THINK_OPEN)
         return raw[idx + len(thinking.THINK_OPEN):], raw[:idx] + raw[idx + len(thinking.THINK_OPEN):], True
     if has_close and not has_open:
+        # Nanbeige chat template prefills the opening think token in the prompt, so
+        # GRPO completions contain only the closing tag (thinking...). Treat it as valid.
+        if raw.count(thinking.THINK_CLOSE) == 1:
+            before, _, after = raw.partition(thinking.THINK_CLOSE)
+            thought = before.strip()
+            answer = after.strip()
+            if answer:
+                return thought, answer, False
+            return thought, raw.replace(thinking.THINK_CLOSE, "").strip(), True
         return "", raw.replace(thinking.THINK_CLOSE, ""), True
     pattern = re.compile(re.escape(thinking.THINK_OPEN) + r"(.*?)" + re.escape(thinking.THINK_CLOSE), re.DOTALL)
     matches = list(pattern.finditer(raw))
@@ -85,15 +94,46 @@ def detect_loop(text: str) -> bool:
     return False
 
 
+def _parse_xml_tool_call(block: str) -> tuple[str | None, dict[str, Any], str]:
+    """Parse the chat template XML tool_call format used by Nanbeige4.3-3B."""
+    match = re.search(r"<function=([^>\s]+)>", block)
+    if not match:
+        return None, {}, "tool_call XML missing <function=...>"
+    name = match.group(1)
+    args: dict[str, Any] = {}
+    for pm in re.finditer(r"<parameter=([^>\s]+)>(.*?)</parameter>", block, flags=re.DOTALL):
+        key = pm.group(1)
+        if key in args:
+            return None, {}, f"duplicate XML parameter {key!r}"
+        value = pm.group(2)
+        if value.startswith("\n"):
+            value = value[1:]
+        if value.endswith("\n"):
+            value = value[:-1]
+        args[key] = value
+    return name, args, ""
+
+
 def validate_completion_tool_calls(text: str) -> tuple[bool, str]:
     """Validate any tool-call-ish blocks emitted inside a completion.
 
+    Supports both JSON inside <tool_call> and the XML template format
+    (<tool_call><function=name><parameter=key>value</parameter></function></tool_call>).
     Returns (ok, reason). Plain code without tool-call markup is valid (no calls).
     """
     raw = text or ""
     for block in re.findall(r"<tool_call>(.*?)</tool_call>", raw, flags=re.DOTALL):
+        stripped = block.strip()
+        if "<function=" in stripped:
+            name, args, xml_err = _parse_xml_tool_call(stripped)
+            if xml_err:
+                return False, xml_err
+            ok, err = tool_schema.validate_tool_args(str(name or ""), args)
+            if not ok:
+                return False, err
+            continue
         try:
-            obj = json.loads(block.strip())
+            obj = json.loads(stripped)
         except Exception as exc:  # noqa: BLE001
             return False, f"tool_call JSON error: {exc}"
         if not isinstance(obj, dict):
@@ -198,11 +238,21 @@ def _profile_list(count: int, profile: Any, prompts: Any) -> list[str]:
         profiles = [profile] * count
     elif isinstance(prompts, list) and len(prompts) == count:
         for prompt in prompts:
-            text = json.dumps(prompt, ensure_ascii=False)
-            if "v10" in text:
-                profiles.append("v10")
-            elif "sw-gb" in text:
+            if isinstance(prompt, list):
+                text = "\n".join(
+                    str(msg.get("content") or "")
+                    for msg in prompt
+                    if isinstance(msg, dict) and str(msg.get("role", "")) == "user"
+                )
+            elif isinstance(prompt, dict):
+                text = str(prompt.get("content") or prompt.get("prompt") or "")
+            else:
+                text = str(prompt)
+            low = text.lower()
+            if "sw-gb" in low or "s&w:gb" in low:
                 profiles.append("sw-gb")
+            elif "v10" in low:
+                profiles.append("v10")
             else:
                 profiles.append("auto")
     while len(profiles) < count:

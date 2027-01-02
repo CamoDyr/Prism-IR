@@ -39,9 +39,29 @@ def _has_tools(rendered: str, tools: list[dict[str, Any]] | None) -> bool:
 def _prepare_native_messages(tokenizer: Any, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     template = str(getattr(tokenizer, "chat_template", "") or "")
     supports_reasoning = "reasoning_content" in template
+    wants_mapping_args = "arguments is mapping" in template
     prepared: list[dict[str, Any]] = []
     for msg in messages:
         copy = dict(msg)
+        if copy.get("role") == "assistant" and copy.get("tool_calls") and wants_mapping_args:
+            new_calls: list[Any] = []
+            for tc in copy["tool_calls"]:
+                if not isinstance(tc, dict):
+                    new_calls.append(tc)
+                    continue
+                tc2 = dict(tc)
+                fn = tc2.get("function")
+                if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
+                    try:
+                        parsed = json.loads(fn["arguments"])
+                    except Exception:
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        fn2 = dict(fn)
+                        fn2["arguments"] = parsed
+                        tc2["function"] = fn2
+                new_calls.append(tc2)
+            copy["tool_calls"] = new_calls
         if copy.get("role") == "assistant" and "reasoning_content" in copy and not supports_reasoning:
             think = str(copy.pop("reasoning_content") or "")
             block = (

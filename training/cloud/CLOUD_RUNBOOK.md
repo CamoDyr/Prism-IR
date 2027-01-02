@@ -25,10 +25,15 @@ After the cloud instance wakes from shelve/unshelve:
 
 ## 2. Prerequisites on the instance
 
-- Checkout `Prism-IR` `v1.0-dev`, build `target/release/prism` (v1.0.0 / `6041a5e` compiler ABI).
+- Checkout `Prism-IR` `main` (compiler v1.0.0, release tag `v1.0.0`), build `target/release/prism`.
 - Python 3.10+ with `torch`, `transformers`, `peft`, `trl`, `datasets`, `huggingface_hub`,
   `safetensors`, `accelerate`, and `llama.cpp` (`convert_hf_to_gguf.py`,
-  `convert_lora_to_gguf.py`, `llama-quantize`, `llama-imatrix`).
+  `convert_lora_to_gguf.py`, `llama-quantize`, `llama-imatrix`). Verify imports before launch:
+  `python3 -c "import torch, transformers, peft, trl, datasets, accelerate, huggingface_hub"`.
+- Student base model `Nanbeige/Nanbeige4.3-3B` (public Apache-2.0, BF16, custom code with
+  `trust_remote_code=True`, Looped Transformer 22 layers x 2 loops, vocab 166144; the script
+  pads the 166107-entry tokenizer vocab in the llama.cpp Nanbeige converter). It needs native
+  bfloat16 (RTX 3090/4090 24 GB fit `--stage student` at the 20 GiB gate).
 - 5325-record corpus at `corpus/spectrum_uv_sft_5500.jsonl` from private dataset repository
   `CamoDyr/prism-uv-swgb-corpus-private` (or pass `--corpus`).
 

@@ -29,12 +29,12 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         },
     },
     "prism_inspect_map": {
-        "description": "Build the v10 dependency/capability map for Prism-IR code.",
+        "description": "VibeMap: inspect a Prism-IR module (profile, functions, signatures, caps, taint, stack budget, call graph).",
         "required": ["code"],
         "properties": {
             "code": {"type": "string"},
             "format": {"type": "string", "enum": ["mermaid", "json", "html"]},
-            "profile": {"type": "string", "enum": ["sw-gb", "v10"]},
+            "profile": {"type": "string", "enum": ["v09", "v10", "sw-gb", "auto"]},
         },
     },
     "prism_undo": {
