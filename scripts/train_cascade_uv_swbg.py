@@ -47,15 +47,19 @@ except ImportError:
     from cascade_uv import tool_schema as uv_tools
 
 VERSION = "1.0-r12"
+THINK_OPEN = "<" + "think>"
+THINK_CLOSE = "</" + "think>"
 SYSTEM_PROMPT = (
     "You are Spectrum UV, a compiler-verified Prism-IR assistant for the v10 and S&W:GB profiles. "
     "Follow the requested task exactly and target the profile named in the task. Think in a compact "
-    " think... block before complex S&W:GB composition or v10 taint work; answer simple requests "
-    "immediately with an empty think block. When emitting Prism-IR code, include explicit (cap ...) "
-    "clauses, non-trivial contracts and literal examples required by the profile (sw-gb requires cap "
-    "none with explicit pre/post and examples), and never include long hidden reasoning. For tool "
-    "work use OpenAI tool_calls: prism_shell_step takes {\"step\": \"(step (...))\"} and prism_run "
-    "takes {\"code\"|\"file\", \"profile\"}; never emit malformed JSON arguments."
+    f"{THINK_OPEN}...{THINK_CLOSE} block before complex S&W:GB composition or v10 taint work; "
+    "answer simple requests immediately with an empty think block. When emitting Prism-IR code, "
+    "include explicit (cap ...) clauses, non-trivial contracts and literal examples required by the "
+    "profile (sw-gb requires cap none with explicit pre/post and examples), and never include long "
+    "hidden reasoning. For tool work use the XML "
+    "<tool_call><function=NAME><parameter=KEY>value</parameter></function></tool_call> format: "
+    "prism_shell_step takes a step string \"(step (...))\" and prism_run takes code or file and "
+    "profile; never emit malformed tool arguments."
 )
 STUDENT_MODEL = "Nanbeige/Nanbeige4.3-3B"
 TEACHER_MODELS = ("Qwen/Qwen2.5-Coder-32B-Instruct", "Qwen/Qwen3-32B")
@@ -64,8 +68,6 @@ QUANT_TYPES = STUDENT_QUANT_TYPES
 TEACHER_QUANT_TYPES = ("Q6_K", "Q4_K_M", "IQ4_XS")
 WEIGHT_DECAY = 0.015
 TEACHER_WEIGHT_DECAY = 0.01
-THINK_OPEN = "<" + "think>"
-THINK_CLOSE = "</" + "think>"
 TARGET_MODULES = {
     "Nanbeige/Nanbeige4.3-3B": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
     "Qwen/Qwen2.5-Coder-32B-Instruct": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
@@ -474,7 +476,7 @@ def make_sft_config(args: Any, output_dir: Path, stage: str) -> Any:
     }
     for key in ("max_length", "max_seq_length"):
         if key in {f.name for f in dataclasses.fields(SFTConfig)}:
-            kwargs[key] = min(args.max_length, 1024) if stage == "teacher" else min(args.max_length, 2048)
+            kwargs[key] = min(args.max_length, 1024) if stage == "teacher" else min(args.max_length, 3072)
     return SFTConfig(**filter_kwargs(SFTConfig, kwargs))
 
 
@@ -508,8 +510,8 @@ def run_sft_stage(args: Any, stage: str) -> tuple[Path, Any, Any]:
     )
     if stage == "student":
         probe = apply_chat_template_checked(tokenizer, [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "hi"}], True)
-        if "?????" in probe:
-            raise RuntimeError("Nanbeige default system prompt leaked despite explicit system message")
+        if "\u4f60\u662f\u5357\u5317\u9601" in probe or "You are Spectrum UV" not in probe:
+            raise RuntimeError("Nanbeige default system prompt leaked or explicit system prompt missing")
     init_adapter = getattr(args, "init_adapter", None)
     if init_adapter:
         from peft import PeftModel  # type: ignore
@@ -627,6 +629,8 @@ def make_grpo_config(args: Any, out: Path, stage: str = "student") -> Any:
         "top_k": sampling["top_k"],
     }
     fields = {f.name for f in dataclasses.fields(GRPOConfig)}
+    if "max_prompt_length" in fields:
+        kwargs["max_prompt_length"] = 1024
     filtered = filter_kwargs(GRPOConfig, kwargs)
     unsupported = {k: kwargs[k] for k in ("top_p", "top_k") if k not in fields}
     if unsupported:
@@ -1348,7 +1352,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample-id", default=None, help="Record id for --stage verify")
     p.add_argument("--sft-steps", type=int, default=800)
     p.add_argument("--grpo-steps", type=int, default=120)
-    p.add_argument("--max-length", type=int, default=2048)
+    p.add_argument("--max-length", type=int, default=3072)
     p.add_argument("--max-examples", type=positive_int, default=None)
     p.add_argument("--attn-implementation", default="auto", choices=("auto", "flash_attention_2", "sdpa", "eager"))
     p.add_argument("--hf-cache-dir", default=None)
