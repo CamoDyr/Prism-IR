@@ -34,14 +34,14 @@ fn run_tool() -> Json {
 fn map_tool() -> Json {
     obj(vec![
         ("name", s("prism_inspect_map")),
-        ("description", s("Inspect v09 Prism-IR call/dependency map, capabilities, contracts and fuel limits as mermaid, json or html. Profile v10/sw-gb is rejected explicitly.")),
+        ("description", s("VibeMap (Zero-Trust Module X-Ray): inspect v09/v10/sw-gb functions, signatures, capabilities, contracts, taint flow, static stack budget (65536 B for sw-gb), call depth and call graph as compact mermaid, json or html. Use before editing multi-function modules and after E_STACK_BUDGET, E_TAINT_*, E_CALL_DEPTH or stdlib import/link diagnostics.")),
         (
             "inputSchema",
             schema_obj(
                 vec![
                     ("code", obj(vec![("type", s("string")), ("description", s("Prism-IR S-expression module source."))])),
                     ("format", obj(vec![("type", s("string")), ("enum", arr(vec![s("mermaid"), s("json"), s("html")])), ("default", s("mermaid"))])),
-                    ("profile", obj(vec![("type", s("string")), ("enum", arr(vec![s("v09"), s("v10"), s("sw-gb")])), ("default", s("v09")), ("description", s("Only v09 is supported by prism_inspect_map; other profiles return E_PROFILE_TARGET."))])),
+                    ("profile", obj(vec![("type", s("string")), ("enum", arr(vec![s("v09"), s("v10"), s("sw-gb")])), ("default", s("v09")), ("description", s("Profile: v09 (legacy), v10 or sw-gb. VibeMap reports profile-specific taint/stack/call graph."))])),
                 ],
                 vec!["code"],
             ),

@@ -107,6 +107,107 @@ https://github.com/user-attachments/assets/609fd98c-2af8-4708-8b2b-886c35719853
 
 31-second screen capture on a local RTX 3060 Ti (8 GB): Act 1 blocks an indirect prompt injection (`E_TAINT_IMPLICIT` in 20 ms) -> Act 2 runs 1-step compiler-guided repair into `#![forbid(unsafe_code)]` Safe Rust -> Act 3 blocks `Cargo.toml` overwrite (`E_PROTECTED_PATH`) and rolls back via `prism undo`.
 
+## VibeMap: Zero-Trust X-Ray для человека и LLM
+
+VibeMap — это встроенная в `prism.exe` и `prism-mcp.exe` карта безопасности модуля:
+функции и сигнатуры, `cap`, taint-потоки, статический бюджет стека (`65536 B` для `sw-gb`),
+глубина вызовов и граф вызовов. Она работает для профилей `v09`, `v10` и `sw-gb`.
+
+### Глазами человека
+
+```powershell
+prism vibemap examples/packet_firewall.prism
+```
+
+```text
+VibeMap — Zero-Trust Module X-Ray
+==================================
+File:    examples/packet_firewall.prism
+Profile: sw-gb    SHA-256: 6d3cca971e1c9850c7a5398ab8eeb10a2de4c3893de5b5ce7fbb58eb16b2fa04
+Status:  clean
+
+Capabilities: none=7 fs_read=0 fs_write=0
+Taint:        tainted_functions=0 params=0 returns=0 write_sinks=0
+Stack:        used 960 B / 65536 B (1.5%)  |  Call depth: 3 / 64
+
+Functions (7):
+  fn pkt_version (hdr:(bytes 20)) -> u8  [none]  stack=313B depth=1  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 1)
+    post: (<= result 15)
+  fn pkt_ihl_words (hdr:(bytes 20)) -> u32  [none]  stack=629B depth=2  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 1)
+    post: (and (>= result 0) (<= result 15))
+  fn pkt_total_len (hdr:(bytes 20)) -> u32  [none]  stack=316B depth=1  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 4)
+    post: (<= result 65535)
+  fn pkt_is_fragment (hdr:(bytes 20)) -> bool  [none]  stack=313B depth=1  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 6)
+    post: (== result (>= (byte-at-or hdr 6 0) 32))
+  fn pkt_checksum (hdr:(bytes 20)) -> u32  [none]  stack=328B depth=1  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 4)
+    post: (<= result 1020)
+  fn pkt_classify (hdr:(bytes 20)) -> u32  [none]  stack=644B depth=2  contracts=1pre/1post/3ex  taint=clean
+    pre:  (>= (bytes-len hdr) 6)
+    post: (and (>= result 1) (<= result 3))
+  fn pkt_firewall_accept (hdr:(bytes 20)) -> u32  [none]  stack=960B depth=3  contracts=1pre/1post/2ex  taint=clean
+    pre:  (>= (bytes-len hdr) 6)
+    post: (<= result 1)
+
+Call graph (6 edges):
+  main::pkt_ihl_words -> main::pkt_version
+  main::pkt_classify -> main::pkt_is_fragment
+  main::pkt_classify -> main::pkt_version
+  main::pkt_classify -> main::pkt_checksum
+  main::pkt_firewall_accept -> main::pkt_classify
+  main::pkt_firewall_accept -> main::pkt_total_len
+```
+
+За две секунды инженер видит: все 7 функций чистые (`cap none`), taint отсутствует,
+стек занимает 960 B из 65536 B, максимальная глубина вызовов 3 из 64, а `pkt_ihl_words`
+(629 B) вызывает `pkt_version`. Машинный вариант: `prism vibemap examples/packet_firewall.prism --json`.
+
+### Глазами LLM
+
+LLM вызывает `prism_inspect_map` через `prism-mcp` (например, после `E_STACK_BUDGET`
+или `E_TAINT_*` вместо перечитывания всего файла):
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"prism_inspect_map","arguments":{"code":"<examples/packet_firewall.prism>","profile":"sw-gb","format":"json"}}}
+```
+
+Компактный реальный ответ (`structuredContent`, показаны ключевые поля):
+
+```json
+{
+  "ok": true,
+  "status": "ok",
+  "profile": "sw-gb",
+  "stack": {"budget_bytes": 65536, "used_bytes": 960, "max_call_depth": 64, "used_call_depth": 3},
+  "taint": {"tainted_functions": 0, "tainted_params": 0, "tainted_returns": 0, "write_sinks": 0},
+  "summary": {"modules": 1, "functions": 7, "edges": 6, "call_sites": 6, "tests": 15,
+              "stack_used_bytes": 960, "max_call_depth": 3},
+  "capabilities": [
+    {"name": "pkt_ihl_words", "signature": "pkt_ihl_words (hdr:(bytes 20)) -> u32",
+     "cap": "none", "stack_bytes": 629, "call_depth": 2,
+     "pre_exprs": ["(>= (bytes-len hdr) 1)"],
+     "post_exprs": ["(and (>= result 0) (<= result 15))"],
+     "calls": ["main::pkt_version"], "taint": {"params": [], "ret": false, "writes": false}}
+  ],
+  "edges": [{"from": "main::pkt_firewall_accept", "to": "main::pkt_classify", "count": 1}]
+}
+```
+
+Если `prism_run` возвращает предел, в `structuredContent` появляется компактная подсказка:
+
+```json
+{"status": "error", "stage": "check", "errors": [{"code": "E_STACK_BUDGET"}],
+ "hint": "Call prism_inspect_map (VibeMap) to inspect function stack budgets, taint flow, and call graph before patching"}
+```
+
+Модель делает один вызов `prism_inspect_map`, видит по `stack_bytes`/`depth`/`pre_exprs`
+конкретную функцию-нарушителя (или taint-поток в `taint.params`/`write_sinks`) и точечно
+исправляет только её, не перечитывая сотни строк Rust и не теряя контекст.
+
 ## Example: Compile-Time Implicit Taint Block (`E_TAINT_IMPLICIT`)
 
 ```lisp
@@ -296,7 +397,8 @@ builds `prism.exe` / `prism-mcp.exe` from source with `cargo build --release`.
 | `prism [--sandbox <dir>] build <file.prism> -o <out> [--profile v09\|v10\|sw-gb] [--target rust\|rust-nostd\|python] [--lib-dir <dir>]` | Emit safe Rust (default; `rust-nostd` for sw-gb) or pure Python 3 + manifest schema `1.1` |
 | `prism [--sandbox <dir>] explain <file.prism> [--lib-dir <dir>] [--format json\|markdown\|text]` | Deterministic capability/contract proof and 22-rule trace (`prism.explain/1`) |
 | `prism [--sandbox <dir>] audit --trace <file.prism> [...]` | Audit alias with explicit `--trace`; same 22-rule report |
-| `prism [--sandbox <dir>] map <file.prism> [--format html\|json\|mermaid]` | VibeMap call/function map |
+| `prism [--sandbox <dir>] map <file.prism> [--format html\|json\|mermaid]` | VibeMap legacy call/function map (HTML default, v09) |
+| `prism [--sandbox <dir>] vibemap <file.prism> [--profile auto\|v09\|v10\|sw-gb] [--json]` | VibeMap Zero-Trust Module X-Ray: human-readable security map (capabilities, taint, stack budget, call depth, invariants, call graph) or JSON |
 | `prism [--sandbox <dir>] undo` | Atomically restore the most recent `.prism_backup/` snapshot |
 | `prism [--sandbox <dir>] catalog --lib-dir <dir> [--compact]` | Token-efficient exported stdlib/LEL signatures |
 | `prism [--sandbox <dir>] emit-gbnf` | Static GBNF grammar including `lib`/`use`/`as` |

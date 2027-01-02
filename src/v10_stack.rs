@@ -31,10 +31,14 @@ fn frame_bytes(f: &VFunc) -> usize {
     total.saturating_add(locals).saturating_add(temps)
 }
 
-pub fn check(profile: Profile, module: &VModule, diags: &mut Vec<Diagnostic>) {
-    if !profile.is_sw_gb() {
-        return;
-    }
+#[derive(Clone, Debug, Default)]
+pub struct StackUsage {
+    pub chain_bytes: usize,
+    pub call_depth: usize,
+}
+
+/// Per-function static stack-chain and call-depth accounting (no diagnostics).
+pub fn usage(module: &VModule) -> HashMap<String, StackUsage> {
     let local: HashSet<String> = module.functions.iter().map(|f| f.name.clone()).collect();
     let mut frames = HashMap::new();
     let mut edges: HashMap<String, Vec<String>> = HashMap::new();
@@ -52,26 +56,48 @@ pub fn check(profile: Profile, module: &VModule, diags: &mut Vec<Diagnostic>) {
         frames: &HashMap<String, usize>,
         edges: &HashMap<String, Vec<String>>,
         visiting: &mut HashSet<String>,
-    ) -> usize {
+    ) -> (usize, usize) {
         if !visiting.insert(name.to_string()) {
-            return 0;
+            return (0, 0);
         }
-        let mut child_max = 0usize;
+        let mut child_bytes = 0usize;
+        let mut child_depth = 0usize;
         if let Some(nexts) = edges.get(name) {
             for n in nexts {
-                child_max = child_max.max(worst(n, frames, edges, visiting));
+                let (b, d) = worst(n, frames, edges, visiting);
+                child_bytes = child_bytes.max(b);
+                child_depth = child_depth.max(d);
             }
         }
         visiting.remove(name);
-        frames
-            .get(name)
-            .copied()
-            .unwrap_or(0)
-            .saturating_add(child_max)
+        let frame = frames.get(name).copied().unwrap_or(0);
+        (
+            frame.saturating_add(child_bytes),
+            child_depth.saturating_add(1),
+        )
     }
+    let mut out = HashMap::new();
     for f in &module.functions {
         let mut visiting = HashSet::new();
-        let total = worst(&f.name, &frames, &edges, &mut visiting);
+        let (chain_bytes, call_depth) = worst(&f.name, &frames, &edges, &mut visiting);
+        out.insert(
+            f.name.clone(),
+            StackUsage {
+                chain_bytes,
+                call_depth,
+            },
+        );
+    }
+    out
+}
+
+pub fn check(profile: Profile, module: &VModule, diags: &mut Vec<Diagnostic>) {
+    if !profile.is_sw_gb() {
+        return;
+    }
+    let usage = usage(module);
+    for f in &module.functions {
+        let total = usage.get(&f.name).map(|u| u.chain_bytes).unwrap_or(0);
         if total > SW_GB_STACK_BYTES {
             diags.push(Diagnostic::new(
                 "E_STACK_BUDGET",

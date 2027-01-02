@@ -106,7 +106,7 @@ fn handle_initialize(params: &Json, state: &mut Lifecycle) -> Result<Json, mcp_r
         ),
         (
             "instructions",
-            s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map for v09 dependency/capability/contract/fuel maps, prism_exec_tool for explicitly whitelisted external commands when launched with --tools-config, prism_shell_step for persistent taint-tracked prism shell steps, and prism_undo for sandbox-scoped snapshot rollback."),
+            s("Use prism_run to validate/explain/execute Prism-IR code, prism_inspect_map (VibeMap) before editing multi-function modules and whenever diagnostics report E_STACK_BUDGET, E_TAINT_*, E_CALL_DEPTH/call-cycle, or stdlib import/link errors: it returns a compact map of functions, signatures, caps, taint, stack budget and call graph to save context before patching. Use prism_exec_tool only for explicitly whitelisted external commands with --tools-config, prism_shell_step for persistent taint-tracked shell steps, and prism_undo for sandbox-scoped snapshot rollback."),
         ),
     ]))
 }

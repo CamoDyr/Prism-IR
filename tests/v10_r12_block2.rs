@@ -597,7 +597,7 @@ fn block2_null_args_and_denied_probing_are_free() {
     let map_profile = prism::mcp_policy::tool_inspect_map(
         &context,
         &mut shell,
-        &obj(vec![("code", s("(fn broken")), ("profile", s("v10"))]),
+        &obj(vec![("code", s("(fn broken")), ("profile", s("bogus"))]),
     )
     .unwrap();
     assert_eq!(outcome_code(&map_profile.structured), "E_PROFILE_TARGET");

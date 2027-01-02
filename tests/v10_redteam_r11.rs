@@ -973,8 +973,11 @@ fn r11_mcp_undo_taint_version_and_error_consistency() {
             ("profile", mcp_json::s("v10")),
         ]),
     );
-    assert_eq!(v10_map.get("isError").and_then(Json::as_bool), Some(true));
-    assert_eq!(first_error_code(&v10_map), "E_PROFILE_TARGET");
+    assert_eq!(v10_map.get("isError").and_then(Json::as_bool), Some(false));
+    let v10_sc = v10_map
+        .get("structuredContent")
+        .expect("v10 map structuredContent");
+    assert_eq!(jstr(v10_sc, "profile"), "v10");
 
     let r = client.shell_step("(step (write-file \"new.txt\" \"hello\"))");
     assert_eq!(jstr(&r, "status"), "ok");

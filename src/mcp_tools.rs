@@ -46,13 +46,16 @@ fn diag_json(d: &Diagnostic) -> Json {
 }
 
 pub(crate) fn error_outcome(stage: &str, errors: &[Diagnostic]) -> ToolOutcome {
-    let structured = obj(vec![
-        ("ok", b(false)),
-        ("status", s("error")),
-        ("stage", s(stage)),
-        ("errors", arr(errors.iter().map(diag_json).collect())),
-        ("repair_rules", s(COMPACT_RULES)),
-    ]);
+    let structured = crate::mcp_hints::attach_diag_hint(
+        obj(vec![
+            ("ok", b(false)),
+            ("status", s("error")),
+            ("stage", s(stage)),
+            ("errors", arr(errors.iter().map(diag_json).collect())),
+            ("repair_rules", s(COMPACT_RULES)),
+        ]),
+        errors,
+    );
     ToolOutcome {
         is_error: true,
         text: mcp_json::to_string(&structured),
@@ -61,23 +64,26 @@ pub(crate) fn error_outcome(stage: &str, errors: &[Diagnostic]) -> ToolOutcome {
 }
 
 pub(crate) fn simple_error(stage: &str, code: &str, message: &str, hint: &str) -> ToolOutcome {
-    let structured = obj(vec![
-        ("ok", b(false)),
-        ("status", s("error")),
-        ("stage", s(stage)),
-        (
-            "errors",
-            arr(vec![obj(vec![
-                ("code", s(code)),
-                ("node", s("mcp")),
-                ("line", n(1)),
-                ("col", n(1)),
-                ("message", s(&trunc(message, 900))),
-                ("hint", s(hint)),
-            ])]),
-        ),
-        ("repair_rules", s(COMPACT_RULES)),
-    ]);
+    let structured = crate::mcp_hints::attach_code_hint(
+        obj(vec![
+            ("ok", b(false)),
+            ("status", s("error")),
+            ("stage", s(stage)),
+            (
+                "errors",
+                arr(vec![obj(vec![
+                    ("code", s(code)),
+                    ("node", s("mcp")),
+                    ("line", n(1)),
+                    ("col", n(1)),
+                    ("message", s(&trunc(message, 900))),
+                    ("hint", s(hint)),
+                ])]),
+            ),
+            ("repair_rules", s(COMPACT_RULES)),
+        ]),
+        code,
+    );
     ToolOutcome {
         is_error: true,
         text: mcp_json::to_string(&structured),

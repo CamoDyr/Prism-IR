@@ -25,7 +25,7 @@ fn json_module(m: &crate::vibemap::MapModule) -> String {
 
 fn json_node(n: &MapNode) -> String {
     format!(
-        "    {{\"id\":{},\"module\":{},\"name\":{},\"cap\":{},\"params\":[{}],\"ret\":{},\"line\":{},\"col\":{},\"pre\":{},\"post\":{},\"examples\":{},\"exported\":{},\"has_loop\":{},\"io_forms\":[{}],\"calls\":[{}],\"callers\":[{}]}}",
+        "    {{\"id\":{},\"module\":{},\"name\":{},\"cap\":{},\"params\":[{}],\"ret\":{},\"line\":{},\"col\":{},\"pre\":{},\"post\":{},\"examples\":{},\"exported\":{},\"has_loop\":{},\"io_forms\":[{}],\"calls\":[{}],\"callers\":[{}],\"signature\":{},\"pre_exprs\":[{}],\"post_exprs\":[{}],\"stack_bytes\":{},\"call_depth\":{},\"taint\":{{\"params\":[{}],\"ret\":{},\"writes\":{}}}}}",
         js(&n.id),
         js(&n.module),
         js(&n.name),
@@ -41,7 +41,15 @@ fn json_node(n: &MapNode) -> String {
         n.has_loop,
         json_str_list(&n.io_forms),
         json_str_list(&n.calls),
-        json_str_list(&n.callers)
+        json_str_list(&n.callers),
+        js(&n.signature),
+        json_str_list(&n.pre_exprs),
+        json_str_list(&n.post_exprs),
+        n.stack_bytes,
+        n.call_depth,
+        json_str_list(&n.taint.params),
+        n.taint.ret,
+        n.taint.writes
     )
 }
 
@@ -78,8 +86,14 @@ pub fn render_json(m: &ProgramMap) -> String {
     let cap_count = |cap: &str| m.nodes.iter().filter(|n| n.cap == cap).count();
     let loops = m.nodes.iter().filter(|n| n.has_loop).count();
     let io_fns = m.nodes.iter().filter(|n| !n.io_forms.is_empty()).count();
+    let budget = match m.stack_budget_bytes {
+        Some(v) => v.to_string(),
+        None => "null".into(),
+    };
+    let diags = json_str_list(&m.diagnostics);
     format!(
-        "{{\n  \"schema\": \"prism.map/1\",\n  \"generator\": \"VibeMap Native MVP\",\n  \"compiler_version\": \"1.0.0\",\n  \"hardening\": \"v0.6\",\n  \"fuel\": {{\"default\": 100000, \"max_call_depth\": 64}},\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}, \"edges\": {}, \"call_sites\": {}, \"loop_functions\": {}, \"io_functions\": {}, \"by_capability\": {{\"none\": {}, \"fs_read\": {}, \"fs_write\": {}}}}},\n  \"modules\": [\n{}\n  ],\n  \"nodes\": [\n{}\n  ],\n  \"edges\": [\n{}\n  ]\n}}\n",
+        "{{\n  \"schema\": \"prism.map/1\",\n  \"generator\": \"VibeMap Native MVP\",\n  \"compiler_version\": \"1.0.0\",\n  \"hardening\": \"v0.6\",\n  \"profile\": {},\n  \"fuel\": {{\"default\": 100000, \"max_call_depth\": 64}},\n  \"source_sha256\": \"{}\",\n  \"summary\": {{\"modules\": {}, \"functions\": {}, \"tests\": {}, \"edges\": {}, \"call_sites\": {}, \"loop_functions\": {}, \"io_functions\": {}, \"by_capability\": {{\"none\": {}, \"fs_read\": {}, \"fs_write\": {}}}, \"stack_budget_bytes\": {}, \"stack_used_bytes\": {}, \"max_call_depth\": {}, \"taint\": {{\"tainted_functions\": {}, \"tainted_params\": {}, \"tainted_returns\": {}, \"write_sinks\": {}}}, \"diagnostics\": [{}]}},\n  \"modules\": [\n{}\n  ],\n  \"nodes\": [\n{}\n  ],\n  \"edges\": [\n{}\n  ]\n}}\n",
+        js(&m.profile),
         m.source_sha256,
         m.modules.len(),
         m.functions,
@@ -91,6 +105,14 @@ pub fn render_json(m: &ProgramMap) -> String {
         cap_count("none"),
         cap_count("fs_read"),
         cap_count("fs_write"),
+        budget,
+        m.stack_used_bytes,
+        m.max_call_depth,
+        m.taint.tainted_functions,
+        m.taint.tainted_params,
+        m.taint.tainted_returns,
+        m.taint.write_sinks,
+        diags,
         mods,
         nodes,
         edges
@@ -112,6 +134,22 @@ pub fn render_mermaid(m: &ProgramMap) -> String {
     let mut out = String::from("flowchart LR\n");
     out.push_str("%% Prism-IR VibeMap Native MVP (prism.map/1)\n");
     out.push_str("%% fuel: default=100000 max_call_depth=64\n");
+    let budget = m
+        .stack_budget_bytes
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "n/a".into());
+    out.push_str(&format!(
+        "%% profile={} stack={}/{} depth={}/64 taint(funcs={} params={} returns={} writes={}) diagnostics={}\n",
+        m.profile,
+        m.stack_used_bytes,
+        budget,
+        m.max_call_depth,
+        m.taint.tainted_functions,
+        m.taint.tainted_params,
+        m.taint.tainted_returns,
+        m.taint.write_sinks,
+        m.diagnostics.len()
+    ));
     for (mi, module) in m.modules.iter().enumerate() {
         out.push_str(&format!(
             "    subgraph mod_{}[\"{} ({})\"]\n",

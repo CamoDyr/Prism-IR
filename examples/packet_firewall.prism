@@ -1,0 +1,78 @@
+; sw-gb (S&W:GB) flagship VibeMap example: Zero-Trust Packet Firewall header X-Ray.
+; Run:
+;   prism check examples/packet_firewall.prism --profile sw-gb --lib-dir stdlib
+;   prism vibemap examples/packet_firewall.prism
+;   prism build examples/packet_firewall.prism --profile sw-gb --target rust-nostd -o out.rs
+;
+; Header layout (20-byte IPv4-style header, bytes 0..19):
+;   byte 0: version (high nibble) + IHL (low nibble)
+;   bytes 2..3: total length (big endian)
+;   byte 6: flags/fragment bits (>= 32 means fragment)
+;   bytes 0..3: small checksum probe (bounded loop)
+
+(fn pkt_version ((hdr (bytes 20))) -> u8
+  (cap none)
+  (pre (>= (bytes-len hdr) 1))
+  (post (<= result 15))
+  (example (hdr b"E") => 4)
+  (example (hdr b"P") => 5)
+  (to-u8 (/ (to-u32 (byte-at-or hdr 0 0)) 16)))
+
+(fn pkt_ihl_words ((hdr (bytes 20))) -> u32
+  (cap none)
+  (pre (>= (bytes-len hdr) 1))
+  (post (and (>= result 0) (<= result 15)))
+  (example (hdr b"E") => 5)
+  (example (hdr b"F") => 6)
+  (- (to-u32 (byte-at-or hdr 0 0))
+     (* 16 (to-u32 (call pkt_version hdr)))))
+
+(fn pkt_total_len ((hdr (bytes 20))) -> u32
+  (cap none)
+  (pre (>= (bytes-len hdr) 4))
+  (post (<= result 65535))
+  (example (hdr b"E@PA") => 20545)
+  (example (hdr b"F@AA") => 16705)
+  (+ (* 256 (to-u32 (byte-at-or hdr 2 0)))
+     (to-u32 (byte-at-or hdr 3 0))))
+
+(fn pkt_is_fragment ((hdr (bytes 20))) -> bool
+  (cap none)
+  (pre (>= (bytes-len hdr) 6))
+  (post (== result (>= (byte-at-or hdr 6 0) 32)))
+  (example (hdr b"E@PA  ") => false)
+  (example (hdr b"E@PA  A") => true)
+  (>= (byte-at-or hdr 6 0) 32))
+
+(fn pkt_checksum ((hdr (bytes 20))) -> u32
+  (cap none)
+  (pre (>= (bytes-len hdr) 4))
+  (post (<= result 1020))
+  (example (hdr b"E@PA") => 278)
+  (example (hdr b"F@AA") => 264)
+  (loop_bounded ((i u32) 0 4) ((acc u32) 0) (max_steps 8)
+    (+ acc (to-u32 (byte-at-or hdr i 0)))))
+
+(fn pkt_classify ((hdr (bytes 20))) -> u32
+  (cap none)
+  (pre (>= (bytes-len hdr) 6))
+  (post (and (>= result 1) (<= result 3)))
+  (example (hdr b"E@PA  ") => 1)
+  (example (hdr b"P@PA  ") => 2)
+  (example (hdr b"E@PA  A") => 3)
+  (if (call pkt_is_fragment hdr)
+      3
+      (if (== (call pkt_version hdr) 4)
+          (if (== (call pkt_checksum hdr) 0) 1 1)
+          2)))
+
+(fn pkt_firewall_accept ((hdr (bytes 20))) -> u32
+  (cap none)
+  (pre (>= (bytes-len hdr) 6))
+  (post (<= result 1))
+  (example (hdr b"E@PA  ") => 1)
+  (example (hdr b"E@PA  A") => 0)
+  (if (and (== (call pkt_classify hdr) 1)
+           (>= (call pkt_total_len hdr) 20))
+      1
+      0))

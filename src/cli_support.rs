@@ -16,6 +16,7 @@ pub fn print_help() -> ! {
          \x20      prism explain <file.prism> [--profile ...] [--target ...] [--format markdown|json|text]\n\
          \x20      prism audit --trace <file.prism> [--profile ...] [--format ...]\n\
          \x20      prism map <file.prism> [--format html|json|mermaid]\n\
+         \x20      prism vibemap <file.prism> [--profile auto|v09|v10|sw-gb] [--json]\n\
          \x20      prism undo\n\
          \x20      prism catalog --lib-dir <dir> [--compact]\n\
          \x20      prism emit-gbnf [--profile v09|v10|sw-gb]\n\

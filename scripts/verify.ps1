@@ -485,7 +485,8 @@ try {
     foreach ($case in @(
         @{ File = 'examples\v10_demo.prism'; Args = @('check', 'examples\v10_demo.prism', '--profile', 'v10', '--lib-dir', 'stdlib') },
         @{ File = 'examples\swgb_demo.prism'; Args = @('check', 'examples\swgb_demo.prism', '--profile', 'sw-gb', '--lib-dir', 'stdlib') },
-        @{ File = 'examples\action_notes.prism'; Args = @('check', 'examples\action_notes.prism', '--lib-dir', 'stdlib') }
+        @{ File = 'examples\action_notes.prism'; Args = @('check', 'examples\action_notes.prism', '--lib-dir', 'stdlib') },
+        @{ File = 'examples\packet_firewall.prism'; Args = @('check', 'examples\packet_firewall.prism', '--profile', 'sw-gb', '--lib-dir', 'stdlib') }
     )) {
         if (-not (Test-Path -LiteralPath $case.File)) { $bad += "$($case.File) missing"; continue }
         $r = Invoke-Native $prismExe $case.Args
@@ -498,7 +499,13 @@ try {
         $r = Invoke-Native $prismExe $pair.Args
         if ($r.Code -ne 0 -or $r.Output.Length -lt 10) { $bad += "prism $($pair.Name) exit=$($r.Code)" }
     }
-    if ($bad.Count -eq 0) { Write-Pass 'v1.0 profile examples' 'v10/sw-gb/action_notes check + --help/--version OK' }
+    if ($bad.Count -eq 0) {
+        $vm = Invoke-Native $prismExe @('vibemap', 'examples\packet_firewall.prism', '--json')
+        if ($vm.Code -ne 0 -or $vm.Output -notmatch '"profile": "sw-gb"' -or $vm.Output -notmatch '"stack_used_bytes": 960') {
+            $bad += "prism vibemap packet_firewall failed: exit=$($vm.Code)"
+        }
+    }
+    if ($bad.Count -eq 0) { Write-Pass 'v1.0 profile examples' 'v10/sw-gb/action_notes/packet_firewall check + vibemap + --help/--version OK' }
     else { Write-Fail 'v1.0 profile examples' ($bad -join '; ') }
 } catch { Write-Fail 'v1.0 profile examples' $_.Exception.Message }
 

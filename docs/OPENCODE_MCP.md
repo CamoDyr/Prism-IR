@@ -17,10 +17,17 @@ explicit permission — external utilities from the declarative allowlist.
     correct import aliases / no `to-f64` in i64 helpers);
   - a successful response contains `explain`: 22 rules, capabilities, static/runtime
     contracts, source SHA-256, and the run result.
-- `prism_inspect_map(code, format="mermaid"|"json"|"html")` — dependency map:
-  call nodes/edges, `cap`, pre/post contracts, `fuel` (default `100000`,
-  `max_call_depth = 64`) and capability counts. `format=json` returns `prism.map/1`,
-  `mermaid` — `flowchart LR`, `html` — self-contained HTML.
+- `prism_inspect_map(code, format="mermaid"|"json"|"html", profile="v09"|"v10"|"sw-gb")` —
+  VibeMap (Zero-Trust Module X-Ray) for all three profiles: functions, signatures, `cap`,
+  pre/post invariants, I/O forms, taint summary (`taint.params`/`ret`/`writes`), static
+  stack budget (`stack.budget_bytes = 65536` for `sw-gb`, `stack.used_bytes`,
+  `used_call_depth`) and call graph. `format=json` returns `prism.map/1` (nodes include
+  `signature`, `pre_exprs`, `post_exprs`, `stack_bytes`, `call_depth`, `taint`), `mermaid` —
+  `flowchart LR` with a compact metadata comment, `html` — self-contained HTML. Use it
+  before editing multi-function modules and whenever `prism_run`/`prism_shell_step` reports
+  `E_STACK_BUDGET`, `E_TAINT_*`, `E_CALL_DEPTH`/`E_CALL_CYCLE`, `E_RECURSION`, or stdlib
+  import/link errors (`E_IMPORT`, `E_LIB_IO`, `E_UNKNOWN_FN`); those errors carry a compact
+  top-level `hint` pointing to `prism_inspect_map`.
 - `prism_exec_tool(tool, args)` — runs **only explicitly permitted** external utilities
   from `prism-tools.json` (for example, `cargo check`, `cargo test`, `git status`, `git diff`,
   `python -m unittest`). Returns structured JSON:
@@ -65,6 +72,43 @@ explicit permission — external utilities from the declarative allowlist.
   target="rust-nostd"`) and then assemble several validated functions into a multi-function
   module, keeping the working session state across steps instead of resending an entire
   multi-function program on every attempt.
+
+## VibeMap in the agent loop (`prism_inspect_map`)
+
+Use VibeMap as the map step of the patch loop, not as a full-file dump:
+
+1. Call `prism_run` with `profile` and `target` (for `sw-gb`: `target="rust-nostd"`).
+2. If diagnostics include `E_STACK_BUDGET`, `E_TAINT_PATH`, `E_TAINT_IMPLICIT`,
+   `E_CALL_CYCLE`/`E_CALL_DEPTH`, `E_RECURSION`, or stdlib link errors (`E_IMPORT`,
+   `E_LIB_IO`, `E_UNKNOWN_FN`), do **not** re-read or resend the whole module. The error
+   `structuredContent` includes a compact top-level `hint`:
+   `Call prism_inspect_map (VibeMap) to inspect function stack budgets, taint flow, and call graph before patching`.
+3. Call `prism_inspect_map` with the same profile and `format:"json"` (or `mermaid` for a
+   visual graph). The structured response gives:
+   - `stack`: `budget_bytes` (65536 for sw-gb), `used_bytes`, `max_call_depth`,
+     `used_call_depth`;
+   - `taint`: `tainted_functions`, `tainted_params`, `tainted_returns`, `write_sinks`;
+   - `capabilities`/nodes: `name`, `signature`, `cap`, `stack_bytes`, `call_depth`,
+     `pre_exprs`, `post_exprs`, `io_forms`, `calls`, `callers`, `taint`;
+   - `edges`: call graph (`from`, `to`, `count`).
+4. Patch only the offending function(s): reduce `bytes`/array capacities, parameters,
+   locals or call-chain temporaries for `E_STACK_BUDGET`; remove `read-file` data from
+   paths/conditions for `E_TAINT_*`; fix the missing/aliased import for `E_IMPORT`.
+5. Re-run `prism_run` with the patched function or module. Keep the persistent session
+   (`prism_shell_step`) when assembling a multi-function module incrementally.
+
+Example for the `sw-gb` packet firewall (`examples/packet_firewall.prism`):
+
+```json
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"prism_inspect_map","arguments":{"code":"<module source>","profile":"sw-gb","format":"json"}}}
+```
+
+The response contains `"profile": "sw-gb"`, `"stack": {"budget_bytes": 65536, "used_bytes": 960, "max_call_depth": 64, "used_call_depth": 3}`,
+`"taint": {"tainted_functions": 0, "tainted_params": 0, "tainted_returns": 0, "write_sinks": 0}`,
+and per-function `stack_bytes`/`pre_exprs`/`post_exprs`. `prism_shell_step` errors with taint
+or stack/import codes likewise include the VibeMap hint in the top-level `hint` field; after
+`E_SESSION_TAINT`, reset taint via the host boundary first, then use VibeMap to locate the
+taint flow.
 
 ## `prism_exec_tool` Security (Safe-by-Default, Poka-Yoke)
 

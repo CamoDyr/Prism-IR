@@ -11,7 +11,7 @@ use prism::Backend;
 mod interactive;
 mod main_catalog;
 
-const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf] | (global: --sandbox <dir>) (--force never overrides protected, source, library, duplicate, or manifest-alias outputs)";
+const USAGE: &str = "Usage: prism check <file.prism> [--lib-dir <dir>] [--diag-mode compact|full] | prism build <file.prism> -o <out.rs> [--target rust|python] [--lib-dir <dir>] [--diag-mode compact|full] [--force] | prism explain <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism audit --trace <file.prism> [--lib-dir <dir>] [--format markdown|json|text] [--json] [--out <path>] [--force] | prism map <file.prism> [--lib-dir <dir>] [--format html|json|mermaid] [--out <path>] [--force] | prism vibemap <file.prism> [--profile auto|v09|v10|sw-gb] [--json] [--format text|json|mermaid|html] [--out <path>] | prism undo | prism catalog --lib-dir <dir> [--compact] | prism emit-gbnf | prism shell [--lib-dir <dir>] [--tools-config <file>] [--no-strict-taint] [--emit-gbnf] | (global: --sandbox <dir>) (--force never overrides protected, source, library, duplicate, or manifest-alias outputs)";
 
 pub(crate) fn usage_error(message: &str, node: &str) -> ! {
     let d = Diagnostic::new(
@@ -259,6 +259,7 @@ fn main() {
         "explain" => prism::explain_cli::run_explain(&args[1..]),
         "audit" => prism::explain_cli::run_audit(&args[1..]),
         "map" => prism::vibemap_cli::run_map(&args[1..]),
+        "vibemap" => prism::vibemap_report_cli::run_vibemap(&args[1..]),
         "undo" => prism::cli_support::cmd_undo(&args[1..]),
         "catalog" => main_catalog::cmd_catalog(&args[1..]),
         "emit-gbnf" => main_catalog::cmd_emit_gbnf(&args[1..]),

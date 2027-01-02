@@ -29,7 +29,7 @@ pub mod profile;
 #[path = "v10_rules.rs"]
 mod rules;
 #[path = "v10_stack.rs"]
-mod stack;
+pub(crate) mod stack;
 #[path = "v10_taint.rs"]
 pub(crate) mod taint;
 

@@ -12,7 +12,7 @@ pub const FUEL_WRITE: u64 = 100;
 
 fn code_hint(code: &str) -> &'static str {
     match code {
-        "E_SESSION_TAINT" => "Call host-only (step (reset-taint)) before write/append/exec/undo.",
+        "E_SESSION_TAINT" => "Call host-only (step (reset-taint)) before write/append/exec/undo; then call prism_inspect_map (VibeMap) to inspect taint flow.",
         "E_STEP_SYNTAX" => "Send one valid (step (...)) form matching prism shell --emit-gbnf.",
         "E_FUEL_EXHAUSTED" => "Start a new session or use smaller steps.",
         "E_TOOL_DENIED" => "Launch prism-mcp with --tools-config containing an explicit whitelist.",
@@ -26,6 +26,7 @@ fn code_hint(code: &str) -> &'static str {
         "E_TAINT_RESET_DENIED" => {
             "Reset-taint is a host trust boundary; enable --allow-model-reset-taint explicitly."
         }
+        _ if crate::mcp_hints::is_vibemap_code(code) => crate::mcp_hints::VIBEMAP_HINT,
         _ => "Inspect the deterministic shell error code and output, then retry with a valid step.",
     }
 }
